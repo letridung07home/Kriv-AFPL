@@ -61,7 +61,7 @@ The driver uses the OpenAI chat completions API with tool calls and a fresh mess
 - `KRIV_BENCH_BASE_URL` (or `OPENAI_BASE_URL`, default `https://api.openai.com/v1`)
 - `KRIV_BENCH_MODEL` (or `OPENAI_MODEL`)
 
-Optional: `KRIV_BENCH_HTTP_TIMEOUT_MS` (default 180000) and `--concurrency N` (default 1; each task still has its own fresh message history and workspace).
+Optional: `KRIV_BENCH_HTTP_TIMEOUT_MS` (default 180000), `KRIV_BENCH_REASONING_EFFORT` (for example `none` to turn thinking off on providers that support it), and `--concurrency N` (default 1; each task still has its own fresh message history and workspace).
 
 The base URL must point to the API root, for example `https://openrouter.ai/api/v1`. A trailing `/chat/completions` or `/responses` is removed automatically. HTTP 429 and 5xx responses get up to 5 total attempts (the first try plus 4 retries), with a wait that follows `Retry-After` (5 s steps otherwise, at most 60 s).
 
