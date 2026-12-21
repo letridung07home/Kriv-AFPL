@@ -1,0 +1,8 @@
+fn total(n: Int) -> Int needs { time } {
+  return time.now_ms() + n
+}
+
+fn main() needs { http } {
+  let req: HttpRequest = HttpRequest { method: "GET", url: "https://api.example.test/t/" + str.from_int(total(1)), headers: {}, body: null }
+  http.request(req)
+}

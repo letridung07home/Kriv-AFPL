@@ -1,6 +1,6 @@
 # Kriv core plan
 
-Status: draft 3. The five core decisions are settled.
+Status: M1 complete (2026-12-21). The five core decisions are settled and the v0 spec is frozen: [spec/](../spec/README.md). Decisions and outputs: [m1-decisions.md](m1-decisions.md).
 
 ## 1. Decisions so far
 
@@ -35,7 +35,7 @@ The exact target is set after the baseline run. Direction: mean at or below 1, a
 - Dev set: about 25 tasks. We use it to find error classes and design fixes.
 - Held-out set: about 25 tasks. We run it once for the final claim.
 - Same model, same prompt, same reference in context, fresh context per task. Repeat with a second model if budget allows.
-- Baseline: the same tasks in TypeScript. Same spec, same tests; only the language changes.
+- Baseline: the same tasks in TypeScript. Same spec, same tests; only the language changes. Exception: a task that passes an object of functions (for example `Rng` in `seeded-shuffle`, `AttemptService` in `retry-backoff`) is rewritten in Kriv to the same logic over capability calls, with fakes that script and observe the calls, because v0 has no interfaces or first-class functions. The task skill and the assertions keep the same meaning; identity checks become mutation checks. [m1-decisions.md](m1-decisions.md) section 7 lists each disclosed change and its pinned test translation.
 - Comparison run: Kriv with the `fix` field removed from errors. The gap to full Kriv shows what the fixes themselves give.
 - Every failed check counts, including test failures and runtime errors. A test failure is feedback too.
 - Each round is labeled by cause: compile error with fix, compile error without fix, test failure, runtime error. This tells us where to spend the next work.
@@ -118,6 +118,8 @@ Write the reference (2,000-token budget), the error list for the top error class
 
 Settle the remaining language questions: syntax, core types, memory model, error model, modules, and the first stdlib signatures.
 
+Done (2026-12-21). Output: [spec/reference.md](../spec/reference.md) (1,916 `cl100k_base` tokens, CI gate 1,994 ≤ 2,000), [spec/errors.md](../spec/errors.md) (81 codes, 11 fix classes), [spec/m0-errors.md](../spec/m0-errors.md) (all 20 M0 classes), [spec/repairs/](../spec/repairs/README.md) (10 broken programs with one-patch repairs), [spec/stdlib.md](../spec/stdlib.md) (53 one-line signatures). `node spec/verify.mjs` passes every check. See [m1-decisions.md](m1-decisions.md).
+
 ### M2: Walking skeleton
 
 Build the Rust compiler and runtime: syntax, checker, formatter, fixer, C output, runtime library, and driver. Commands: `kriv check`, `kriv fix`, `kriv fmt`, `kriv test`, `kriv build`, `kriv run`, `kriv spec`. Pure language first. Errors come out as data.
@@ -144,7 +146,16 @@ No macros, traits, inheritance, operator overloading, or implicit conversions. N
 
 Each of these can return later. Each one must show that it lowers fix rounds.
 
-## 9. Next decisions (M1)
+## 9. M1 decisions (settled)
 
-- Pick the syntax family: brace-based with no semicolons (my starting point) or indentation-based.
-- Then settle the core types, memory model, module rules, and the first stdlib signature list.
+Settled in [m1-decisions.md](m1-decisions.md) and [spec/reference.md](../spec/reference.md):
+
+- Syntax: brace-based, newline-terminated, no semicolons; one loop form (`for`), `match` for unions, top-level functions, `test` blocks.
+- Core types: Int (no Float), Bool, String, Null, `[T]`, `Map<V>`, nominal structs and tagged unions, `T | Null`, built-in `Json`; no user generics, closures, regex or async.
+- Memory: reference-counted heap handles for List, Map, struct and union; immutable Int/Bool/Null/String; structural `==`.
+- Error model: compile errors as data with `fix` or `no-fix`; runtime failures `KRV-Rxxx`; test failures `KRV-Txxx` with first difference.
+- Modules: one file = one module; `import { names } from "./path.kriv"`; all top-level names exported; acyclic.
+- Needs: closed ordered list `console, fs, http, net, random, time`; test blocks are roots and must use fakeable capabilities.
+- Stdlib: [spec/stdlib.md](../spec/stdlib.md).
+
+M2 (walking skeleton) is next.

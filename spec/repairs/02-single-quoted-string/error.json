@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E002",
+  "file": "app.kriv",
+  "line": 2,
+  "column": 10,
+  "state": "fix",
+  "message": "strings use double quotes",
+  "found": "'say \"hi\"'",
+  "needed": "\"say \\\"hi\\\"\"",
+  "fix": [
+    { "file": "app.kriv", "line": 2, "column": 10, "old": "'say \"hi\"'", "new": "\"say \\\"hi\\\"\"" }
+  ]
+}

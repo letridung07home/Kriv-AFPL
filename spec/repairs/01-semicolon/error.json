@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E006",
+  "file": "app.kriv",
+  "line": 2,
+  "column": 15,
+  "state": "fix",
+  "message": "semicolons are not used",
+  "found": ";",
+  "needed": "",
+  "fix": [
+    { "file": "app.kriv", "line": 2, "column": 15, "old": ";", "new": "" }
+  ]
+}

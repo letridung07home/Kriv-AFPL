@@ -1,0 +1,5 @@
+import { double, sum } from "./math.kriv"
+
+fn run(a: Int) -> Int {
+  return double(sum(2, a))
+}

@@ -1,0 +1,7 @@
+fn lookup(m: Map<String>, key: String) -> String {
+  let v: String | Null = m.get(key)
+  if v != null {
+    return v
+  }
+  return ""
+}

@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E205",
+  "file": "app.kriv",
+  "line": 1,
+  "column": 31,
+  "state": "fix",
+  "message": "add lists time, but nothing in it needs time.",
+  "found": "needs { time }",
+  "needed": "",
+  "fix": [
+    { "file": "app.kriv", "line": 1, "column": 30, "old": " needs { time }", "new": "" }
+  ]
+}

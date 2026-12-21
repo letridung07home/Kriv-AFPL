@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E203",
+  "file": "app.kriv",
+  "line": 1,
+  "column": 35,
+  "state": "fix",
+  "message": "capabilities must be in canonical order",
+  "found": "needs { time, http }",
+  "needed": "needs { http, time }",
+  "fix": [
+    { "file": "app.kriv", "line": 1, "column": 35, "old": "needs { time, http }", "new": "needs { http, time }" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E103",
+  "file": "app.kriv",
+  "line": 1,
+  "column": 1,
+  "state": "fix",
+  "message": "double is used but not imported; it exists in ./math.kriv",
+  "found": "import { sum } from \"./math.kriv\"",
+  "needed": "import { double, sum } from \"./math.kriv\"",
+  "fix": [
+    { "file": "app.kriv", "line": 1, "column": 1, "old": "import { sum } from \"./math.kriv\"", "new": "import { double, sum } from \"./math.kriv\"" }
+  ]
+}
