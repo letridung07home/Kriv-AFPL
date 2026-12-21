@@ -13,7 +13,7 @@ flowchart TB
     classDef later fill:#f3f4f6,stroke:#9ca3af,color:#374151;
 
     M0["M0 · Measure first<br/>Build the test bed and the TypeScript baseline<br/>Run 25 tasks with an AI agent<br/>DONE · one-try rate 76.0%"]:::done
-    M1["M1 · Freeze the v0 spec<br/>Write the short reference, the error list,<br/>and 10 broken programs with repairs<br/>DONE · reference 1,916 tokens · 10 repairs"]:::done
+    M1["M1 · Freeze the v0 spec<br/>Write the short reference, the error list,<br/>and 10 broken programs with repairs<br/>DONE · reference 1,882 tokens · 10 repairs"]:::done
     M2["M2 · Walking skeleton<br/>First Rust compiler and runtime; pure code first<br/>Errors come out as data<br/>One sample program builds and passes tests<br/>A broken program is fixed by one patch<br/>NEXT"]:::next
     M3["M3 · World and fake tests<br/>Add time, random, network, and files<br/>Test mode links fake providers only<br/>Same result twice and in reverse order"]:::later
     M4["M4 · Fix coverage<br/>Take top error classes from M0 and real runs<br/>Add a fix test for each; keep the no-fix list short"]:::later
@@ -97,8 +97,8 @@ The v0 spec is frozen in [spec/](../spec/README.md). Full decisions: [m1-decisio
 
 | Measure | Result |
 | --- | ---: |
-| Reference size | 1,916 `cl100k_base` tokens (1,918 `o200k_base`), 6,779 characters, 1,119 words |
-| CI token gate (`ceil(chars / 3.4)`) | 1,994 ≤ 2,000 budget |
+| Reference size | 1,882 `cl100k_base` tokens (1,886 `o200k_base`), 6,668 characters, 1,094 words |
+| CI token gate (`ceil(chars / 3.4)`) | 1,962 ≤ 2,000 budget |
 | Keywords in the reference | 24, each listed once |
 | Error catalog | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test |
 | M0 error classes mapped | 20 of 20; 3 classes removed by design, new fixes cover `.length`, missing import name, String+Int, nullable condition |
