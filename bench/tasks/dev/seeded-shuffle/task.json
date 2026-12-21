@@ -1,0 +1,6 @@
+{
+  "id": "seeded-shuffle",
+  "title": "Seeded shuffle",
+  "difficulty": "medium",
+  "needs": ["random"]
+}

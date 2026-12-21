@@ -1,0 +1,6 @@
+{
+  "id": "next-birthday",
+  "title": "Days until the next birthday",
+  "difficulty": "medium",
+  "needs": ["time"]
+}

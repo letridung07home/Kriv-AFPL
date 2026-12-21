@@ -1,0 +1,6 @@
+{
+  "id": "chess-move-validator",
+  "title": "Validate a chess move",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

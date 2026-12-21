@@ -1,0 +1,6 @@
+{
+  "id": "poker-eval",
+  "title": "Compare poker hands",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

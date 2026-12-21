@@ -1,0 +1,6 @@
+{
+  "id": "json-deep-equal",
+  "title": "Deep equality for JSON values",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

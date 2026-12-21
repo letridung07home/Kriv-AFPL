@@ -1,0 +1,6 @@
+{
+  "id": "ledger-engine",
+  "title": "Ledger engine",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

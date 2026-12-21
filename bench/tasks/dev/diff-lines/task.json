@@ -1,0 +1,6 @@
+{
+  "id": "diff-lines",
+  "title": "Line diff with LCS",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

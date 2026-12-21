@@ -1,0 +1,6 @@
+{
+  "id": "sql-select",
+  "title": "Run a tiny SQL SELECT",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

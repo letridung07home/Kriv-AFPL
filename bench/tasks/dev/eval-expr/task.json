@@ -1,0 +1,6 @@
+{
+  "id": "eval-expr",
+  "title": "Evaluate arithmetic expressions",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

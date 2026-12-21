@@ -1,0 +1,6 @@
+{
+  "id": "http-get-user",
+  "title": "Fetch a user over HTTP",
+  "difficulty": "medium",
+  "needs": ["http"]
+}

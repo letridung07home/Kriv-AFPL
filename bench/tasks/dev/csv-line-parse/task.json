@@ -1,0 +1,6 @@
+{
+  "id": "csv-line-parse",
+  "title": "Parse one CSV line",
+  "difficulty": "easy",
+  "needs": ["pure"]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "merge-intervals",
+  "title": "Merge intervals",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

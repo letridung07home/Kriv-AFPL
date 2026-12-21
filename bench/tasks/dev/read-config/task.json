@@ -1,0 +1,6 @@
+{
+  "id": "read-config",
+  "title": "Read a config with defaults",
+  "difficulty": "medium",
+  "needs": ["fs"]
+}
