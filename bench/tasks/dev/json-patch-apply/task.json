@@ -1,0 +1,6 @@
+{
+  "id": "json-patch-apply",
+  "title": "Apply a JSON patch",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

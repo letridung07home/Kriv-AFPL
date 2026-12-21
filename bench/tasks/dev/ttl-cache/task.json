@@ -1,0 +1,6 @@
+{
+  "id": "ttl-cache",
+  "title": "TTL cache",
+  "difficulty": "medium",
+  "needs": ["time"]
+}

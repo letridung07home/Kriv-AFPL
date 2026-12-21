@@ -1,0 +1,6 @@
+{
+  "id": "cron-next",
+  "title": "Next cron times",
+  "difficulty": "hard",
+  "needs": ["time"]
+}

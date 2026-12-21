@@ -1,0 +1,6 @@
+{
+  "id": "lru-ttl-cache",
+  "title": "LRU cache with TTL",
+  "difficulty": "medium",
+  "needs": ["time"]
+}

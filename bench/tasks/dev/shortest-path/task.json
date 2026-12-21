@@ -1,0 +1,6 @@
+{
+  "id": "shortest-path",
+  "title": "Shortest path length",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

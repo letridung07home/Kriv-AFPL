@@ -1,0 +1,6 @@
+{
+  "id": "http-create-order",
+  "title": "Create an order over HTTP",
+  "difficulty": "medium",
+  "needs": ["http"]
+}

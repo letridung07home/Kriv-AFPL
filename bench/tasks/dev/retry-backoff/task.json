@@ -1,0 +1,6 @@
+{
+  "id": "retry-backoff",
+  "title": "Retry with backoff",
+  "difficulty": "medium",
+  "needs": ["time"]
+}

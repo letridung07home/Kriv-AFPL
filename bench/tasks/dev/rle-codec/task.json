@@ -1,0 +1,6 @@
+{
+  "id": "rle-codec",
+  "title": "Run-length codec",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

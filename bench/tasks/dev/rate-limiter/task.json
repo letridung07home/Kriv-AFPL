@@ -1,0 +1,6 @@
+{
+  "id": "rate-limiter",
+  "title": "Sliding-window rate limiter",
+  "difficulty": "medium",
+  "needs": ["time"]
+}

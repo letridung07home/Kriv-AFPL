@@ -1,0 +1,6 @@
+{
+  "id": "validate-user",
+  "title": "Validate a user record",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "log-summary-write",
+  "title": "Summarize an access log to a file",
+  "difficulty": "medium",
+  "needs": ["fs"]
+}

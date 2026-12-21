@@ -1,0 +1,6 @@
+{
+  "id": "mini-interpreter",
+  "title": "Run a tiny program",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

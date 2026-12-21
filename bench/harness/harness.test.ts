@@ -1,0 +1,430 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { analyzeRun } from "./rounds.ts";
+import type { RoundRecord } from "./rounds.ts";
+import { classifyFailureCause, failureFromEvent, parseTscOutput } from "./classify.ts";
+import { computeMetrics, renderMarkdown, type TaskReport } from "./metrics.ts";
+import { normalizeBaseUrl } from "./agent-openai.ts";
+import type { Cause, CheckLogEntry } from "./types.ts";
+
+function makeEntry(
+  overrides: Partial<CheckLogEntry> & { checkNumber: number; solutionHash: string; pass: boolean },
+): CheckLogEntry {
+  const pass = overrides.pass;
+  const cause: Cause | null = pass ? null : overrides.cause ?? "test-failure";
+  const errorClasses = pass ? [] : overrides.errorClasses ?? ["test:assertion"];
+  return {
+    at: new Date(Date.UTC(2026, 0, 1, 0, 0, overrides.checkNumber)).toISOString(),
+    testsRestored: false,
+    cause,
+    primaryErrorClass: pass ? null : overrides.primaryErrorClass ?? errorClasses[0] ?? null,
+    errorClasses,
+    compile: { ok: true, errors: [], rawOutput: "", durationMs: 10 },
+    tests: {
+      ran: true,
+      total: 1,
+      passed: pass ? 1 : 0,
+      failed: pass ? 0 : 1,
+      failures: [],
+      rawSummary: "",
+      durationMs: 10,
+      timedOut: false,
+    },
+    feedback: pass ? "PASS" : "FAIL",
+    totalDurationMs: 20,
+    ...overrides,
+  };
+}
+
+test("analyzeRun counts one fix round for a failed check followed by a pass", () => {
+  const analysis = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: false }),
+    makeEntry({ checkNumber: 2, solutionHash: "b", pass: true }),
+  ]);
+  assert.equal(analysis.finalPass, true);
+  assert.equal(analysis.fixRounds, 1);
+  assert.equal(analysis.rounds.length, 1);
+  assert.equal(analysis.rounds[0].cause, "test-failure");
+  assert.equal(analysis.rounds[0].fixSuccess, true);
+  assert.equal(analysis.rounds[0].checkNumber, 1);
+  assert.equal(analysis.rounds[0].nextCheckNumber, 2);
+  assert.deepEqual(analysis.protocolNotes, []);
+});
+
+test("analyzeRun labels rounds with the cause and classes of the triggering feedback", () => {
+  const analysis = analyzeRun([
+    makeEntry({
+      checkNumber: 1,
+      solutionHash: "a",
+      pass: false,
+      cause: "compile-error-no-fix",
+      errorClasses: ["TS2322", "TS2345"],
+    }),
+    makeEntry({ checkNumber: 2, solutionHash: "b", pass: true }),
+  ]);
+  assert.equal(analysis.rounds[0].cause, "compile-error-no-fix");
+  assert.deepEqual(analysis.rounds[0].errorClasses, ["TS2322", "TS2345"]);
+  assert.equal(analysis.rounds[0].primaryErrorClass, "TS2322");
+});
+
+test("analyzeRun does not count repeated checks of the same solution", () => {
+  const analysis = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: false }),
+    makeEntry({ checkNumber: 2, solutionHash: "a", pass: false }),
+    makeEntry({ checkNumber: 3, solutionHash: "b", pass: true }),
+  ]);
+  assert.equal(analysis.fixRounds, 1);
+  assert.equal(analysis.rounds[0].checkNumber, 2);
+  assert.equal(analysis.versions, 2);
+});
+
+test("analyzeRun marks a fix as failed when a new error class appears", () => {
+  const analysis = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: false }),
+    makeEntry({
+      checkNumber: 2,
+      solutionHash: "b",
+      pass: false,
+      cause: "compile-error-no-fix",
+      errorClasses: ["TS2322"],
+    }),
+    makeEntry({ checkNumber: 3, solutionHash: "c", pass: true }),
+  ]);
+  assert.equal(analysis.fixRounds, 2);
+  assert.equal(analysis.rounds[0].fixSuccess, false);
+  assert.equal(analysis.rounds[1].fixSuccess, true);
+  assert.equal(analysis.rounds[1].cause, "compile-error-no-fix");
+});
+
+test("analyzeRun marks a fix as failed when the primary class stays", () => {
+  const analysis = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: false }),
+    makeEntry({ checkNumber: 2, solutionHash: "b", pass: true }),
+  ]);
+  assert.equal(analysis.rounds[0].fixSuccess, true);
+  const stillFails = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: false }),
+    makeEntry({ checkNumber: 2, solutionHash: "b", pass: false }),
+  ]);
+  assert.equal(stillFails.fixRounds, 1);
+  assert.equal(stillFails.rounds[0].fixSuccess, false);
+  assert.equal(stillFails.finalPass, false);
+});
+
+test("analyzeRun treats edits after a pass as protocol notes, not fix rounds", () => {
+  const passedThenEdited = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: true }),
+    makeEntry({ checkNumber: 2, solutionHash: "b", pass: true }),
+  ]);
+  assert.equal(passedThenEdited.finalPass, true);
+  assert.equal(passedThenEdited.fixRounds, 0);
+  assert.equal(passedThenEdited.rounds.length, 0);
+  assert.ok(passedThenEdited.protocolNotes.includes("edit-after-pass@check-2"));
+
+  const passedThenBroke = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: true }),
+    makeEntry({ checkNumber: 2, solutionHash: "b", pass: false }),
+  ]);
+  assert.equal(passedThenBroke.finalPass, false);
+  assert.equal(passedThenBroke.fixRounds, 0);
+  assert.ok(passedThenBroke.protocolNotes.includes("edit-after-pass@check-2"));
+});
+
+test("analyzeRun handles empty logs and test restores", () => {
+  assert.deepEqual(analyzeRun([]).protocolNotes, ["no-checks"]);
+  const restored = analyzeRun([
+    makeEntry({ checkNumber: 1, solutionHash: "a", pass: false, testsRestored: true }),
+    makeEntry({ checkNumber: 2, solutionHash: "b", pass: true }),
+  ]);
+  assert.ok(restored.protocolNotes.includes("tests-edited-restored@check-1"));
+});
+
+test("parseTscOutput extracts error codes, positions, and continuation lines", () => {
+  const output = [
+    "src/solution.ts(12,5): error TS2322: Type 'string' is not assignable to type 'number'.",
+    "  Types of property 'x' are incompatible.",
+    "src/a.ts(1,1): error TS2304: Cannot find name 'foo'.",
+    "error TS5083: Cannot read file.",
+    "src/b.ts(2,3): warning TS6133: unused.",
+  ].join("\n");
+  const errors = parseTscOutput(output);
+  assert.equal(errors.length, 3);
+  assert.deepEqual(
+    { code: errors[0].code, file: errors[0].file, line: errors[0].line, column: errors[0].column },
+    { code: "TS2322", file: "src/solution.ts", line: 12, column: 5 },
+  );
+  assert.match(errors[0].message, /Types of property/);
+  assert.deepEqual(
+    { code: errors[1].code, file: errors[1].file },
+    { code: "TS2304", file: "src/a.ts" },
+  );
+  assert.equal(errors[2].code, "TS5083");
+  assert.equal(errors[2].file, "<global>");
+  assert.equal(errors[0].fixState, "no-fix");
+});
+
+test("failure classification separates assertions from runtime errors", () => {
+  const assertion = failureFromEvent({
+    type: "test:fail",
+    name: "adds",
+    error: {
+      code: "ERR_TEST_FAILURE",
+      cause: {
+        name: "AssertionError",
+        message: "3 !== 4",
+        code: "ERR_ASSERTION",
+        expected: 4,
+        actual: 3,
+        operator: "strictEqual",
+      },
+    },
+  });
+  assert.equal(assertion.kind, "assertion");
+  assert.equal(assertion.errorClass, "test:assertion");
+  assert.equal(assertion.expected, 4);
+  assert.equal(assertion.actual, 3);
+
+  const runtime = failureFromEvent({
+    type: "test:fail",
+    name: "crashes",
+    error: {
+      code: "ERR_TEST_FAILURE",
+      cause: { name: "TypeError", message: "Cannot read properties of null" },
+    },
+  });
+  assert.equal(runtime.kind, "runtime");
+  assert.equal(runtime.errorClass, "runtime:TypeError");
+  assert.equal(classifyFailureCause([assertion, runtime]), "runtime-error");
+  assert.equal(classifyFailureCause([assertion]), "test-failure");
+});
+
+function makeTaskReport(id: string, overrides: Partial<TaskReport>): TaskReport {
+  return {
+    id,
+    title: id,
+    difficulty: "medium",
+    needs: ["pure"],
+    finalPass: true,
+    fixRounds: 0,
+    versions: 1,
+    checks: 1,
+    firstDraft: { pass: true, cause: null, primaryErrorClass: null, errorClasses: [] },
+    finalCause: null,
+    finalErrorClasses: [],
+    rounds: [],
+    protocolNotes: [],
+    timing: {
+      preparedAt: null,
+      lastCheckAt: null,
+      wallClockMs: null,
+      checkTimeMs: 20,
+      verifyDurationMs: 20,
+    },
+    finalSolution: [],
+    checkLog: [],
+    ...overrides,
+  };
+}
+
+function makeRound(overrides: Partial<RoundRecord>): RoundRecord {
+  return {
+    round: 1,
+    cause: "test-failure",
+    primaryErrorClass: "test:assertion",
+    errorClasses: ["test:assertion"],
+    fixSuccess: true,
+    resultPass: true,
+    resultCause: null,
+    resultErrorClasses: [],
+    postPassEdit: false,
+    checkNumber: 1,
+    nextCheckNumber: 2,
+    ...overrides,
+  };
+}
+
+test("computeMetrics aggregates one-try rate, rounds, and fix success", () => {
+  const round = makeRound({});
+  const taskA = makeTaskReport("a", {});
+  const taskB = makeTaskReport("b", {
+    finalPass: true,
+    fixRounds: 1,
+    versions: 2,
+    checks: 2,
+    firstDraft: {
+      pass: false,
+      cause: "test-failure",
+      primaryErrorClass: "test:assertion",
+      errorClasses: ["test:assertion"],
+    },
+    rounds: [round],
+    checkLog: [
+      makeEntry({ checkNumber: 1, solutionHash: "x", pass: false }),
+      makeEntry({ checkNumber: 2, solutionHash: "y", pass: true }),
+    ],
+  });
+  const metrics = computeMetrics([taskA, taskB]);
+  assert.equal(metrics.tasks, 2);
+  assert.equal(metrics.passed, 2);
+  assert.equal(metrics.finalPassRate, 1);
+  assert.equal(metrics.oneTryRate, 1);
+  assert.equal(metrics.meanFixRounds, 0.5);
+  assert.equal(metrics.medianFixRounds, 0.5);
+  assert.equal(metrics.shareZeroRounds, 0.5);
+  assert.equal(metrics.shareTwoPlusRounds, 0);
+  assert.equal(metrics.fixRoundsApplied, 1);
+  assert.equal(metrics.fixSuccessRate, 1);
+  assert.deepEqual(metrics.roundCauses, { "test-failure": 1 });
+  assert.equal(metrics.errorClassCosts.length, 1);
+  assert.equal(metrics.errorClassCosts[0].errorClass, "test:assertion");
+  assert.equal(metrics.errorClassCosts[0].roundsCost, 1);
+  assert.equal(metrics.errorClassCosts[0].roundsPrimary, 1);
+  assert.equal(metrics.errorClassCosts[0].occurrences, 1);
+  assert.equal(metrics.errorClassCosts[0].tasks, 1);
+});
+
+test("normalizeBaseUrl accepts API roots and strips endpoint suffixes", () => {
+  assert.equal(normalizeBaseUrl("https://openrouter.ai/api/v1/responses"), "https://openrouter.ai/api/v1");
+  assert.equal(normalizeBaseUrl("https://api.openai.com/v1/chat/completions/"), "https://api.openai.com/v1");
+  assert.equal(normalizeBaseUrl("https://inference.baseten.co/v1/"), "https://inference.baseten.co/v1");
+  assert.equal(normalizeBaseUrl("https://example.test/v1"), "https://example.test/v1");
+});
+
+test("computeMetrics excludes verification checks from failed-check occurrences", () => {
+  const round = makeRound({
+    round: 1,
+    fixSuccess: false,
+    resultPass: false,
+    resultCause: "test-failure",
+    resultErrorClasses: ["test:assertion"],
+  });
+  const task = makeTaskReport("verify", {
+    finalPass: false,
+    fixRounds: 1,
+    versions: 2,
+    checks: 2,
+    firstDraft: {
+      pass: false,
+      cause: "test-failure",
+      primaryErrorClass: "test:assertion",
+      errorClasses: ["test:assertion"],
+    },
+    rounds: [round],
+    checkLog: [
+      makeEntry({ checkNumber: 1, solutionHash: "x", pass: false }),
+      makeEntry({ checkNumber: 2, solutionHash: "y", pass: false }),
+      makeEntry({ checkNumber: 3, solutionHash: "y", pass: false, verify: true }),
+    ],
+  });
+  const metrics = computeMetrics([task]);
+  const assertion = metrics.errorClassCosts.find((row) => row.errorClass === "test:assertion");
+  assert.equal(assertion?.occurrences, 2);
+  assert.equal(assertion?.tasks, 1);
+});
+
+test("renderMarkdown hides error classes that cost no rounds", () => {
+  const round = makeRound({
+    round: 1,
+    fixSuccess: false,
+    resultPass: false,
+    resultCause: "compile-error-no-fix",
+    resultErrorClasses: ["TS2345"],
+  });
+  const task = makeTaskReport("zero", {
+    finalPass: false,
+    fixRounds: 1,
+    versions: 2,
+    checks: 2,
+    firstDraft: {
+      pass: false,
+      cause: "test-failure",
+      primaryErrorClass: "test:assertion",
+      errorClasses: ["test:assertion"],
+    },
+    rounds: [round],
+    checkLog: [
+      makeEntry({ checkNumber: 1, solutionHash: "x", pass: false }),
+      makeEntry({
+        checkNumber: 2,
+        solutionHash: "y",
+        pass: false,
+        cause: "compile-error-no-fix",
+        errorClasses: ["TS2345"],
+      }),
+    ],
+  });
+  const metrics = computeMetrics([task]);
+  const markdown = renderMarkdown({
+    meta: {
+      title: "t",
+      runId: "r",
+      suite: "dev",
+      agent: "a",
+      maxFixRounds: 4,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      collectedAt: "2026-01-01T00:00:01.000Z",
+      notes: [],
+    },
+    metrics,
+    tasks: [task],
+  });
+  const section = markdown.slice(
+    markdown.indexOf("## Error classes that cost the most rounds"),
+    markdown.indexOf("## Per-task results"),
+  );
+  assert.match(section, /test:assertion/);
+  assert.doesNotMatch(section, /TS2345/);
+});
+
+test("computeMetrics splits round cost across error classes", () => {
+  const round = makeRound({
+    round: 1,
+    cause: "compile-error-no-fix",
+    primaryErrorClass: "TS2322",
+    errorClasses: ["TS2322", "TS2345"],
+    fixSuccess: false,
+    resultPass: false,
+    resultCause: "compile-error-no-fix",
+    resultErrorClasses: ["TS2322", "TS2345"],
+  });
+  const task = makeTaskReport("c", {
+    finalPass: false,
+    fixRounds: 1,
+    versions: 2,
+    checks: 2,
+    firstDraft: {
+      pass: false,
+      cause: "compile-error-no-fix",
+      primaryErrorClass: "TS2322",
+      errorClasses: ["TS2322", "TS2345"],
+    },
+    rounds: [round],
+    checkLog: [
+      makeEntry({
+        checkNumber: 1,
+        solutionHash: "x",
+        pass: false,
+        cause: "compile-error-no-fix",
+        errorClasses: ["TS2322", "TS2345"],
+      }),
+      makeEntry({
+        checkNumber: 2,
+        solutionHash: "y",
+        pass: false,
+        cause: "compile-error-no-fix",
+        errorClasses: ["TS2322", "TS2345"],
+      }),
+    ],
+  });
+  const metrics = computeMetrics([task]);
+  assert.equal(metrics.oneTryRate, 0);
+  assert.equal(metrics.finalPassRate, 0);
+  assert.equal(metrics.fixSuccessRate, 0);
+  const ts2322 = metrics.errorClassCosts.find((row) => row.errorClass === "TS2322");
+  const ts2345 = metrics.errorClassCosts.find((row) => row.errorClass === "TS2345");
+  assert.equal(ts2322?.roundsCost, 0.5);
+  assert.equal(ts2322?.roundsPrimary, 1);
+  assert.equal(ts2345?.roundsCost, 0.5);
+  assert.equal(ts2345?.roundsPrimary, 0);
+  assert.equal(ts2345?.occurrences, 2);
+});
