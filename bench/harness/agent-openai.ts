@@ -13,6 +13,7 @@ export interface OpenAiConfig {
   baseUrl: string;
   model: string;
   timeoutMs: number;
+  reasoningEffort?: string;
 }
 
 export function normalizeBaseUrl(raw: string): string {
@@ -30,6 +31,7 @@ export function loadOpenAiConfig(): OpenAiConfig {
   );
   const model = process.env.KRIV_BENCH_MODEL ?? process.env.OPENAI_MODEL ?? "";
   const timeoutRaw = Number(process.env.KRIV_BENCH_HTTP_TIMEOUT_MS ?? 180000);
+  const reasoningEffortRaw = (process.env.KRIV_BENCH_REASONING_EFFORT ?? "").trim();
   if (!apiKey) {
     throw new Error(
       "No API key. Set KRIV_BENCH_API_KEY (or OPENAI_API_KEY) in the environment to run the hosted-model baseline.",
@@ -43,6 +45,7 @@ export function loadOpenAiConfig(): OpenAiConfig {
     baseUrl,
     model,
     timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 180000,
+    reasoningEffort: reasoningEffortRaw.length > 0 ? reasoningEffortRaw : undefined,
   };
 }
 
@@ -272,13 +275,15 @@ ${reference}
   let consecutiveNoTool = 0;
   for (; steps < maxSteps; steps += 1) {
     const callStarted = Date.now();
-    const { message } = await chatCompletion(config, {
+    const requestBody: Record<string, unknown> = {
       model: config.model,
       messages,
       tools: TOOLS,
       tool_choice: "auto",
       temperature: 0,
-    });
+    };
+    if (config.reasoningEffort) requestBody.reasoning_effort = config.reasoningEffort;
+    const { message } = await chatCompletion(config, requestBody);
     console.log(
       `[run] ${task.config.id} step ${steps + 1}: ${Date.now() - callStarted} ms, tools=[${(message.tool_calls ?? [])
         .map((c) => c.function?.name ?? "?")
