@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E204",
+  "file": "app.kriv",
+  "line": 5,
+  "column": 11,
+  "state": "fix",
+  "message": "main calls total, which needs time. main does not list it.",
+  "found": "needs { http }",
+  "needed": "needs { http, time }",
+  "fix": [
+    { "file": "app.kriv", "line": 5, "column": 11, "old": "needs { http }", "new": "needs { http, time }" }
+  ]
+}

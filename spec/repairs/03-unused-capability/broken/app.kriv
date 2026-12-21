@@ -1,0 +1,3 @@
+fn add(a: Int, b: Int) -> Int needs { time } {
+  return a + b
+}

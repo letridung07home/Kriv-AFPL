@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E306",
+  "file": "app.kriv",
+  "line": 3,
+  "column": 6,
+  "state": "fix",
+  "message": "nullable condition must be Bool; add a null check",
+  "found": "v",
+  "needed": "v != null",
+  "fix": [
+    { "file": "app.kriv", "line": 3, "column": 6, "old": "v", "new": "v != null" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E318",
+  "file": "app.kriv",
+  "line": 2,
+  "column": 10,
+  "state": "fix",
+  "message": "+ needs two Ints or two Strings; wrap the Int operand with str.from_int",
+  "found": "\"http \" + code",
+  "needed": "\"http \" + str.from_int(code)",
+  "fix": [
+    { "file": "app.kriv", "line": 2, "column": 10, "old": "\"http \" + code", "new": "\"http \" + str.from_int(code)" }
+  ]
+}

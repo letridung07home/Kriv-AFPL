@@ -1,0 +1,3 @@
+fn statusLine(code: Int) -> String {
+  return "http " + code
+}

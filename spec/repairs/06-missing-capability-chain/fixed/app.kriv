@@ -1,0 +1,11 @@
+fn helper() -> Int needs { time } {
+  return time.now_ms()
+}
+
+fn total() -> Int needs { time } {
+  return helper()
+}
+
+fn main() needs { time } {
+  total()
+}

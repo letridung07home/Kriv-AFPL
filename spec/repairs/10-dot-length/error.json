@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E308",
+  "file": "app.kriv",
+  "line": 2,
+  "column": 18,
+  "state": "fix",
+  "message": ".length is not a Kriv member; use .len",
+  "found": ".length",
+  "needed": ".len",
+  "fix": [
+    { "file": "app.kriv", "line": 2, "column": 18, "old": ".length", "new": ".len" }
+  ]
+}

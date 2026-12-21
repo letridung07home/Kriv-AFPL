@@ -1,0 +1,4 @@
+fn totalLen(xs: [String]) -> Int {
+  let n: Int = xs.len
+  return n
+}

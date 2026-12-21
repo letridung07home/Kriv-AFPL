@@ -1,0 +1,15 @@
+{
+  "code": "KRV-E204",
+  "file": "app.kriv",
+  "line": 1,
+  "column": 20,
+  "state": "fix",
+  "message": "helper calls time.now_ms, which needs time. helper does not list it.",
+  "found": "{",
+  "needed": "needs { time } {",
+  "fix": [
+    { "file": "app.kriv", "line": 1, "column": 20, "old": "{", "new": "needs { time } {" },
+    { "file": "app.kriv", "line": 5, "column": 19, "old": "{", "new": "needs { time } {" },
+    { "file": "app.kriv", "line": 9, "column": 11, "old": "{", "new": "needs { time } {" }
+  ]
+}

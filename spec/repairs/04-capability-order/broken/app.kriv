@@ -1,0 +1,5 @@
+fn stamp(label: String) -> String needs { time, http } {
+  let req: HttpRequest = HttpRequest { method: "GET", url: "https://example.test/", headers: {}, body: null }
+  let res: HttpResponse = http.request(req)
+  return str.from_int(time.now_ms()) + ":" + label + ":" + res.body
+}
