@@ -75,8 +75,8 @@ const REFERENCE = readText(path.join(HERE, "reference.md"));
 // 4% above the cl100k_base count on spec/reference.md. The exact cl100k_base
 // and o200k_base counts are recorded in docs/m1-decisions.md and checked below;
 // re-measure with a real tokenizer whenever reference.md changes.
-const MEASURED_CL100K = 1916;
-const MEASURED_O200K = 1918;
+const MEASURED_CL100K = 1882;
+const MEASURED_O200K = 1886;
 const TOKEN_BUDGET = 2000;
 const CHARS_PER_TOKEN = 3.4;
 const estimatedTokens = Math.ceil(REFERENCE.length / CHARS_PER_TOKEN);

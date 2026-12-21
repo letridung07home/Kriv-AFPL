@@ -6,7 +6,7 @@ Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records t
 
 | Output | Where | Result |
 | --- | --- | --- |
-| Reference within the 2,000-token budget | [spec/reference.md](../spec/reference.md) | 1,916 `cl100k_base` tokens (1,918 `o200k_base`), 6,779 characters, 1,119 words. CI gate `ceil(chars / 3.4)` = 1,994 ≤ 2,000. |
+| Reference within the 2,000-token budget | [spec/reference.md](../spec/reference.md) | 1,882 `cl100k_base` tokens (1,886 `o200k_base`), 6,668 characters, 1,094 words. CI gate `ceil(chars / 3.4)` = 1,962 ≤ 2,000. |
 | Error catalog | [spec/errors.md](../spec/errors.md) | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test. Every code is defined once. |
 | Error list for the top M0 error classes | [spec/m0-errors.md](../spec/m0-errors.md) | All 20 classes from the hosted baseline, in cost order, each mapped to a Kriv class or marked gone. |
 | 10 broken programs with repairs | [spec/repairs/](../spec/repairs/README.md) | 10 fixtures, 10 codes, 12 edits across 10 patches; the chain repair (06) inserts `needs { time }` in one 3-edit patch and fixture 03 deletes a whole `needs` clause. |

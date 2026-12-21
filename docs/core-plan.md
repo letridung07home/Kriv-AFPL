@@ -118,7 +118,7 @@ Write the reference (2,000-token budget), the error list for the top error class
 
 Settle the remaining language questions: syntax, core types, memory model, error model, modules, and the first stdlib signatures.
 
-Done (2026-12-21). Output: [spec/reference.md](../spec/reference.md) (1,916 `cl100k_base` tokens, CI gate 1,994 ≤ 2,000), [spec/errors.md](../spec/errors.md) (81 codes, 11 fix classes), [spec/m0-errors.md](../spec/m0-errors.md) (all 20 M0 classes), [spec/repairs/](../spec/repairs/README.md) (10 broken programs with one-patch repairs), [spec/stdlib.md](../spec/stdlib.md) (53 one-line signatures). `node spec/verify.mjs` passes every check. See [m1-decisions.md](m1-decisions.md).
+Done (2026-12-21). Output: [spec/reference.md](../spec/reference.md) (1,882 `cl100k_base` tokens, CI gate 1,962 ≤ 2,000), [spec/errors.md](../spec/errors.md) (81 codes, 11 fix classes), [spec/m0-errors.md](../spec/m0-errors.md) (all 20 M0 classes), [spec/repairs/](../spec/repairs/README.md) (10 broken programs with one-patch repairs), [spec/stdlib.md](../spec/stdlib.md) (53 one-line signatures). `node spec/verify.mjs` passes every check. See [m1-decisions.md](m1-decisions.md).
 
 ### M2: Walking skeleton
 
