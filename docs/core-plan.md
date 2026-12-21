@@ -1,0 +1,150 @@
+# Kriv core plan
+
+Status: draft 3. The five core decisions are settled.
+
+## 1. Decisions so far
+
+1. **Main number: one-try rate.** A task succeeds when it passes all tests with at most 1 fix round.
+2. **Build: a native compiler in Rust.**
+3. **v0 scope:** pure code and core types, plus HTTP client, network, files, time, and random. No closures, user generics, threads, or servers in v0.
+4. **Errors without a safe repair:** fix most, label the rest. Every error class has a tested fix or a visible no-fix label with a reason.
+5. **Build shape:** the Rust compiler emits C. The system C compiler turns that into a native binary. A Rust runtime library supplies strings, lists, maps, JSON, HTTP, files, clock, and random. Normal builds link the real runtime. Test builds link the fake runtime only.
+
+Why the C output first: it needs the least code generation work and uses a mature optimizer. The Kriv compiler is one Rust binary; it calls the system C compiler to build the program. Cranelift or LLVM can replace the C output later. The front end and the runtime do not change.
+
+## 2. The number we serve
+
+**Fix round:** one corrective action by the agent after it gets feedback. Feedback is a compile error, a failed test, or a runtime error. A corrective action is an edit to solution code, or a run of `kriv fix`. The first draft is round 0.
+
+**Main number: one-try rate.** The share of tasks that pass all tests with 0 or 1 fix rounds.
+
+Report next to it:
+
+- mean and median fix rounds;
+- the share at 0 rounds and at 2 or more rounds;
+- final pass rate (does the agent finish at all?);
+- fix success rate (an applied fix removes the error and adds no new error);
+- wall-clock time per task, compile time included (secondary number).
+
+The exact target is set after the baseline run. Direction: mean at or below 1, and one-try rate at least twice the baseline.
+
+### How we measure
+
+- A task has a short spec, starter files, tests, and one command to check the work. The agent can read and run the tests. It cannot edit them; the harness resets them.
+- Tests for every language are deterministic and cannot be edited. The difference between languages is how much help the agent gets to write code that passes them.
+- Dev set: about 25 tasks. We use it to find error classes and design fixes.
+- Held-out set: about 25 tasks. We run it once for the final claim.
+- Same model, same prompt, same reference in context, fresh context per task. Repeat with a second model if budget allows.
+- Baseline: the same tasks in TypeScript. Same spec, same tests; only the language changes.
+- Comparison run: Kriv with the `fix` field removed from errors. The gap to full Kriv shows what the fixes themselves give.
+- Every failed check counts, including test failures and runtime errors. A test failure is feedback too.
+- Each round is labeled by cause: compile error with fix, compile error without fix, test failure, runtime error. This tells us where to spend the next work.
+
+## 3. One rule for design choices
+
+A feature goes in only if it removes an error class or makes a fix possible. The question for every proposal is: which fix rounds does it save?
+
+## 4. What each pillar means in code
+
+| Pillar | What we build | How we check it |
+| --- | --- | --- |
+| Errors with a fix | Every error is data, not text: code, file and place, found text, needed text, a fix state, and one patch (an exact text edit). `kriv fix` applies safe patches. Error text is fixed per code. | For each error class with a fix, a broken program and its repair. Apply the patch: the error is gone and no new error appears. No error without a code. Each no-fix class has a stored reason and a count. |
+| One way to write each thing | Closed grammar with one spelling per idea. No macros, traits, inheritance, operator overloading, implicit conversions, or truthiness. One loop form, one error model, one import form. | Tests reject alias forms. Each feature is listed once in the reference. A new feature needs a removed error class. |
+| Side effects in the type | Every function lists `needs`. The capability list is closed and ordered. A call needs the callee's capabilities. The checker pushes them up to the root. A declared capability that is not used is also an error. Test blocks are roots too; their needs must be fakeable. | Missing capability: the fix adds it along the whole call chain up to the root, in one patch. Pure code cannot reach the world. |
+| Deterministic tests | Test mode links only fake providers: fake clock, fixed random seed, fake network, fresh temp folder. Time moves only when the program sleeps or advances it. Maps keep a fixed iteration order. No threads in v0. | Run every test twice and in reverse order: same result. A test that needs a capability outside the fake set fails to compile. A network call with no fake route fails with the method and URL. |
+| Stable text | One formatter (the one standard layout). It never wraps lines by width and never aligns columns. It keeps statement order. | Format twice: same text. Change one token: the diff touches only that line. Error text matches stored samples. |
+| Small reference | One reference file, generated from the compiler's own tables. Budget: the full grammar fits in 2,000 tokens. Target: the whole reference (types, effects, test rules) also fits in 2,000 tokens. Stdlib signatures and error codes are generated one-line lists. `kriv spec` prints it. | CI counts tokens. Every keyword and error code appears once. A feature that does not fit is cut. |
+
+### The error model in more detail
+
+- The compiler shows all independent errors in one run. One agent edit can then fix several errors and save a round.
+- Every error has a code, a place in the file, the found text, and the needed text.
+- Every error class has one of two states:
+  - **fix:** one tested patch. `kriv fix` can apply it.
+  - **no-fix:** a visible label with a reason. This is a tracked defect, not a resting place.
+- A fix must be safe. It removes the error and does not guess about values or intent. If two repairs are plausible, the class is no-fix.
+- The benchmark report gives the share of errors that carry a fix, and the no-fix codes that cost the most rounds. M4 works that list down in cost order.
+- Test failures get the same care: failing line, expected value, actual value, and the first difference. They get a patch only when the repair is mechanical, such as a missing import.
+
+Example error, for `main` that calls `total` (which needs `time`) but lists only `http`:
+
+```
+KRV-E204  app.kriv:5:11   state: fix
+  main calls total, which needs time. main does not list it.
+  found:  needs { http }
+  needed: needs { http, time }
+  fix:    app.kriv:5:11  replace `needs { http }` with `needs { http, time }`
+```
+
+The same fields are available as JSON for tools.
+
+## 5. How the pieces fit
+
+```
+kriv (Rust compiler binary)
+  syntax    lexer, parser, syntax tree, formatter
+  check     types, needs, error catalog, fix patches
+  codegen   typed program -> C
+  driver    calls cc, links the runtime, builds and runs tests
+kriv-runtime (Rust library with a C interface)
+  values    strings, lists, maps, JSON
+  world     clock, random, HTTP, network, files, console
+  modes     run = real providers, test = fake providers
+spec/       reference, error catalog, generated one-line lists
+bench/      harness, dev set, held-out set, TypeScript baseline
+```
+
+## 6. Risks
+
+- **The number can mislead.** We fix the counting rules before the first run, use held-out tasks, and run the no-fix comparison.
+- **Semantic errors may dominate.** A correct fix engine does not help if the agent writes the wrong function. We track why every round happened. If most rounds are semantic, we fix docs, examples, and types before adding more fixes.
+- **A native toolchain adds steps.** Each program build calls the C compiler, and that time counts in wall-clock. We measure compile time from M2 and keep the generated C small. A C compiler is required; Linux and macOS have one by default.
+- **A language is big.** The walking skeleton is small on purpose. v0 excludes closures, generics, threads, and servers.
+- **Optimizing for one model.** We check at least one other model when budget allows, and we never tune fixes to a benchmark task by name.
+
+## 7. Order of work
+
+### M0: Measure first
+
+Build the harness and the TypeScript baseline. Run the dev set.
+
+Output: baseline fix rounds, and the error classes that cost the most rounds, with each round labeled by cause.
+
+We do not freeze the language before this.
+
+### M1: Freeze the v0 spec
+
+Write the reference (2,000-token budget), the error list for the top error classes from M0, and 10 broken programs with their repairs.
+
+Settle the remaining language questions: syntax, core types, memory model, error model, modules, and the first stdlib signatures.
+
+### M2: Walking skeleton
+
+Build the Rust compiler and runtime: syntax, checker, formatter, fixer, C output, runtime library, and driver. Commands: `kriv check`, `kriv fix`, `kriv fmt`, `kriv test`, `kriv build`, `kriv run`, `kriv spec`. Pure language first. Errors come out as data.
+
+Done when one sample program becomes a native binary and passes its tests, and a broken version is repaired by one patch.
+
+### M3: World and fake tests
+
+Add the capability list (`time`, `random`, `http`, `net`, `fs`, and the rest). Build the runtime in two modes: real providers for `build` and `run`, fake providers for `test`. Test builds link the fake runtime only. A test whose needs include a capability outside the fake set fails to compile. Add fixed iteration order and per-test isolation.
+
+Done when the same test gives the same result twice and in reverse order, and a network call with no fake route fails with the method and URL.
+
+### M4: Fix coverage
+
+Take the top error classes from M0 and from real runs. Add a fix test for each. Keep the no-fix list short and visible.
+
+### M5: First real number
+
+Run the held-out set. Run the TypeScript baseline and the no-fix comparison. Publish a short report. Pick the next step from the data: more fixes, faster builds, or more language.
+
+## 8. Not in v0
+
+No macros, traits, inheritance, operator overloading, or implicit conversions. No closures or first-class functions. No user-defined generics. No threads or async. No package registry. No server framework.
+
+Each of these can return later. Each one must show that it lowers fix rounds.
+
+## 9. Next decisions (M1)
+
+- Pick the syntax family: brace-based with no semicolons (my starting point) or indentation-based.
+- Then settle the core types, memory model, module rules, and the first stdlib signature list.
