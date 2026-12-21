@@ -95,4 +95,5 @@ Why the agent had to edit (25 fix rounds in total):
 
 - Harness commands and task format: [bench/README.md](../bench/README.md)
 - Hosted baseline report: [baseline-typescript-fresh.md](../bench/results/baseline-typescript-fresh.md)
+- Why there are three report pairs, and which one to use: [bench/results/README.md](../bench/results/README.md)
 - Provisional subagent baseline (history): [baseline-typescript.md](../bench/results/baseline-typescript.md)
