@@ -1,0 +1,4 @@
+import { double } from "./math.kriv"
+
+fn main() {
+}

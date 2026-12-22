@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E338",
+  "file": "app.kriv",
+  "line": 2,
+  "column": 12,
+  "state": "fix",
+  "message": ".len is a property; remove the ()",
+  "found": ".len()",
+  "needed": ".len",
+  "fix": [
+    { "file": "app.kriv", "line": 2, "column": 12, "old": ".len()", "new": ".len" }
+  ]
+}

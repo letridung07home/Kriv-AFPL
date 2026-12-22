@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E202",
+  "file": "app.kriv",
+  "line": 1,
+  "column": 11,
+  "state": "fix",
+  "message": "duplicate capability console",
+  "found": "needs { console, console }",
+  "needed": "needs { console }",
+  "fix": [
+    { "file": "app.kriv", "line": 1, "column": 26, "old": ", console", "new": "" }
+  ]
+}

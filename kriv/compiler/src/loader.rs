@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::ast::*;
 use crate::diagnostics::{make_edit, make_error, with_fix};
+use crate::formatter;
 use crate::lexer::Comment;
 use crate::parser;
 
@@ -67,6 +68,23 @@ fn display_path(cwd: &Path, abs: &Path) -> String {
     }
 }
 
+/// Add a missing `./` prefix and/or `.kriv` suffix when the result names an
+/// existing file next to the importing module.
+fn fix_import_path(parent: &Path, p: &str) -> Option<String> {
+    if p.is_empty() || p.starts_with('/') {
+        return None;
+    }
+    let mut fixed = if p.starts_with("./") || p.starts_with("../") {
+        p.to_string()
+    } else {
+        format!("./{}", p)
+    };
+    if !fixed.ends_with(".kriv") {
+        fixed.push_str(".kriv");
+    }
+    normalize(&parent.join(&fixed)).is_file().then_some(fixed)
+}
+
 struct Loader {
     cwd: PathBuf,
     sources: Sources,
@@ -107,15 +125,29 @@ impl Loader {
             let parent = abs.parent().unwrap_or(Path::new("/")).to_path_buf();
             let candidate = normalize(&parent.join(&imp.path));
             if !valid_syntax || !candidate.is_file() {
-                let err = make_error(
-                    &self.sources,
-                    "KRV-E104",
-                    &imp.path_span,
-                    &imp.path_raw,
-                    "relative `.kriv` path to an existing file",
-                    &[("path", &imp.path)],
-                );
-                self.errors.push(err);
+                if let Some(fixed_path) = fix_import_path(&parent, &imp.path) {
+                    let needed = formatter::quote_string(&fixed_path);
+                    let err = make_error(
+                        &self.sources,
+                        "KRV-E342",
+                        &imp.path_span,
+                        &imp.path_raw,
+                        &needed,
+                        &[("path", &imp.path), ("needed", &fixed_path)],
+                    );
+                    let edit = make_edit(&self.sources, self.modules[mod_idx].file, imp.path_span.start, imp.path_span.end, &needed);
+                    self.errors.push(with_fix(err, vec![edit]));
+                } else {
+                    let err = make_error(
+                        &self.sources,
+                        "KRV-E104",
+                        &imp.path_span,
+                        &imp.path_raw,
+                        "relative `.kriv` path to an existing file",
+                        &[("path", &imp.path)],
+                    );
+                    self.errors.push(err);
+                }
                 continue;
             }
             if let Some(&first_ii) = first_by_target.get(&candidate) {

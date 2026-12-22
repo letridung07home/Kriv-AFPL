@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E340",
+  "file": "app.kriv",
+  "line": 3,
+  "column": 10,
+  "state": "fix",
+  "message": "missing field body of HttpRequest; add body: null",
+  "found": "HttpRequest { method: \"GET\", url: url, headers: headers }",
+  "needed": "HttpRequest { method: \"GET\", url: url, headers: headers, body: null }",
+  "fix": [
+    { "file": "app.kriv", "line": 3, "column": 10, "old": "HttpRequest { method: \"GET\", url: url, headers: headers }", "new": "HttpRequest { method: \"GET\", url: url, headers: headers, body: null }" }
+  ]
+}

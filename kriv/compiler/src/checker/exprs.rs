@@ -42,6 +42,34 @@ pub fn is_namespace(name: &str) -> bool {
     matches!(name, "console" | "fs" | "http" | "json" | "net" | "random" | "str" | "time" | "fake")
 }
 
+/// Put `field: value` into a closed literal: after the last field value when
+/// the literal has fields, so a trailing comma stays before the new field and
+/// comments and line breaks stay as written, or inside `{}` when it is empty.
+/// Returns `None` when the literal is not closed or its last field value lies
+/// outside the braces.
+fn add_lit_field(src: &str, lit_start: usize, last_end: Option<usize>, field: &str, value: &str) -> Option<String> {
+    let close = src.trim_end().strip_suffix('}')?.len();
+    let entry = format!("{}: {}", field, value);
+    let Some(end) = last_end else {
+        let brace = src.find('{')?;
+        return Some(format!("{} {} {}", &src[..=brace], entry, &src[brace + 1..]));
+    };
+    let rel = end.checked_sub(lit_start)?;
+    if rel > close || !src.is_char_boundary(rel) {
+        return None;
+    }
+    let bytes = src.as_bytes();
+    let mut cut = rel;
+    while cut < close && matches!(bytes[cut], b' ' | b'\t') {
+        cut += 1;
+    }
+    if cut < close && bytes[cut] == b',' {
+        Some(format!("{} {}{}", &src[..cut + 1], entry, &src[cut + 1..]))
+    } else {
+        Some(format!("{}, {}{}", &src[..rel], entry, &src[rel..]))
+    }
+}
+
 impl<'a> Checker<'a> {
     pub(super) fn check_expr(&mut self, e: &mut Expr, expected: Option<&Type>) -> Type {
         let ty = self.check_expr_inner(e, expected);
@@ -500,20 +528,23 @@ impl<'a> Checker<'a> {
                 self.check_expr(val, None);
             }
         }
-        for (pos, (fname, _)) in declared.iter().enumerate() {
-            if order[pos].is_none() {
-                let src = self.src(lit_span);
-                let trimmed = src.trim_end();
-                let needed = if let Some(brace) = trimmed.rfind('}') {
-                    let head = trimmed[..brace].trim_end();
-                    if head.ends_with('{') {
-                        format!("{} {}: value }}", head, fname)
-                    } else {
-                        format!("{}, {}: value }}", head, fname)
-                    }
-                } else {
-                    format!("{}", fname)
-                };
+        let src = self.src(lit_span);
+        let last_end = fields.last().map(|(_, _, v)| v.span.end);
+        for (pos, (fname, fty)) in declared.iter().enumerate() {
+            if order[pos].is_some() {
+                continue;
+            }
+            let nullable = is_nullable(fty);
+            let value = if nullable { "null" } else { "value" };
+            let built = add_lit_field(&src, lit_span.start, last_end, fname, value);
+            // E340 needs a field value to anchor the insertion.
+            let fixable = nullable && last_end.is_some() && built.is_some();
+            let needed = built.unwrap_or_else(|| format!("{}, {}: {}", src.trim_end(), fname, value));
+            if fixable {
+                let err = make_error(self.sources, "KRV-E340", lit_span, &src, &needed, &[("field", fname.as_str()), ("type", tname)]);
+                let edit = make_edit(self.sources, lit_span.file, lit_span.start, lit_span.end, &needed);
+                self.errors.push(with_fix(err, vec![edit]));
+            } else {
                 let err = make_error(self.sources, "KRV-E310", lit_span, &src, &needed, &[("field", fname.as_str()), ("type", tname)]);
                 self.errors.push(err);
             }
@@ -706,6 +737,12 @@ impl<'a> Checker<'a> {
                 let err = make_error(self.sources, "KRV-E308", member_span, ".length", ".len", &[]);
                 let edit = make_edit(self.sources, member_span.file, member_span.start, member_span.end, ".len");
                 self.errors.push(with_fix(err, vec![edit]));
+                e.res = Res::Error;
+                return Type::Int;
+            }
+            if matches!(bt, Type::Map(_)) && name == "size" {
+                let td = self.type_name(&bt);
+                self.member_fix(member_span, member_span, &td, ".size", ".len");
                 e.res = Res::Error;
                 return Type::Int;
             }

@@ -1,0 +1,5 @@
+import { sum } from "./math.kriv"
+import { double } from "./math.kriv"
+fn main() {
+  let _ = sum(double(2), 1)
+}

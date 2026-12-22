@@ -1,0 +1,3 @@
+fn twice(amount: number) -> Int {
+  return amount * 2
+}

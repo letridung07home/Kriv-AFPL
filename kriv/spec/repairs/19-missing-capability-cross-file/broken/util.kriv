@@ -1,0 +1,3 @@
+fn stamp() -> Int {
+  return time.now_ms()
+}

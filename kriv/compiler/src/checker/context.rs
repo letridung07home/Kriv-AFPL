@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::ast::*;
-use crate::diagnostics::make_error;
+use crate::diagnostics::{make_edit, make_error, with_fix};
 use super::model::*;
 use super::types::{type_from_id, TypeResolver};
 
@@ -115,6 +115,13 @@ impl<'a> Checker<'a> {
     pub(super) fn err_e101(&mut self, span: &Span, name: &str) {
         let e = make_error(self.sources, "KRV-E101", span, name, "declared name", &[("name", name)]);
         self.errors.push(e);
+    }
+
+    /// Report KRV-E337 and replace `edit_span` with `needed`.
+    pub(super) fn member_fix(&mut self, err_span: &Span, edit_span: &Span, ty: &str, found: &str, needed: &str) {
+        let err = make_error(self.sources, "KRV-E337", err_span, found, needed, &[("type", ty), ("name", found), ("needed", needed)]);
+        let edit = make_edit(self.sources, edit_span.file, edit_span.start, edit_span.end, needed);
+        self.errors.push(with_fix(err, vec![edit]));
     }
 
     pub(super) fn type_lookup(&self, name: &str) -> Option<Type> {

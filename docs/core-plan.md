@@ -1,6 +1,6 @@
 # Kriv core plan
 
-Status: M3 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs and world programs end to end. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md), [m3-decisions.md](m3-decisions.md).
+Status: M4 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs and world programs end to end. Every fix class has a repair test, and the remaining no-fix compile classes are listed with reasons. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md), [m3-decisions.md](m3-decisions.md), [m4-decisions.md](m4-decisions.md).
 
 ## 1. Decisions so far
 
@@ -140,6 +140,8 @@ Done (2026-12-22). Output: real providers for `console`, `fs`, `http`, `net`, `r
 
 Take the top error classes from M0 and from real runs. Add a fix test for each. Keep the no-fix list short and visible.
 
+Done (2026-12-22). Output: six new safe fix classes (`KRV-E337` TypeScript members, `KRV-E338` `.len()`, `KRV-E339` Int for String at a call, `KRV-E340` missing nullable field, `KRV-E341` TypeScript type names, `KRV-E342` import path form); the fixer now applies one patch across files (cross-file `KRV-E204`); 19 repair fixtures in [kriv/spec/repairs/](../kriv/spec/repairs/README.md) cover every fix class; [kriv/spec/no-fix.md](../kriv/spec/no-fix.md) and `kriv spec` show the 55 remaining no-fix compile classes with reasons; the catalog (87 codes, 17 fix classes) keeps every no-fix reason; `kriv/compiler/tests/m4.rs` adds 13 integration tests. See [m4-decisions.md](m4-decisions.md). `node kriv/spec/verify.mjs` passes every check.
+
 ### M5: First real number
 
 Run the held-out set. Run the TypeScript baseline and the no-fix comparison. Publish a short report. Pick the next step from the data: more fixes, faster builds, or more language.
@@ -162,4 +164,4 @@ Settled in [m1-decisions.md](m1-decisions.md) and [kriv/spec/reference.md](../kr
 - Needs: closed ordered list `console, fs, http, net, random, time`; test blocks are roots and must use fakeable capabilities.
 - Stdlib: [kriv/spec/stdlib.md](../kriv/spec/stdlib.md).
 
-M4 (fix coverage) is next.
+M5 (first real number) is next.

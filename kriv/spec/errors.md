@@ -45,13 +45,13 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E101 | `{name} is not declared` | `{name}` → declared name | no-fix | The name is not a local, a top-level declaration, or an import. |
 | KRV-E102 | `duplicate top-level name {name}` | `{name}` → unique name | no-fix | Top-level names must be unique in a module. |
 | KRV-E103 | `{name} is used but not imported; it exists in {path}` | old import line → new import line with `{name}` | fix | Insert `{name}` in sorted order into the name list of the single import from `{path}`. Place: the import statement. |
-| KRV-E104 | `cannot import {path}` | path string → relative `.kriv` path to an existing file | no-fix | The path must be relative, end in `.kriv`, and exist. |
+| KRV-E104 | `cannot import {path}` | path string → relative `.kriv` path to an existing file | no-fix | The path must be relative, end in `.kriv`, and exist. A path that only misses `./` or `.kriv` and names an existing file is reported as KRV-E342 with a fix. |
 | KRV-E105 | `{name} is not declared in {path}` | `{name}` → name declared in that module | no-fix | The imported module has no such top-level name. |
 | KRV-E106 | `import cycle: {chain}` | cycle path → acyclic imports | no-fix | Modules must form a DAG; restructure imports. |
 | KRV-E107 | `{name} is reserved` | `{name}` → other name | no-fix | Keywords, built-in type names, `min`, `max` and stdlib namespaces cannot be declared; `main` is reserved for the entry function. |
 | KRV-E108 | `duplicate name {name}` | second `{name}` → other name | no-fix | Parameters and imported names in one scope must be unique. |
 | KRV-E109 | `{path} is imported more than once` | second import line → (none) | fix | Merge the second import's names into the first import, sorted and without duplicates, and delete the second import line; both edits in one patch. |
-| KRV-E110 | `unknown type {type}` | `{type}` → declared type | no-fix | The type is not built in, declared, or imported. |
+| KRV-E110 | `unknown type {type}` | `{type}` → declared type | no-fix | The type is not built in, declared, or imported. The TypeScript names `number`, `string` and `boolean` are reported as KRV-E341 with a fix. |
 | KRV-E111 | `only T \| Null unions are allowed` | `A \| B` → `T \| Null` or a named union | no-fix | Kriv has nullable types; general unions must be named tagged unions. |
 | KRV-E112 | `{type} takes {n} type argument(s)` | wrong type form → correct arity | no-fix | `Map<V>` takes one type argument and `[T]` one element type. |
 | KRV-E113 | `duplicate field {field} in {type}` | repeated field name → unique field names | no-fix | Field names must be unique inside a struct or variant. |
@@ -71,16 +71,16 @@ Rules: the compiler reports all independent errors in one run; message text is f
 
 | Code | Message template | Found → needed | State | Fix patch rule or no-fix reason |
 | --- | --- | --- | --- | --- |
-| KRV-E301 | `{name} has type {needed}, found {found}` | initializer type → annotated type | no-fix | The value and the annotation disagree; no safe automatic conversion exists. |
+| KRV-E301 | `{name} has type {needed}, found {found}` | initializer type → annotated type | no-fix | The value and the annotation disagree; no safe automatic conversion exists at this place. An `Int` argument for a `String` parameter is reported as KRV-E339 with a fix. |
 | KRV-E302 | `function returns {needed}, found {found}` | returned type → declared result type | no-fix | The returned value has the wrong type. |
 | KRV-E303 | `function can finish without returning {type}` | end of function → `return {type}` | no-fix | Every path of a function with a result type must end in `return` or `fail`; the return value needs the author. |
 | KRV-E304 | `return does not match the function result` | `return expr` or `return` → the other form | no-fix | A function with a result needs `return expr`; a function without a result needs bare `return` or nothing. |
 | KRV-E305 | `condition must be Bool, found {found}` | condition → Bool expression | no-fix | No truthiness; write a comparison. |
 | KRV-E306 | `nullable condition must be Bool; add a null check` | `expr` → `expr != null` | fix | Replace the nullable condition expression with `expr != null`. |
-| KRV-E307 | `{type} has no member {name}` | `.name` → existing field or method | no-fix | The type has no such field or built-in method. |
+| KRV-E307 | `{type} has no member {name}` | `.name` → existing field or method | no-fix | The type has no such field or built-in method. A known TypeScript member name with a Kriv equivalent is reported as KRV-E337 with a fix. |
 | KRV-E308 | `.length is not a Kriv member; use .len` | `.length` → `.len` | fix | Replace `.length` with `.len`; when an empty `()` follows, delete it too. With arguments the member is reported as an unknown member instead. |
 | KRV-E309 | `{type} has no field {field}` | `{field}: ...` → existing field | no-fix | The struct or variant has no such field. |
-| KRV-E310 | `missing field {field} of {type}` | literal → literal with `{field}: value` | no-fix | Every field must be given; the value needs the author. |
+| KRV-E310 | `missing field {field} of {type}` | literal → literal with `{field}: value` | no-fix | Every field must be given; the value needs the author. A missing field of type `T \| Null` is reported as KRV-E340 with a fix. |
 | KRV-E311 | `duplicate field {field} of {type}` | repeated field → one field | no-fix | Remove one field; which value is intended is not known. |
 | KRV-E312 | `invalid variant {variant} for {type}` | variant form → declared variant with the right payload form | no-fix | The variant does not exist, belongs to another union, or needs/forbids a payload. |
 | KRV-E313 | `match is not exhaustive; missing {variants}` | match arms → arms covering all variants | no-fix | Add the missing arms or `_`; the arm results need the author. |
@@ -93,7 +93,7 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E320 | `index must be Int, found {found}` | index expression → Int expression | no-fix | List and String indices are Int; check a nullable index first. |
 | KRV-E321 | `{found} is not indexable` | indexed value → `[T]` or String | no-fix | Only lists and Strings support `[i]`; Map uses `.get`. |
 | KRV-E322 | `{fn} takes {needed} argument(s), found {found}` | call arguments → matching count | no-fix | Add or remove arguments; defaults do not exist. |
-| KRV-E323 | `argument {n} of {fn} has type {needed}, found {found}` | argument → parameter type | no-fix | The argument type does not match the parameter; no safe conversion exists. |
+| KRV-E323 | `argument {n} of {fn} has type {needed}, found {found}` | argument → parameter type | no-fix | The argument type does not match the parameter; no safe conversion exists. An `Int` argument for a `String` parameter is reported as KRV-E339 with a fix. |
 | KRV-E324 | `{found} is nullable here; {needed} is needed` | nullable expression → non-null value | no-fix | Check the value against `null` first (narrowing). |
 | KRV-E325 | `{name} has type {needed}, found {found}` | assigned value type → binding type | no-fix | Assignment must keep the variable's type. |
 | KRV-E326 | `cannot assign to {target}` | target → name, field or list element | no-fix | Only names, struct fields and list elements are assignable; String is immutable. |
@@ -107,6 +107,12 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E334 | `{name} is not a struct` | literal type name → struct type | no-fix | Struct literals need a struct type; variants use `Type.Variant { ... }`. |
 | KRV-E335 | `duplicate binding {name} in pattern` | repeated binding name → distinct names | no-fix | One pattern cannot bind the same name twice. |
 | KRV-E336 | `{kind} literal needs one type, found {first} and {second}` | elements or values of two types → elements or values of one type | no-fix | All elements of a list literal and all values of a map literal must share one type; the right type or conversion needs the author. |
+| KRV-E337 | `{type} has no member {name}; use {needed}` | TypeScript member name → Kriv member name | fix | Place: the member name. Replace `toUpperCase`, `toLowerCase`, `startsWith`, `endsWith`, `indexOf`, `includes` on `String` with `to_upper`, `to_lower`, `starts_with`, `ends_with`, `index_of`, `contains`; `size` on `Map` with `len` and delete an empty `()` after it; `delete` on `Map` with `remove`; `log` on `console` with `print`. A renamed call records needs and checks arguments like the Kriv member or `console.print` it becomes. Other unknown members stay KRV-E307. |
+| KRV-E338 | `.len is a property; remove the ()` | `.len()` → `.len` | fix | Replace `.len()` with `.len` when the call has no arguments. With arguments the member is reported as KRV-E307 instead. |
+| KRV-E339 | `argument {n} of {fn} needs String, found Int; wrap it with str.from_int` | argument expression → `str.from_int(argument)` | fix | Place: the argument expression. When the parameter type is `String` and the argument type is `Int`, replace the argument with `str.from_int(arg)`. Other argument mismatches stay KRV-E323. |
+| KRV-E340 | `missing field {field} of {type}; add {field}: null` | literal → literal with `{field}: null` | fix | When the missing field has type `T \| Null`, insert `{field}: null` right after the last field value (a trailing comma stays before the new field; comments and line breaks stay as written). Other missing fields stay KRV-E310; a literal span that does not close with `}` (for example because of a comment) is KRV-E310 no-fix. |
+| KRV-E341 | `{type} is not a Kriv type; use {needed}` | `number`/`string`/`boolean` → `Int`/`String`/`Bool` | fix | Place: the type name. Replace `number` with `Int`, `string` with `String`, `boolean` with `Bool`. Other unknown types stay KRV-E110. |
+| KRV-E342 | `cannot import {path}; use {needed}` | path string → corrected path string | fix | Place: the import path string. Add a missing `./` prefix and/or `.kriv` suffix when the corrected path names an existing file next to the importing file. Other invalid paths stay KRV-E104. |
 
 ## Compile errors: tests (E4xx)
 

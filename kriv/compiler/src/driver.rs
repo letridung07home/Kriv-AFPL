@@ -521,6 +521,12 @@ fn cmd_spec(_args: &[String]) -> u8 {
     for m in crate::catalog::CATALOG {
         out.push_str(&format!("- `{}` {} — `{}`\n", m.code, m.state, m.template));
     }
+    out.push_str("\n# No-fix compile codes (generated from compiler tables)\n\n");
+    for m in crate::catalog::CATALOG {
+        if m.code.starts_with("KRV-E") && m.state == "no-fix" {
+            out.push_str(&format!("- `{}` — {}\n", m.code, m.rule));
+        }
+    }
     let stdout = std::io::stdout();
     let mut lock = stdout.lock();
     let _ = lock.write_all(out.as_bytes());

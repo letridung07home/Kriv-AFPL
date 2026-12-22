@@ -84,7 +84,7 @@ fn repairs_check_json_exact_and_fix_to_clean() {
         .filter(|p| p.is_dir())
         .collect();
     dirs.sort();
-    assert_eq!(dirs.len(), 10, "expected 10 repair fixtures");
+    assert_eq!(dirs.len(), 19, "expected 19 repair fixtures");
 
     for dir in dirs {
         let name = base_name(&dir);
@@ -241,7 +241,7 @@ fn spec_command_prints_reference_and_generated_tables() {
         let expected = format!("- `{}` {} — `{}`", code, state, template);
         assert!(text.contains(&expected), "kriv spec is missing error line: {}", expected);
     }
-    assert_eq!(code_count, 81, "expected 81 error codes");
+    assert_eq!(code_count, 87, "expected 87 error codes");
 }
 
 #[test]

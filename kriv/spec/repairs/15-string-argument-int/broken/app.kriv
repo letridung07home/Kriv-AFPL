@@ -1,0 +1,4 @@
+fn main() needs { console } {
+  let count = 3
+  console.print(count)
+}

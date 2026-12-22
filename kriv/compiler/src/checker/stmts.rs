@@ -1,5 +1,5 @@
 use crate::ast::*;
-use crate::diagnostics::make_error;
+use crate::diagnostics::{make_edit, make_error, with_fix};
 use super::context::{block_always_exits, stmt_always_exits, Checker, Local, RetCtx};
 use super::model::*;
 use super::types::{emit_e103, fits, is_nullable, type_id_of};
@@ -378,6 +378,20 @@ impl<'a> Checker<'a> {
                 &[("found", &found_src), ("needed", &needed_disp)],
             );
             self.errors.push(err);
+        } else if matches!((needed, found_ty), (Type::String, Type::Int)) {
+            let arg_src = self.src(&arg.span);
+            let needed_text = format!("str.from_int({})", arg_src);
+            let n_s = n.to_string();
+            let err = make_error(
+                self.sources,
+                "KRV-E339",
+                &arg.span,
+                &arg_src,
+                &needed_text,
+                &[("n", &n_s), ("fn", fn_name)],
+            );
+            let edit = make_edit(self.sources, arg.span.file, arg.span.start, arg.span.end, &needed_text);
+            self.errors.push(with_fix(err, vec![edit]));
         } else {
             let fd = self.type_name(found_ty);
             let nd = self.type_name(needed);

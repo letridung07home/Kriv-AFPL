@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // M1 spec checks. Run from anywhere: node kriv/spec/verify.mjs
 // No dependencies. Checks the reference budget, keyword list, error catalog,
-// stdlib list, M0 error-class coverage, and the 10 broken/repair fixtures.
+// stdlib list, M0 error-class coverage, the broken/repair fixtures, and the
+// generated no-fix list.
 
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -290,7 +291,7 @@ check("m0-errors: table shape and summary counts match the rows", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 6. Repairs: 10 broken programs with exact patches
+// 6. Repairs: 19 broken programs with exact patches
 // ---------------------------------------------------------------------------
 
 const REPAIRS_DIR = path.join(HERE, "repairs");
@@ -332,20 +333,19 @@ function applyEdit(files, edit, label) {
   assert(content !== undefined, `${label}: edit targets missing file ${edit.file}`);
   const lines = content.split("\n");
   assert(edit.line >= 1 && edit.line <= lines.length, `${label}: edit line ${edit.line} out of range`);
-  const line = lines[edit.line - 1];
-  const start = edit.column - 1;
-  assert(start >= 0 && start <= line.length, `${label}: edit column ${edit.column} out of range`);
+  let start = edit.column - 1;
+  assert(start >= 0 && start <= lines[edit.line - 1].length, `${label}: edit column ${edit.column} out of range`);
+  for (let i = 0; i < edit.line - 1; i += 1) start += lines[i].length + 1;
   assert(
-    line.slice(start, start + edit.old.length) === edit.old,
-    `${label}: edit old text mismatch at ${edit.file}:${edit.line}:${edit.column}: expected ${JSON.stringify(edit.old)} in ${JSON.stringify(line)}`,
+    content.slice(start, start + edit.old.length) === edit.old,
+    `${label}: edit old text mismatch at ${edit.file}:${edit.line}:${edit.column}: expected ${JSON.stringify(edit.old)} at offset ${start}`,
   );
-  lines[edit.line - 1] = line.slice(0, start) + edit.new + line.slice(start + edit.old.length);
-  files.set(edit.file, lines.join("\n"));
+  files.set(edit.file, content.slice(0, start) + edit.new + content.slice(start + edit.old.length));
 }
 
-check("repairs: exactly 10 fixtures, numbered 01..10", () => {
+check("repairs: exactly 19 fixtures, numbered 01..19", () => {
   const dirs = fixtureDirs();
-  assert(dirs.length === 10, `found ${dirs.length} fixtures, expected 10`);
+  assert(dirs.length === 19, `found ${dirs.length} fixtures, expected 19`);
   dirs.forEach((d, i) => {
     const prefix = String(i + 1).padStart(2, "0");
     assert(d.startsWith(`${prefix}-`), `fixture ${i + 1} should start with ${prefix}-, found ${d}`);
@@ -421,6 +421,72 @@ check("repairs: each fixture has a valid error and patch that gives fixed/", () 
   return notes.join(" ");
 });
 
+check("repairs: every fix class has at least one fixture", () => {
+  const dirs = fixtureDirs();
+  const covered = new Set();
+  for (const name of dirs) {
+    const error = JSON.parse(readText(path.join(REPAIRS_DIR, name, "error.json")));
+    covered.add(error.code);
+  }
+  const fixCodes = [...catalog.values()]
+    .filter((c) => c.code.startsWith("KRV-E") && c.state === "fix")
+    .map((c) => c.code);
+  const missing = fixCodes.filter((c) => !covered.has(c));
+  assert(missing.length === 0, `fix classes without a fixture: ${missing.join(", ")}`);
+  const extra = [...covered].filter((c) => !fixCodes.includes(c));
+  assert(extra.length === 0, `fixtures use non-fix codes: ${extra.join(", ")}`);
+  return `${fixCodes.length} fix classes all covered`;
+});
+
+// ---------------------------------------------------------------------------
+// 6b. Visible no-fix list
+// ---------------------------------------------------------------------------
+
+const NOFIX_TEXT = readText(path.join(HERE, "no-fix.md"));
+
+check("no-fix list: generated doc matches the catalog with reasons", () => {
+  const rows = new Map();
+  for (const line of NOFIX_TEXT.split("\n")) {
+    const m = line.match(/^\|\s*`(KRV-E\d{3})`\s*\|/);
+    if (!m) continue;
+    const cells = splitTableRow(line);
+    assert(cells.length === 3, `${m[1]}: expected 3 table cells, got ${cells.length}`);
+    rows.set(m[1], cells);
+  }
+  const compile = [...catalog.values()].filter((c) => c.code.startsWith("KRV-E"));
+  const noFix = compile.filter((c) => c.state === "no-fix");
+  const fix = compile.filter((c) => c.state === "fix");
+  const problems = [];
+  for (const c of noFix) {
+    const cells = rows.get(c.code);
+    if (!cells) {
+      problems.push(`${c.code} missing`);
+      continue;
+    }
+    if (cells[2] !== c.rule) problems.push(`${c.code} reason differs from catalog`);
+    const tpl = cells[1].replace(/^`(.*)`$/, "$1");
+    const catTpl = c.message.replace(/^`(.*)`$/, "$1").replaceAll("\\|", "|");
+    if (tpl !== catTpl) problems.push(`${c.code} message template differs from catalog`);
+  }
+  for (const code of rows.keys()) {
+    if (!noFix.some((c) => c.code === code)) problems.push(`${code} is not a no-fix compile code`);
+  }
+  assert(problems.length === 0, problems.join("; "));
+  assert(
+    NOFIX_TEXT.includes(`${fix.length} of ${compile.length} compile classes have a safe one-patch fix`),
+    "summary line does not match the fix and no-fix counts",
+  );
+  assert(
+    NOFIX_TEXT.includes(`${noFix.length} have no safe one-patch repair`),
+    "summary line does not match the no-fix count",
+  );
+  assert(
+    NOFIX_TEXT.includes("`kriv spec` prints the same list"),
+    "summary must say kriv spec prints the list",
+  );
+  return `${noFix.length} no-fix of ${compile.length} compile classes, each with a reason`;
+});
+
 // ---------------------------------------------------------------------------
 // 7. Docs: numbers, links and table shapes
 // ---------------------------------------------------------------------------
@@ -457,9 +523,11 @@ check("docs: relative markdown links resolve", () => {
     "docs/m1-decisions.md",
     "docs/m2-decisions.md",
     "docs/m3-decisions.md",
+    "docs/m4-decisions.md",
     "docs/core-plan.md",
     "docs/plan-visual.md",
     "kriv/spec/README.md",
+    "kriv/spec/no-fix.md",
     "kriv/spec/repairs/README.md",
   ];
   const broken = [];
@@ -497,13 +565,19 @@ check("m2: kriv spec prints the reference and generated tables", () => {
     assert(out.includes(`- \`${s.sig}\` — ${s.rule}`), `kriv spec is missing stdlib line: ${s.sig}`);
   }
   let codes = 0;
+  let noFix = 0;
   for (const [code, row] of catalog) {
     const template = row.message.replace(/^`(.*)`$/, "$1").replaceAll("\\|", "|");
     const line = `- \`${code}\` ${row.state} — \`${template}\``;
     assert(out.includes(line), `kriv spec is missing error line: ${code}`);
     codes += 1;
+    if (code.startsWith("KRV-E") && row.state === "no-fix") {
+      const nf = `- \`${code}\` — ${row.rule}`;
+      assert(out.includes(nf), `kriv spec is missing no-fix line: ${code}`);
+      noFix += 1;
+    }
   }
-  return `${path.relative(ROOT, bin)}: ${SIGNATURES.length} signatures, ${codes} codes`;
+  return `${path.relative(ROOT, bin)}: ${SIGNATURES.length} signatures, ${codes} codes, ${noFix} no-fix reasons`;
 });
 
 // ---------------------------------------------------------------------------

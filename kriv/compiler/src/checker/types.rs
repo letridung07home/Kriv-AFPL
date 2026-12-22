@@ -83,6 +83,13 @@ impl<'a> TypeResolver<'a> {
             emit_e103(self.sources, &self.infos[self.module], imp_idx, name, self.errors);
             return Type::Error;
         }
+        if let Some(kriv) = ts_type_name(name) {
+            let found = self.sources.slice(span);
+            let err = make_error(self.sources, "KRV-E341", span, &found, kriv, &[("type", name), ("needed", kriv)]);
+            let edit = make_edit(self.sources, span.file, span.start, span.end, kriv);
+            self.errors.push(with_fix(err, vec![edit]));
+            return Type::Error;
+        }
         self.errors.push(make_error(
             self.sources,
             "KRV-E110",
@@ -108,6 +115,16 @@ impl<'a> TypeResolver<'a> {
             }
         }
         found
+    }
+}
+
+/// TypeScript base type names that map to one Kriv type.
+fn ts_type_name(name: &str) -> Option<&'static str> {
+    match name {
+        "number" => Some("Int"),
+        "string" => Some("String"),
+        "boolean" => Some("Bool"),
+        _ => None,
     }
 }
 

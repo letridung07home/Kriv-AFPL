@@ -87,9 +87,6 @@ impl Span {
     pub fn new(file: usize, start: usize, end: usize) -> Span {
         Span { file, start, end }
     }
-    pub fn dummy() -> Span {
-        Span { file: usize::MAX, start: 0, end: 0 }
-    }
 }
 
 #[derive(Clone, Debug)]
