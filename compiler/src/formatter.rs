@@ -14,7 +14,7 @@ pub fn format_program(program: &Program, comments: &[Comment], sources: &Sources
         if i > 0 {
             out.push('\n');
         }
-        let line = f.item_line(item);
+        let line = f.start_line(item_span(item));
         f.emit_comments_before(line, 0, &mut out);
         f.fmt_item(item, &mut out);
         if !out.ends_with('\n') {
@@ -54,21 +54,16 @@ fn indent_str(level: usize) -> String {
     "  ".repeat(level)
 }
 
-impl<'a> Formatter<'a> {
-    fn item_line(&self, item: &Item) -> u32 {
-        let span = match item {
-            Item::Import(i) => &i.span,
-            Item::Type(t) => &t.span,
-            Item::Fn(f) => &f.span,
-            Item::Test(t) => &t.span,
-        };
-        if span.file < self.sources.files.len() {
-            self.sources.pos(span).0
-        } else {
-            0
-        }
+fn item_span(item: &Item) -> &Span {
+    match item {
+        Item::Import(i) => &i.span,
+        Item::Type(t) => &t.span,
+        Item::Fn(f) => &f.span,
+        Item::Test(t) => &t.span,
     }
+}
 
+impl<'a> Formatter<'a> {
     fn start_line(&self, span: &Span) -> u32 {
         if span.file < self.sources.files.len() {
             self.sources.pos(span).0

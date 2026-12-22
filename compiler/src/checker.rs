@@ -771,14 +771,6 @@ impl<'a> Checker<'a> {
         self.scopes.pop();
     }
 
-    fn add_local(&mut self, name: &str, ty: Type) -> u32 {
-        let binding = self.fresh_binding();
-        if let Some(scope) = self.scopes.last_mut() {
-            scope.push(Local { name: name.to_string(), binding, ty });
-        }
-        binding
-    }
-
     fn lookup_local(&self, name: &str) -> Option<(u32, Type)> {
         for scope in self.scopes.iter().rev() {
             for local in scope.iter().rev() {

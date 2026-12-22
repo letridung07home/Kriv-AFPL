@@ -31,7 +31,6 @@ typedef struct { KVal* data; size_t len; size_t cap; } KTemps;
 KVal kriv_keep(KTemps* t, KVal v);
 void kriv_temps_release(KTemps* t);
 KVal kriv_retain(KVal v);
-void kriv_release(KVal v);
 
 /* Constructors */
 KVal kriv_str_lit(const char* utf8);
@@ -101,10 +100,8 @@ KVal kriv_json_parse(KVal text, int32_t line);
 KVal kriv_json_stringify(KVal v, KVal indent, int32_t line);
 
 /* Failures and frames */
-void kriv_set_line(int32_t line);
 void kriv_enter(const char* fn);
 void kriv_leave(void);
-void kriv_fail_at(int32_t code, const char* msg, int32_t line);
 void kriv_fail_msg(KVal msg, int32_t line);
 void kriv_push_handler(void* jb);
 void kriv_pop_handler(void);
@@ -112,7 +109,6 @@ void kriv_pop_handler(void);
 /* Program type table (defined by generated C) */
 typedef struct KTypeInfo {
   int32_t type_id;
-  int32_t kind; /* 0 struct, 1 union */
   const char* name;
   int32_t nfields;
   const char* const* fields;
@@ -139,7 +135,7 @@ typedef struct {
 } KTestDesc;
 
 void kriv_test_add_meta(int32_t idx, const char* name, const char* file, int32_t line);
-void kriv_test_prepare(int32_t pass, int32_t idx, const char* name, const char* file, int32_t line);
+void kriv_test_prepare(void);
 void kriv_test_pass(int32_t pass, int32_t idx);
 void kriv_test_error(int32_t pass, int32_t idx);
 int32_t kriv_test_report(int32_t json);

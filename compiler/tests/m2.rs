@@ -1,5 +1,6 @@
 //! M2 integration tests: repair fixtures, sample program, generated spec tables.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -445,4 +446,34 @@ fn import_cycle_chain_e310_text_and_build_cleans_temp() {
     assert!(b.status.success(), "build failed: {}", stderr(&b));
     let leftovers: Vec<_> = fs::read_dir(&tmp).unwrap().map(|e| e.unwrap().path()).collect();
     assert!(leftovers.is_empty(), "build left temp files: {:?}", leftovers);
+}
+
+/// Every exported runtime function must be declared in the C header, and no
+/// header declaration may outlive its Rust export.
+#[test]
+fn runtime_header_matches_rust_exports() {
+    let rs = fs::read_to_string(root().join("runtime/src/lib.rs")).expect("read runtime lib.rs");
+    let h = fs::read_to_string(root().join("runtime/src/kriv_runtime.h")).expect("read header");
+    let rust_exports: BTreeSet<String> = rs
+        .lines()
+        .filter_map(|line| line.split("extern \"C\" fn ").nth(1))
+        .filter_map(|rest| rest.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next())
+        .filter(|name| name.starts_with("kriv_"))
+        .map(str::to_string)
+        .collect();
+    let header_decls: BTreeSet<String> = h
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.starts_with("/*") && !l.starts_with('*') && !l.starts_with("//"))
+        .filter_map(|l| {
+            let pos = l.find("kriv_")?;
+            let rest = &l[pos..];
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(rest.len());
+            rest[end..].trim_start().starts_with('(').then(|| rest[..end].to_string())
+        })
+        .collect();
+    assert_eq!(rust_exports, header_decls, "runtime C header and exported functions differ");
+    assert!(!rust_exports.is_empty());
 }
