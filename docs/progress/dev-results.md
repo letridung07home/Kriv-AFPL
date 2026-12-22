@@ -37,11 +37,18 @@ The full class list and method notes are in [m5-decisions.md](../m5-decisions.md
 
 ## Fix experiments
 
-No new fix has been tested yet. Add one row after each dev re-run at the same setting. Record the class rounds, and keep a fix only if its class needs fewer rounds and one-try rises without new failures.
+One fix experiment has been tested. Add one row after each dev re-run at the same setting. Apply the keep rule in [context.md](context.md): keep a fix only if its class needs fewer rounds and one-try rises without new failures.
 
 | Date | Commit | Change | One-try | Final pass | Mean fix rounds | Top classes (cost) | Decision | Notes |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
 | 2026-12-22 | — | M5 baseline (no new fix yet) | 56.0% (14/25) | 92.0% (23/25) | 1.36 | E007 5.5, E303 5.2, T001 5.0, E101 4.1, E313 2.5, E324 2.0 | baseline | [Kriv baseline report](../../bench/results/baseline-kriv-hy4-flash-nothinking.md) |
+| 2026-12-22 | e3138c1 | E007 narrow fix (`KRV-E343`, fixtures 20-21) | 60.0% (15/25) | 84.0% (21/25) | 1.52 | E007 5.0, E303 5.0, E343 4.3, E101 4.2, T001 3.3, E324 3.3 | reject (do not keep) | Pushed `experiment/e007-narrow-fix` holds the code, fixtures, and full report; 3 new failures |
+
+The E007 run compared with the M5 Kriv baseline:
+
+- One-try rose by 1 task (56.0% to 60.0%), but final pass fell by 2 tasks (92.0% to 84.0%). New failures: `chess-move-validator`, `mini-interpreter`, and `sql-select`. `http-create-order` moved from fail at the limit to pass in 1 round.
+- The baseline used the 53-signature benchmark reference; this run used the 54-signature reference with `fake.missing_file`. This does not change the reject decision.
+- **Decision: reject (do not keep).** New failures appeared and final pass dropped, so the keep rule fails. Do not run the held-out set. The pushed `experiment/e007-narrow-fix` branch at `e3138c1` is the record for the code, fixtures, report, and full results.
 
 ## Held-out reference
 

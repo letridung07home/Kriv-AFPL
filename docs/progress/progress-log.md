@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-22 — Revert the E007 narrow fix
+
+- **Goal:** remove `KRV-E343` from the working line on a fresh branch from `main`, and keep the pushed experiment branch as the record.
+- **Done:** created `revert/e007-narrow-fix` from `main` (`11aee90`); confirmed `main` never merged `e3138c1`, so this branch has no E343 code, fixtures, catalog entry, or extra counts; updated the progress docs to mark the experiment rejected and point to `experiment/e007-narrow-fix` for the record.
+- **Checks:** `node kriv/spec/verify.mjs` passed 21/21; `cargo test --workspace` passed (14 m2, 13 m3, 13 m4); `git diff --check` clean.
+- **Decision:** E343 is not kept; no held-out run. The pushed `experiment/e007-narrow-fix` branch (`e3138c1`) holds the code, fixtures, and report.
+- **Next:** reassess E319 (dev cost 0.5, held-out 1.0) before work; inspect the remaining top E007 cases or other top classes.
+
 ## 2026-12-22 — Audit pass on the progress folder
 
 - **Goal:** check the new progress files against the M5 reports, raw logs, and spec checks.

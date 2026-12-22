@@ -5,7 +5,8 @@ This folder is the working start page for project state and dev progress. Update
 ## Current state
 
 - **Stage:** M5 complete (2026-12-22). The M5 close-out is merged in `main` at `d2f6fa0` (PR #14).
-- **Next step:** more fixes for the top no-fix compile classes. The feasibility review found two narrow safe patches: the E007 statement match arm case and the E319 `Json`/`null` comparison case. The detail and fixture plan are in [patch-plan.md](patch-plan.md). No fix code is written yet.
+- **E007 narrow fix experiment:** `KRV-E343` was implemented and tested on the pushed `experiment/e007-narrow-fix` branch (`e3138c1`). Its dev run failed the keep rule: one-try was 60.0% (15/25), but final pass fell to 84.0% (21/25) with 3 new failures. It is not kept; this branch has no E343 code, fixtures, or catalog entry. The experiment branch holds the code, fixtures, and report as the record.
+- **Next step:** reassess the E319 `Json`/`null` comparison plan (dev cost 0.5, held-out 1.0) before work, because it is not a top dev class. Inspect the remaining top E007 cases or other top classes for a safe narrow fix. The detail and fixture plan are in [patch-plan.md](patch-plan.md).
 - **Dev baseline:** TypeScript one-try 96.0% (24/25), Kriv one-try 56.0% (14/25); final pass 96.0% vs 92.0%; mean fix rounds 0.32 vs 1.36. Kriv no-fix: one-try 56.0% (14/25), final pass 88.0% (22/25), mean fix rounds 1.60.
 - **Held-out baseline:** TypeScript one-try and final pass 100.0% (25/25); Kriv one-try 88.0% (22/25) and final pass 96.0% (24/25), mean fix rounds 0.56. Kriv failed `business-days` at the limit.
 
@@ -20,10 +21,11 @@ This folder is the working start page for project state and dev progress. Update
 
 ## Next steps
 
-1. Add the E007 narrow fix and fixtures, then re-run the 25 dev tasks.
-2. Add the E319 narrow fix and fixture, then re-run the 25 dev tasks.
-3. Re-run held-out once after dev improves.
-4. Apply the keep, held-out, and stop rules in [context.md](context.md); log each dev run in [dev-results.md](dev-results.md).
+1. Keep the rejected E007 work on `experiment/e007-narrow-fix`; do not merge it.
+2. Reassess E319 (dev cost 0.5, held-out 1.0) before adding `KRV-E344`; it is not a top dev class.
+3. Inspect the remaining top E007 cases or other top classes for a safe narrow fix; run the 25 dev tasks after each fix.
+4. Re-run held-out once after dev improves.
+5. Apply the keep, held-out, and stop rules in [context.md](context.md); log each dev run in [dev-results.md](dev-results.md).
 
 ## Key links
 
