@@ -1,0 +1,5 @@
+type User = { id: String, name: String, email: String }
+
+fn fetch_user(id: String) -> User | Null {
+  return null
+}

@@ -1,0 +1,61 @@
+fn summarize_log(input_path: String, output_path: String) -> Map<Int> needs { fs } {
+  let text = fs.read_text(input_path)
+  if text == null {
+    fail "log not found"
+  }
+  let info = 0
+  let warn = 0
+  let error = 0
+  for raw in text.split("\n") {
+    let line = raw
+    if line.ends_with("\r") {
+      line = line.slice(0, line.len - 1)
+    }
+    if line.trim() == "" {
+      continue
+    }
+    let level = ""
+    if line.starts_with("INFO") {
+      level = "INFO"
+    }
+    if level == "" {
+      if line.starts_with("WARN") {
+        level = "WARN"
+      }
+    }
+    if level == "" {
+      if line.starts_with("ERROR") {
+        level = "ERROR"
+      }
+    }
+    if level == "" {
+      fail "invalid log line"
+    }
+    if line.len <= level.len {
+      fail "invalid log line"
+    }
+    let sep = line[level.len]
+    if sep != " " and sep != "\t" {
+      fail "invalid log line"
+    }
+    if line.slice(level.len, line.len).trim() == "" {
+      fail "invalid log line"
+    }
+    if level == "INFO" {
+      info = info + 1
+    }
+    if level == "WARN" {
+      warn = warn + 1
+    }
+    if level == "ERROR" {
+      error = error + 1
+    }
+  }
+  let summary: Map<Int> = {}
+  summary.set("INFO", info)
+  summary.set("WARN", warn)
+  summary.set("ERROR", error)
+  let doc: Json = Json.Obj({ "INFO": Json.Int(info), "WARN": Json.Int(warn), "ERROR": Json.Int(error) })
+  fs.write_text(output_path, json.stringify(doc, 2) + "\n")
+  return summary
+}

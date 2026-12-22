@@ -1,0 +1,3 @@
+fn json_deep_equal(a: Json, b: Json) -> Bool {
+  return false
+}

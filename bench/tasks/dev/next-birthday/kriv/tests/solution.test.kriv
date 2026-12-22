@@ -1,0 +1,86 @@
+import { days_until_birthday } from "../src/solution.kriv"
+
+fn days_from_civil(y: Int, m: Int, d: Int) -> Int {
+  let yy = y
+  if m <= 2 {
+    yy = y - 1
+  }
+  let era = yy / 400
+  let yoe = yy - era * 400
+  let mp = m + 9
+  if m > 2 {
+    mp = m - 3
+  }
+  let doy = (153 * mp + 2) / 5 + d - 1
+  let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+  return era * 146097 + doe - 719468
+}
+
+fn utc_day(year: Int, month: Int, day: Int) -> Int {
+  return days_from_civil(year, month, day)
+}
+
+fn utc_ms(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) -> Int {
+  return days_from_civil(year, month, day) * 86400000 + hour * 3600000 + minute * 60000 + second * 1000
+}
+
+test "returns 0 on the birthday" {
+  fake.clock(utc_ms(2026, 6, 15, 12, 0, 0))
+  expect days_until_birthday("1990-06-15") == 0
+  fake.clock(utc_ms(2026, 1, 10, 23, 59, 0))
+  expect days_until_birthday("2001-01-10") == 0
+}
+
+test "counts days to this year's birthday" {
+  fake.clock(utc_ms(2026, 1, 10, 0, 0, 0))
+  expect days_until_birthday("1990-06-15") == utc_day(2026, 6, 15) - utc_day(2026, 1, 10)
+  fake.clock(utc_ms(2024, 1, 15, 0, 0, 0))
+  expect days_until_birthday("2000-02-29") == 45
+}
+
+test "rolls over to next year after the birthday" {
+  fake.clock(utc_ms(2026, 6, 16, 0, 0, 0))
+  expect days_until_birthday("1990-06-15") == 364
+  fake.clock(utc_ms(2026, 3, 2, 0, 0, 0))
+  expect days_until_birthday("1985-03-01") == 364
+  fake.clock(utc_ms(2026, 12, 31, 23, 59, 59))
+  expect days_until_birthday("2000-01-01") == 1
+  fake.clock(utc_ms(2024, 12, 31, 0, 0, 0))
+  expect days_until_birthday("2000-01-01") == 1
+}
+
+test "handles Feb 29 birthdays" {
+  fake.clock(utc_ms(2025, 3, 1, 0, 0, 0))
+  expect days_until_birthday("2004-02-29") == 0
+  fake.clock(utc_ms(2025, 2, 28, 0, 0, 0))
+  expect days_until_birthday("2004-02-29") == 1
+  fake.clock(utc_ms(2024, 2, 28, 0, 0, 0))
+  expect days_until_birthday("2004-02-29") == 1
+  fake.clock(utc_ms(2024, 3, 1, 0, 0, 0))
+  expect days_until_birthday("2004-02-29") == 365
+}
+
+test "accepts the boundary years" {
+  fake.clock(utc_ms(2026, 6, 15, 0, 0, 0))
+  expect days_until_birthday("1900-01-01") == utc_day(2027, 1, 1) - utc_day(2026, 6, 15)
+  expect days_until_birthday("2100-12-31") == utc_day(2026, 12, 31) - utc_day(2026, 6, 15)
+}
+
+test "rejects invalid dates" {
+  fake.clock(utc_ms(2026, 6, 15, 0, 0, 0))
+  expect_fail days_until_birthday(""), "invalid date"
+  expect_fail days_until_birthday("1990-6-15"), "invalid date"
+  expect_fail days_until_birthday("1990-06-5"), "invalid date"
+  expect_fail days_until_birthday("90-06-15"), "invalid date"
+  expect_fail days_until_birthday("2020-13-01"), "invalid date"
+  expect_fail days_until_birthday("2020-00-10"), "invalid date"
+  expect_fail days_until_birthday("2020-01-32"), "invalid date"
+  expect_fail days_until_birthday("2001-02-29"), "invalid date"
+  expect_fail days_until_birthday("1900-02-29"), "invalid date"
+  expect_fail days_until_birthday("2101-01-01"), "invalid date"
+  expect_fail days_until_birthday("1899-12-31"), "invalid date"
+  expect_fail days_until_birthday("2020/01/01"), "invalid date"
+  expect_fail days_until_birthday(" 2020-01-01"), "invalid date"
+  expect_fail days_until_birthday("2020-01-01 "), "invalid date"
+  expect_fail days_until_birthday("not-a-date"), "invalid date"
+}

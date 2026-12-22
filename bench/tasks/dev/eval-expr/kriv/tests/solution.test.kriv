@@ -1,0 +1,54 @@
+import { EvalResult, eval_expr } from "../src/solution.kriv"
+
+test "respects operator precedence" {
+  expect eval_expr("1 + 2 * 3") == EvalResult.Ok { value: 7 }
+  expect eval_expr("2 * 3 + 4 * 5") == EvalResult.Ok { value: 26 }
+  expect eval_expr("10 - 2 - 3") == EvalResult.Ok { value: 5 }
+  expect eval_expr("8 / 4 / 2") == EvalResult.Ok { value: 1 }
+  expect eval_expr("1 + 2 * (3 + 4)") == EvalResult.Ok { value: 15 }
+}
+
+test "evaluates parentheses and whitespace" {
+  expect eval_expr("(1 + 2) * 3") == EvalResult.Ok { value: 9 }
+  expect eval_expr("  ( 1 + 2 ) * 3  ") == EvalResult.Ok { value: 9 }
+  expect eval_expr("((2 + 3) * (4 - 1)) / 5") == EvalResult.Ok { value: 3 }
+  expect eval_expr("(42)") == EvalResult.Ok { value: 42 }
+  expect eval_expr("42") == EvalResult.Ok { value: 42 }
+}
+
+test "truncates division toward zero" {
+  expect eval_expr("7 / 2") == EvalResult.Ok { value: 3 }
+  expect eval_expr("(0 - 7) / 2") == EvalResult.Ok { value: -3 }
+  expect eval_expr("(0 - 8) / 3") == EvalResult.Ok { value: -2 }
+  expect eval_expr("(0 - 5) * (0 - 4) / 2") == EvalResult.Ok { value: 10 }
+}
+
+test "reports division by zero" {
+  expect eval_expr("1 / 0") == EvalResult.Err("division by zero")
+  expect eval_expr("1 / (2 - 2)") == EvalResult.Err("division by zero")
+  expect eval_expr("0 * (1 / 0)") == EvalResult.Err("division by zero")
+}
+
+test "rejects syntax errors" {
+  expect eval_expr("") == EvalResult.Err("syntax")
+  expect eval_expr("   ") == EvalResult.Err("syntax")
+  expect eval_expr("1 +") == EvalResult.Err("syntax")
+  expect eval_expr("* 2") == EvalResult.Err("syntax")
+  expect eval_expr("2(3)") == EvalResult.Err("syntax")
+  expect eval_expr("(1 + 2") == EvalResult.Err("syntax")
+  expect eval_expr("1 + 2)") == EvalResult.Err("syntax")
+  expect eval_expr("1 2") == EvalResult.Err("syntax")
+  expect eval_expr("-5") == EvalResult.Err("syntax")
+  expect eval_expr("1 * -2") == EvalResult.Err("syntax")
+  expect eval_expr("1 / / 2") == EvalResult.Err("syntax")
+  expect eval_expr("1 + (2 * )") == EvalResult.Err("syntax")
+  expect eval_expr("1.5 + 1") == EvalResult.Err("syntax")
+  expect eval_expr("a + 1") == EvalResult.Err("syntax")
+  expect eval_expr("5 & 3") == EvalResult.Err("syntax")
+  expect eval_expr("()") == EvalResult.Err("syntax")
+}
+
+test "checks syntax before division by zero" {
+  expect eval_expr("1 / 0 + (") == EvalResult.Err("syntax")
+  expect eval_expr("1 / 0 )") == EvalResult.Err("syntax")
+}

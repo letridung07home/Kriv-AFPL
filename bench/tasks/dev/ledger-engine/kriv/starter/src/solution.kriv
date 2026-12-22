@@ -1,0 +1,15 @@
+type LedgerEvent = {
+  kind: String,
+  account: String,
+  to: String | Null,
+  amountCents: Int,
+  idempotencyKey: String | Null,
+}
+
+type LedgerResult = Ok { balances: Map<Int>, applied: Int, skippedDuplicates: Int }
+  | Err { error: String, appliedSoFar: Int }
+
+fn run_ledger(events: [LedgerEvent]) -> LedgerResult {
+  let balances: Map<Int> = {}
+  return LedgerResult.Ok { balances: balances, applied: 0, skippedDuplicates: 0 }
+}
