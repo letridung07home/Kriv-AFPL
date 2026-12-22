@@ -5,7 +5,8 @@ use crate::escape::quote_scalars;
 use crate::runtime::fail_at;
 use crate::value::{
     alloc_list, alloc_map, alloc_str, alloc_variant, as_bool, as_int, k_bool, k_int, k_null,
-    list_ref, map_ref, release, str_ref, variant_ref, KVal, K_NULL, K_VARIANT,
+    list_items, map_entries, release, str_ref, variant_fields, variant_index, KVal, K_NULL,
+    K_VARIANT,
 };
 
 const JSON_TYPE: i32 = 1;
@@ -378,19 +379,19 @@ fn json_escape(sc: &[u32], out: &mut String) {
 }
 
 unsafe fn write_json(v: KVal, indent: i64, level: usize, out: &mut String) -> bool {
-    let ver = variant_ref(v);
-    match ver.variant {
+    let fields = variant_fields(v);
+    match variant_index(v) {
         0 => out.push_str("null"),
-        1 => out.push_str(if as_bool(ver.fields[0]) { "true" } else { "false" }),
-        2 => out.push_str(&as_int(ver.fields[0]).to_string()),
-        3 => json_escape(str_ref(ver.fields[0]), out),
+        1 => out.push_str(if as_bool(fields[0]) { "true" } else { "false" }),
+        2 => out.push_str(&as_int(fields[0]).to_string()),
+        3 => json_escape(str_ref(fields[0]), out),
         4 => {
-            let list = list_ref(ver.fields[0]);
-            if list.items.is_empty() {
+            let items = list_items(fields[0]);
+            if items.is_empty() {
                 out.push_str("[]");
             } else if indent == 0 {
                 out.push('[');
-                for (i, it) in list.items.iter().enumerate() {
+                for (i, it) in items.iter().enumerate() {
                     if i > 0 {
                         out.push(',');
                     }
@@ -402,12 +403,12 @@ unsafe fn write_json(v: KVal, indent: i64, level: usize, out: &mut String) -> bo
             } else {
                 out.push_str("[\n");
                 let pad = " ".repeat((indent as usize) * (level + 1));
-                for (i, it) in list.items.iter().enumerate() {
+                for (i, it) in items.iter().enumerate() {
                     out.push_str(&pad);
                     if !write_json(*it, indent, level + 1, out) {
                         return false;
                     }
-                    if i + 1 < list.items.len() {
+                    if i + 1 < items.len() {
                         out.push(',');
                     }
                     out.push('\n');
@@ -417,12 +418,12 @@ unsafe fn write_json(v: KVal, indent: i64, level: usize, out: &mut String) -> bo
             }
         }
         5 => {
-            let map = map_ref(ver.fields[0]);
-            if map.entries.is_empty() {
+            let entries = map_entries(fields[0]);
+            if entries.is_empty() {
                 out.push_str("{}");
             } else if indent == 0 {
                 out.push('{');
-                for (i, (k, val)) in map.entries.iter().enumerate() {
+                for (i, (k, val)) in entries.iter().enumerate() {
                     if i > 0 {
                         out.push(',');
                     }
@@ -436,14 +437,14 @@ unsafe fn write_json(v: KVal, indent: i64, level: usize, out: &mut String) -> bo
             } else {
                 out.push_str("{\n");
                 let pad = " ".repeat((indent as usize) * (level + 1));
-                for (i, (k, val)) in map.entries.iter().enumerate() {
+                for (i, (k, val)) in entries.iter().enumerate() {
                     out.push_str(&pad);
                     json_escape(str_ref(*k), out);
                     out.push_str(": ");
                     if !write_json(*val, indent, level + 1, out) {
                         return false;
                     }
-                    if i + 1 < map.entries.len() {
+                    if i + 1 < entries.len() {
                         out.push(',');
                     }
                     out.push('\n');

@@ -14,9 +14,9 @@ pub(crate) const K_VARIANT: i64 = 7;
 
 #[repr(C)]
 pub(crate) struct KTemps {
-    pub(crate) data: *mut KVal,
-    pub(crate) len: usize,
-    pub(crate) cap: usize,
+    data: *mut KVal,
+    len: usize,
+    cap: usize,
 }
 
 #[repr(C)]
@@ -62,42 +62,42 @@ pub(crate) struct KProgramInfo {
 }
 
 #[repr(C)]
-pub(crate) struct KHeader {
-    pub(crate) refs: i64,
-    pub(crate) kind: i64,
+struct KHeader {
+    refs: i64,
+    kind: i64,
 }
 
 #[repr(C)]
-pub(crate) struct KStr {
-    pub(crate) h: KHeader,
-    pub(crate) s: Vec<u32>,
+struct KStr {
+    h: KHeader,
+    s: Vec<u32>,
 }
 
 #[repr(C)]
-pub(crate) struct KList {
-    pub(crate) h: KHeader,
-    pub(crate) items: Vec<KVal>,
+struct KList {
+    h: KHeader,
+    items: Vec<KVal>,
 }
 
 #[repr(C)]
-pub(crate) struct KMap {
-    pub(crate) h: KHeader,
-    pub(crate) entries: Vec<(KVal, KVal)>,
+struct KMap {
+    h: KHeader,
+    entries: Vec<(KVal, KVal)>,
 }
 
 #[repr(C)]
-pub(crate) struct KStruct {
-    pub(crate) h: KHeader,
-    pub(crate) type_id: i32,
-    pub(crate) fields: Vec<KVal>,
+struct KStruct {
+    h: KHeader,
+    type_id: i32,
+    fields: Vec<KVal>,
 }
 
 #[repr(C)]
-pub(crate) struct KVariant {
-    pub(crate) h: KHeader,
-    pub(crate) type_id: i32,
-    pub(crate) variant: i32,
-    pub(crate) fields: Vec<KVal>,
+struct KVariant {
+    h: KHeader,
+    type_id: i32,
+    variant: i32,
+    fields: Vec<KVal>,
 }
 
 fn header(v: KVal) -> *mut KHeader {
@@ -137,17 +137,65 @@ pub(crate) fn alloc_variant(type_id: i32, variant: i32, fields: Vec<KVal>) -> KV
 pub(crate) unsafe fn str_ref<'a>(v: KVal) -> &'a [u32] {
     &(*(v.payload as *const KStr)).s
 }
-pub(crate) unsafe fn list_ref<'a>(v: KVal) -> &'a mut KList {
-    &mut *(v.payload as *mut KList)
+pub(crate) unsafe fn list_items<'a>(v: KVal) -> &'a [KVal] {
+    &(*(v.payload as *const KList)).items
 }
-pub(crate) unsafe fn map_ref<'a>(v: KVal) -> &'a mut KMap {
-    &mut *(v.payload as *mut KMap)
+pub(crate) unsafe fn list_set(v: KVal, idx: usize, val: KVal) {
+    let items = &mut (*(v.payload as *mut KList)).items;
+    items[idx] = val;
 }
-pub(crate) unsafe fn struct_ref<'a>(v: KVal) -> &'a mut KStruct {
-    &mut *(v.payload as *mut KStruct)
+pub(crate) unsafe fn list_push(v: KVal, val: KVal) {
+    let items = &mut (*(v.payload as *mut KList)).items;
+    items.push(val);
 }
-pub(crate) unsafe fn variant_ref<'a>(v: KVal) -> &'a mut KVariant {
-    &mut *(v.payload as *mut KVariant)
+pub(crate) unsafe fn list_pop(v: KVal) -> Option<KVal> {
+    let items = &mut (*(v.payload as *mut KList)).items;
+    items.pop()
+}
+pub(crate) unsafe fn list_insert(v: KVal, idx: usize, val: KVal) {
+    let items = &mut (*(v.payload as *mut KList)).items;
+    items.insert(idx, val);
+}
+pub(crate) unsafe fn list_remove(v: KVal, idx: usize) -> KVal {
+    let items = &mut (*(v.payload as *mut KList)).items;
+    items.remove(idx)
+}
+pub(crate) unsafe fn list_sort_by(v: KVal, mut cmp: impl FnMut(&KVal, &KVal) -> std::cmp::Ordering) {
+    let items = &mut (*(v.payload as *mut KList)).items;
+    items.sort_by(|a, b| cmp(a, b));
+}
+pub(crate) unsafe fn map_entries<'a>(v: KVal) -> &'a [(KVal, KVal)] {
+    &(*(v.payload as *const KMap)).entries
+}
+pub(crate) unsafe fn map_set_value(v: KVal, idx: usize, val: KVal) {
+    let entries = &mut (*(v.payload as *mut KMap)).entries;
+    entries[idx].1 = val;
+}
+pub(crate) unsafe fn map_push_entry(v: KVal, key: KVal, val: KVal) {
+    let entries = &mut (*(v.payload as *mut KMap)).entries;
+    entries.push((key, val));
+}
+pub(crate) unsafe fn map_remove_entry(v: KVal, idx: usize) -> (KVal, KVal) {
+    let entries = &mut (*(v.payload as *mut KMap)).entries;
+    entries.remove(idx)
+}
+pub(crate) unsafe fn struct_type_id(v: KVal) -> i32 {
+    (*(v.payload as *const KStruct)).type_id
+}
+pub(crate) unsafe fn struct_fields<'a>(v: KVal) -> &'a [KVal] {
+    &(*(v.payload as *const KStruct)).fields
+}
+pub(crate) unsafe fn struct_fields_mut<'a>(v: KVal) -> &'a mut [KVal] {
+    &mut (*(v.payload as *mut KStruct)).fields
+}
+pub(crate) unsafe fn variant_type_id(v: KVal) -> i32 {
+    (*(v.payload as *const KVariant)).type_id
+}
+pub(crate) unsafe fn variant_index(v: KVal) -> i32 {
+    (*(v.payload as *const KVariant)).variant
+}
+pub(crate) unsafe fn variant_fields<'a>(v: KVal) -> &'a [KVal] {
+    &(*(v.payload as *const KVariant)).fields
 }
 
 fn is_heap(v: KVal) -> bool {
