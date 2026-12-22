@@ -520,10 +520,14 @@ check("docs: numbers match measured values and checks", () => {
 check("docs: relative markdown links resolve", () => {
   const files = [
     "README.md",
+    "bench/README.md",
+    "bench/results/README.md",
     "docs/m1-decisions.md",
     "docs/m2-decisions.md",
     "docs/m3-decisions.md",
     "docs/m4-decisions.md",
+    "docs/m5-decisions.md",
+    "docs/m5-report.md",
     "docs/core-plan.md",
     "docs/plan-visual.md",
     "kriv/spec/README.md",
