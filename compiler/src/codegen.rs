@@ -21,7 +21,6 @@ struct Cg<'a> {
     tmp: u32,
     out: String,
     unsupported: Option<String>,
-    mode_is_test: bool,
 }
 
 pub fn generate(sources: &Sources, modules: &[Module], fn_sigs: &[FnSig], type_defs: &[TypeDef], mode: &GenMode) -> Result<String, String> {
@@ -38,7 +37,6 @@ pub fn generate(sources: &Sources, modules: &[Module], fn_sigs: &[FnSig], type_d
         tmp: 0,
         out: String::new(),
         unsupported: None,
-        mode_is_test: matches!(mode, GenMode::Test(_)),
     };
     cg.emit_all(mode);
     if let Some(u) = cg.unsupported {
@@ -93,12 +91,6 @@ impl<'a> Cg<'a> {
         format!("kriv_keep(&_t, {})", expr)
     }
 
-    fn stmt(&mut self, s: &str) {
-        self.out.push_str("  ");
-        self.out.push_str(s);
-        self.out.push('\n');
-    }
-
     fn sig_of(&self, module: usize, name: &str) -> Option<&FnSig> {
         self.sig_by_key.get(&(module, name.to_string())).map(|i| &self.fn_sigs[*i])
     }
@@ -145,9 +137,9 @@ impl<'a> Cg<'a> {
             }
         }
         if let GenMode::Test(tests) = mode {
-            for (mi, ii, name, _, _) in tests.iter() {
+            for (mi, ii, _, _, _) in tests.iter() {
                 if let Item::Test(td) = &self.modules[*mi].program.items[*ii] {
-                    self.emit_test_fn(*mi, *ii, td, name);
+                    self.emit_test_fn(*mi, *ii, td);
                 }
             }
             self.emit_test_main(tests);
@@ -171,7 +163,7 @@ impl<'a> Cg<'a> {
                     self.out.push_str(&format!("static const char* const kf_{}[] = {{ {} }};\n", dname, items.join(", ")));
                     format!("kf_{}", dname)
                 };
-                rows.push(format!("{{ {}, 0, {}, {}, {}, 0, NULL, NULL, NULL, NULL }}", def.id, name_s, def.fields.len(), fields_ptr));
+                rows.push(format!("{{ {}, {}, {}, {}, 0, NULL, NULL, NULL, NULL }}", def.id, name_s, def.fields.len(), fields_ptr));
             } else {
                 let variants_ptr = if def.variants.is_empty() {
                     "NULL".to_string()
@@ -197,7 +189,7 @@ impl<'a> Cg<'a> {
                 }
                 self.out.push_str(&format!("static const char* const* const kvfs_{}[] = {{ {} }};\n", dname, arr_names.join(", ")));
                 rows.push(format!(
-                    "{{ {}, 1, {}, 0, NULL, {}, {}, kk_{}, kn_{}, kvfs_{} }}",
+                    "{{ {}, {}, 0, NULL, {}, {}, kk_{}, kn_{}, kvfs_{} }}",
                     def.id,
                     name_s,
                     def.variants.len(),
@@ -252,7 +244,7 @@ impl<'a> Cg<'a> {
         self.out.push_str("}\n\n");
     }
 
-    fn emit_test_fn(&mut self, mi: usize, ii: usize, td: &TestDecl, _name: &str) {
+    fn emit_test_fn(&mut self, mi: usize, ii: usize, td: &TestDecl) {
         let cname = format!("ktest_m{}_i{}", mi, ii);
         self.out.push_str(&format!("static void {}(void) {{\n", cname));
         self.out.push_str("  KTemps _t = {0};\n");
@@ -278,7 +270,7 @@ impl<'a> Cg<'a> {
         self.out.push_str("  jmp_buf jb;\n");
         self.out.push_str("  kriv_push_handler(&jb);\n");
         self.out.push_str("  if (setjmp(jb) == 0) {\n");
-        self.out.push_str(&format!("    {}( );\n", cname).replace("( )", "()"));
+        self.out.push_str(&format!("    {}();\n", cname));
         self.out.push_str("    kriv_pop_handler();\n");
         self.out.push_str("    return 0;\n");
         self.out.push_str("  }\n");
@@ -318,7 +310,7 @@ impl<'a> Cg<'a> {
       int i = (pass == 0) ? step : (n - 1 - step);
       const KTestDesc* d = &ktests[i];
       jmp_buf jb;
-      kriv_test_prepare(pass, i, d->name, d->file, d->line);
+      kriv_test_prepare();
       kriv_push_handler(&jb);
       if (setjmp(jb) == 0) {
         d->fn();
@@ -659,12 +651,6 @@ impl<'a> Cg<'a> {
     fn temp_keep(&mut self, out: &mut String, expr: &str) -> String {
         let t = self.new_tmp();
         let _ = writeln!(out, "  KVal {} = {};", t, self.keep(expr));
-        t
-    }
-
-    fn temp_val(&mut self, out: &mut String, expr: &str) -> String {
-        let t = self.new_tmp();
-        let _ = writeln!(out, "  KVal {} = {};", t, expr);
         t
     }
 

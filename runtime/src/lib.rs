@@ -54,7 +54,6 @@ fn as_int(v: KVal) -> i64 {
 #[repr(C)]
 pub struct KTypeInfo {
     pub type_id: i32,
-    pub kind: i32,
     pub name: *const c_char,
     pub nfields: i32,
     pub fields: *const *const c_char,
@@ -110,8 +109,7 @@ struct KVariant {
     fields: Vec<KVal>,
 }
 
-fn header(tag: i64, v: KVal) -> *mut KHeader {
-    let _ = tag;
+fn header(v: KVal) -> *mut KHeader {
     v.payload as *mut KHeader
 }
 
@@ -170,7 +168,7 @@ unsafe fn release(v: KVal) {
     if k == K_NULL || k == K_BOOL || k == K_INT {
         return;
     }
-    let h = header(k, v);
+    let h = header(v);
     (*h).refs -= 1;
     if (*h).refs > 0 {
         return;
@@ -222,7 +220,7 @@ fn retain(v: KVal) -> KVal {
         return v;
     }
     unsafe {
-        let h = header(k, v);
+        let h = header(v);
         (*h).refs += 1;
     }
     v
@@ -231,11 +229,6 @@ fn retain(v: KVal) -> KVal {
 #[no_mangle]
 pub extern "C" fn kriv_retain(v: KVal) -> KVal {
     retain(v)
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn kriv_release(v: KVal) {
-    release(v)
 }
 
 #[no_mangle]
@@ -313,22 +306,12 @@ struct TestResult {
     detail: Option<String>,
 }
 
-#[derive(Clone)]
-struct TestMeta {
-    name: String,
-    file: String,
-    line: i32,
-}
-
 struct Runtime {
     frames: Vec<String>,
     handlers: Vec<Handler>,
     last_err: Option<Failure>,
-    current_line: i32,
-    meta: Option<TestMeta>,
     results: Vec<TestResult>, // pass0 then pass1
     test_count: i32,
-    prepared: Option<(i32, i32)>,
 }
 
 thread_local! {
@@ -336,11 +319,8 @@ thread_local! {
         frames: Vec::new(),
         handlers: Vec::new(),
         last_err: None,
-        current_line: 0,
-        meta: None,
         results: Vec::new(),
         test_count: 0,
-        prepared: None,
     });
 }
 
@@ -413,11 +393,6 @@ fn fail_at(code: i32, msg: impl Into<String>, line: i32) -> ! {
 }
 
 #[no_mangle]
-pub extern "C" fn kriv_set_line(line: i32) {
-    RT.with(|rt| rt.borrow_mut().current_line = line);
-}
-
-#[no_mangle]
 pub extern "C" fn kriv_enter(f: *const c_char) {
     let name = unsafe { CStr::from_ptr(f) }.to_string_lossy().into_owned();
     RT.with(|rt| rt.borrow_mut().frames.push(name));
@@ -428,12 +403,6 @@ pub extern "C" fn kriv_leave() {
     RT.with(|rt| {
         rt.borrow_mut().frames.pop();
     });
-}
-
-#[no_mangle]
-pub extern "C" fn kriv_fail_at(code: i32, msg: *const c_char, line: i32) -> ! {
-    let m = unsafe { CStr::from_ptr(msg) }.to_string_lossy().into_owned();
-    fail_at(code, m, line);
 }
 
 #[no_mangle]
@@ -975,13 +944,6 @@ pub unsafe extern "C" fn kriv_variant_tag(v: KVal) -> i32 {
 // Equality
 // ---------------------------------------------------------------------------
 
-unsafe fn str_eq(a: KVal, b: KVal) -> bool {
-    if a.tag != K_STR || b.tag != K_STR {
-        return false;
-    }
-    str_ref(a) == str_ref(b)
-}
-
 unsafe fn eq_val(a: KVal, b: KVal, visiting: &mut Vec<(i64, i64)>, line: i32) -> bool {
     if a.tag != b.tag {
         return false;
@@ -1124,21 +1086,35 @@ unsafe fn cstr(p: *const c_char) -> String {
     CStr::from_ptr(p).to_string_lossy().into_owned()
 }
 
-fn render_string_escaped(sc: &[u32]) -> String {
-    let mut out = String::from("\"");
+fn push_escaped(ch: char, out: &mut String, json: bool) {
+    match ch {
+        '"' => out.push_str("\\\""),
+        '\\' => out.push_str("\\\\"),
+        '\u{08}' if json => out.push_str("\\b"),
+        '\u{0c}' if json => out.push_str("\\f"),
+        '\n' => out.push_str("\\n"),
+        '\r' => out.push_str("\\r"),
+        '\t' => out.push_str("\\t"),
+        c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+        c => out.push(c),
+    }
+}
+
+fn quote_scalars(sc: &[u32], out: &mut String, json: bool) {
+    out.push('"');
     for &c in sc {
         match char::from_u32(c) {
-            Some('"') => out.push_str("\\\""),
-            Some('\\') => out.push_str("\\\\"),
-            Some('\n') => out.push_str("\\n"),
-            Some('\t') => out.push_str("\\t"),
-            Some('\r') => out.push_str("\\r"),
-            Some(ch) if (ch as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", ch as u32)),
-            Some(ch) => out.push(ch),
+            Some(ch) => push_escaped(ch, out, json),
+            None if json => {}
             None => out.push_str(&format!("\\u{{{:x}}}", c)),
         }
     }
     out.push('"');
+}
+
+fn render_string_escaped(sc: &[u32]) -> String {
+    let mut out = String::new();
+    quote_scalars(sc, &mut out, false);
     out
 }
 
@@ -1716,22 +1692,7 @@ pub unsafe extern "C" fn kriv_json_parse(text: KVal, _line: i32) -> KVal {
 }
 
 fn json_escape(sc: &[u32], out: &mut String) {
-    out.push('"');
-    for &c in sc {
-        match char::from_u32(c) {
-            Some('"') => out.push_str("\\\""),
-            Some('\\') => out.push_str("\\\\"),
-            Some('\u{08}') => out.push_str("\\b"),
-            Some('\u{0c}') => out.push_str("\\f"),
-            Some('\n') => out.push_str("\\n"),
-            Some('\r') => out.push_str("\\r"),
-            Some('\t') => out.push_str("\\t"),
-            Some(ch) if (ch as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", ch as u32)),
-            Some(ch) => out.push(ch),
-            None => {}
-        }
-    }
-    out.push('"');
+    quote_scalars(sc, out, true);
 }
 
 unsafe fn write_json(v: KVal, indent: i64, level: usize, out: &mut String) -> bool {
@@ -1836,21 +1797,10 @@ pub unsafe extern "C" fn kriv_json_stringify(v: KVal, indent: KVal, line: i32) -
 // ---------------------------------------------------------------------------
 
 #[no_mangle]
-pub extern "C" fn kriv_test_prepare(
-    pass: i32,
-    idx: i32,
-    name: *const c_char,
-    file: *const c_char,
-    line: i32,
-) {
-    let n = unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned();
-    let f = unsafe { CStr::from_ptr(file) }.to_string_lossy().into_owned();
+pub extern "C" fn kriv_test_prepare() {
     RT.with(|rt| {
         let mut r = rt.borrow_mut();
-        r.meta = Some(TestMeta { name: n, file: f, line });
-        r.prepared = Some((pass, idx));
         r.last_err = None;
-        r.current_line = 0;
         r.frames.clear();
         r.handlers.clear();
     });
@@ -1950,7 +1900,6 @@ pub extern "C" fn kriv_t_check_fail(line: i32, expected_msg: *const c_char) {
     if f.message == expected {
         return;
     }
-    let _ = line;
     t_failure(
         1003,
         "wrong failure message",
@@ -2063,22 +2012,14 @@ pub extern "C" fn kriv_test_error(pass: i32, idx: i32) {
 
 #[no_mangle]
 pub extern "C" fn kriv_test_report(json: i32) -> i32 {
-    let (meta, results, count) = RT.with(|rt| {
+    let (results, count) = RT.with(|rt| {
         let mut r = rt.borrow_mut();
         let results = std::mem::take(&mut r.results);
-        let meta = r.meta.clone();
-        let count = r.test_count;
-        (meta, results, count)
+        (results, r.test_count)
     });
-    let _ = meta;
     let n = count as usize;
     let mut failures_total = 0usize;
     let mut entries: Vec<(String, String, i32, Vec<TestResult>)> = Vec::new();
-    let file = RT.with(|rt| rt.borrow().meta.as_ref().map(|m| m.file.clone()).unwrap_or_default());
-    let _ = file;
-    // Meta holds only the last test; we need test metadata from prepare. We stored only the last,
-    // so keep a global list of test descriptors by asking the generated main to prepare in order.
-    // Instead, store metadata per slot in a separate table below.
     for i in 0..n {
         let r0 = results.get(i).cloned().unwrap_or_else(|| TestResult {
             status: "fail",
@@ -2212,15 +2153,7 @@ fn describe_result(r: &TestResult) -> String {
 fn json_string(s: &str) -> String {
     let mut out = String::from("\"");
     for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
+        push_escaped(ch, &mut out, true);
     }
     out.push('"');
     out

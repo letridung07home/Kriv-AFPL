@@ -99,7 +99,7 @@ fn print_errors(errors: &[Error], json: bool) {
     }
 }
 
-fn cmd_check(args: &[String]) -> u8 {
+fn one_file_args(args: &[String], usage: &str) -> Result<(String, bool), u8> {
     let mut json = false;
     let mut files: Vec<String> = Vec::new();
     for a in args {
@@ -107,16 +107,24 @@ fn cmd_check(args: &[String]) -> u8 {
             json = true;
         } else if a.starts_with('-') {
             eprintln!("unknown option: {}", a);
-            return 2;
+            return Err(2);
         } else {
             files.push(a.clone());
         }
     }
     if files.len() != 1 {
-        eprintln!("usage: kriv check [--json] <file>");
-        return 2;
+        eprintln!("{}", usage);
+        return Err(2);
     }
-    let fe = match frontend(&files[0]) {
+    Ok((files.remove(0), json))
+}
+
+fn cmd_check(args: &[String]) -> u8 {
+    let (file, json) = match one_file_args(args, "usage: kriv check [--json] <file>") {
+        Ok(v) => v,
+        Err(code) => return code,
+    };
+    let fe = match frontend(&file) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -134,23 +142,10 @@ fn cmd_check(args: &[String]) -> u8 {
 }
 
 fn cmd_fix(args: &[String]) -> u8 {
-    let mut json = false;
-    let mut files: Vec<String> = Vec::new();
-    for a in args {
-        if a == "--json" {
-            json = true;
-        } else if a.starts_with('-') {
-            eprintln!("unknown option: {}", a);
-            return 2;
-        } else {
-            files.push(a.clone());
-        }
-    }
-    if files.len() != 1 {
-        eprintln!("usage: kriv fix [--json] <file>");
-        return 2;
-    }
-    let entry = files[0].clone();
+    let (entry, json) = match one_file_args(args, "usage: kriv fix [--json] <file>") {
+        Ok(v) => v,
+        Err(code) => return code,
+    };
     let first = match frontend(&entry) {
         Ok(f) => f,
         Err(e) => {
@@ -334,6 +329,25 @@ fn emit_and_compile(fe: &FrontEnd, mode: &GenMode, out_bin: &Path) -> Result<(),
     res
 }
 
+fn checked_main(entry: &str) -> Result<FrontEnd, u8> {
+    let fe = match frontend(entry) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("error: {}", e);
+            return Err(1);
+        }
+    };
+    if !fe.errors.is_empty() {
+        print_errors(&fe.errors, false);
+        return Err(1);
+    }
+    if !find_main(&fe) {
+        eprintln!("error: no main function");
+        return Err(1);
+    }
+    Ok(fe)
+}
+
 fn cmd_build(args: &[String]) -> u8 {
     let mut files: Vec<String> = Vec::new();
     let mut out: Option<String> = None;
@@ -359,21 +373,10 @@ fn cmd_build(args: &[String]) -> u8 {
         eprintln!("usage: kriv build <file> [-o <out>]");
         return 2;
     }
-    let fe = match frontend(&files[0]) {
+    let fe = match checked_main(&files[0]) {
         Ok(f) => f,
-        Err(e) => {
-            eprintln!("error: {}", e);
-            return 1;
-        }
+        Err(code) => return code,
     };
-    if !fe.errors.is_empty() {
-        print_errors(&fe.errors, false);
-        return 1;
-    }
-    if !find_main(&fe) {
-        eprintln!("error: no main function");
-        return 1;
-    }
     let out_path = match out {
         Some(o) => PathBuf::from(o),
         None => {
@@ -409,21 +412,10 @@ fn cmd_run(args: &[String]) -> u8 {
         eprintln!("usage: kriv run <file>");
         return 2;
     }
-    let fe = match frontend(&files[0]) {
+    let fe = match checked_main(&files[0]) {
         Ok(f) => f,
-        Err(e) => {
-            eprintln!("error: {}", e);
-            return 1;
-        }
+        Err(code) => return code,
     };
-    if !fe.errors.is_empty() {
-        print_errors(&fe.errors, false);
-        return 1;
-    }
-    if !find_main(&fe) {
-        eprintln!("error: no main function");
-        return 1;
-    }
     let dir = match temp_build_dir() {
         Ok(d) => d,
         Err(e) => {
@@ -448,22 +440,14 @@ fn cmd_run(args: &[String]) -> u8 {
     }
 }
 
-struct TestEntry {
-    module: usize,
-    index: usize,
-    name: String,
-    file: String,
-    line: u32,
-}
-
-fn collect_tests(fe: &FrontEnd) -> Vec<TestEntry> {
+fn collect_tests(fe: &FrontEnd) -> Vec<(usize, usize, String, String, u32)> {
     let mut out = Vec::new();
     for (mi, module) in fe.load.modules.iter().enumerate() {
         let file = fe.load.sources.file(module.file).display.clone();
         for (ii, item) in module.program.items.iter().enumerate() {
             if let crate::ast::Item::Test(td) = item {
                 let line = fe.load.sources.pos(&td.span).0;
-                out.push(TestEntry { module: mi, index: ii, name: td.name.clone(), file: file.clone(), line });
+                out.push((mi, ii, td.name.clone(), file.clone(), line));
             }
         }
     }
@@ -471,23 +455,11 @@ fn collect_tests(fe: &FrontEnd) -> Vec<TestEntry> {
 }
 
 fn cmd_test(args: &[String]) -> u8 {
-    let mut json = false;
-    let mut files: Vec<String> = Vec::new();
-    for a in args {
-        if a == "--json" {
-            json = true;
-        } else if a.starts_with('-') {
-            eprintln!("unknown option: {}", a);
-            return 2;
-        } else {
-            files.push(a.clone());
-        }
-    }
-    if files.len() != 1 {
-        eprintln!("usage: kriv test [--json] <file>");
-        return 2;
-    }
-    let fe = match frontend(&files[0]) {
+    let (file, json) = match one_file_args(args, "usage: kriv test [--json] <file>") {
+        Ok(v) => v,
+        Err(code) => return code,
+    };
+    let fe = match frontend(&file) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -499,11 +471,7 @@ fn cmd_test(args: &[String]) -> u8 {
         return 1;
     }
     let tests = collect_tests(&fe);
-    let tuples: Vec<(usize, usize, String, String, u32)> = tests
-        .iter()
-        .map(|t| (t.module, t.index, t.name.clone(), t.file.clone(), t.line))
-        .collect();
-    let mode = GenMode::Test(&tuples);
+    let mode = GenMode::Test(&tests);
     let c = match codegen::generate(&fe.load.sources, &fe.load.modules, &fe.check.fn_sigs, &fe.check.type_defs, &mode) {
         Ok(c) => c,
         Err(e) => {

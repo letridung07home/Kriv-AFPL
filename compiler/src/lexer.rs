@@ -135,7 +135,6 @@ pub struct LexResult {
 struct Lexer<'a> {
     file: usize,
     text: &'a str,
-    bytes: &'a [u8],
     i: usize,
     line: u32,
     col: u32,
@@ -149,9 +148,6 @@ impl<'a> Lexer<'a> {
     fn peek_char(&self) -> Option<char> {
         self.text[self.i..].chars().next()
     }
-    fn peek_byte(&self, off: usize) -> Option<u8> {
-        self.bytes.get(self.i + off).copied()
-    }
     fn bump(&mut self) -> Option<char> {
         let ch = self.peek_char()?;
         self.i += ch.len_utf8();
@@ -164,17 +160,11 @@ impl<'a> Lexer<'a> {
         }
         Some(ch)
     }
-    fn span(&self, start: usize, end: usize) -> Span {
-        Span::new(self.file, start, end)
-    }
     fn push_tok(&mut self, kind: Tok, start: usize, line: u32, col: u32) {
         self.tokens.push(Token { kind, start, end: self.i, line, col });
         if !matches!(self.tokens.last().map(|t| &t.kind), Some(Tok::Eof)) {
             self.line_has_code = true;
         }
-    }
-    fn push_err_tok(&mut self, kind: Tok, start: usize, line: u32, col: u32) {
-        self.push_tok(kind, start, line, col);
     }
 }
 
@@ -183,7 +173,6 @@ pub fn lex(sources: &Sources, file: usize) -> LexResult {
     let mut lx = Lexer {
         file,
         text,
-        bytes: text.as_bytes(),
         i: 0,
         line: 1,
         col: 1,

@@ -16,7 +16,7 @@ Status: M2 complete (2026-12-22). Scope: the pure language. World calls (`consol
 - Generated functions keep every owned heap reference in a frame temp list (`KTemps`). `kriv_keep(&_t, v)` registers a reference; `kriv_temps_release(&_t)` releases all at function exit. Runtime mutation helpers retain new values and release old ones. A cycle is allowed; it is not freed.
 - Runtime failures use `setjmp`/`longjmp` handlers. The runtime raises numeric R codes (1..9); tests use 1001..1006. A failure leaks the active frame temps (accepted in M2; test processes are short-lived).
 - Structural equality detects cycles with a visited set and fails with KRV-R009.
-- Type ids: 1 = `Json`, 2 = `HttpRequest`, 3 = `HttpResponse`, user types start at 4. Generated C defines `kriv_program_info` (kind, name, field and variant names in declaration order) for value rendering and first-difference paths.
+- Type ids: 1 = `Json`, 2 = `HttpRequest`, 3 = `HttpResponse`, user types start at 4. Generated C defines `kriv_program_info` (type id, name, field and variant names in declaration order) for value rendering and first-difference paths.
 
 ## Front end and fixes
 
@@ -49,7 +49,7 @@ Status: M2 complete (2026-12-22). Scope: the pure language. World calls (`consol
 
 - `examples/sample/` is a pure two-file program (structs, unions, match, loops, lists, maps, strings, JSON, tests) with a `main`. `kriv test examples/sample/app.kriv` passes 4 tests in both pass orders; `kriv build` produces a native binary and `kriv run` exits 0.
 - `examples/sample-broken/` is the same program with one `String + Int` error (KRV-E318). One `kriv fix` patch repairs it to the exact sample text and its tests pass.
-- `compiler/tests/m2.rs` has 12 integration tests: the ten repair fixtures, the sample test/build/run flow, the broken-sample repair, `kriv spec` table checks, the M3 world-call error, multi-error check output, multi-round needs fixes (E202/E203/E205), E109 duplicate import message and fix, formatter trailing comments and idempotence, nullable `+` single error, Unicode simple case mapping, compact JSON first-difference paths, import cycle chains, E310 needed text, and build temp folder cleanup.
+- `compiler/tests/m2.rs` has 13 integration tests: the ten repair fixtures, the sample test/build/run flow, the broken-sample repair, `kriv spec` table checks, the M3 world-call error, multi-error check output, multi-round needs fixes (E202/E203/E205), E109 duplicate import message and fix, formatter trailing comments and idempotence, nullable `+` single error, Unicode simple case mapping, compact JSON first-difference paths, import cycle chains, E310 needed text, build temp folder cleanup, and the runtime C header matching the Rust exports.
 
 ## Deferred to M3 or later
 

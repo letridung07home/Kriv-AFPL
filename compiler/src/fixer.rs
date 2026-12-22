@@ -13,7 +13,6 @@ pub struct AppliedFix {
 struct CandidateEdit {
     start: usize,
     end: usize,
-    old: String,
     new: String,
 }
 
@@ -91,7 +90,7 @@ pub fn apply_fixes(sources: &Sources, errors: &[Error]) -> (Vec<AppliedFix>, Vec
                 valid = false;
                 break;
             }
-            cand.push(CandidateEdit { start, end, old: e.old.clone(), new: e.new.clone() });
+            cand.push(CandidateEdit { start, end, new: e.new.clone() });
         }
         if valid && !cand.is_empty() {
             let entry = accepted_by_file.entry(file.clone()).or_default();
