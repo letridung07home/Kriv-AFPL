@@ -1,0 +1,67 @@
+import { Item, item_label, line_total } from "./util.kriv"
+
+type Report = Ok { text: String } | Empty { reason: String }
+
+type Discount = None | Percent { value: Int }
+
+fn discount_of(d: Discount, amount: Int) -> Int {
+  return match d {
+    Discount.None => 0,
+    Discount.Percent { value } => amount * value / 100,
+  }
+}
+
+fn total(items: [Item], d: Discount) -> Int {
+  let sum = 0
+  for item in items {
+    sum = sum + line_total(item)
+  }
+  let cut = discount_of(d, sum)
+  return sum - cut
+}
+
+fn make_report(items: [Item], d: Discount) -> Report {
+  if items.len == 0 {
+    return Report.Empty { reason: "no items" }
+  }
+  return Report.Ok { text: "total " + str.from_int(total(items, d)) }
+}
+
+fn report_text(r: Report) -> String {
+  return match r {
+    Report.Ok { text } => text,
+    Report.Empty { reason } => "empty: " + reason,
+  }
+}
+
+fn main() {
+  let items = [Item { name: "pen", qty: 2, price: 30 }, Item { name: "book", qty: 1, price: 40 }]
+  let r = make_report(items, Discount.Percent { value: 10 })
+  let _ = report_text(r)
+}
+
+test "total with discount" {
+  let items = [Item { name: "pen", qty: 2, price: 30 }, Item { name: "book", qty: 1, price: 40 }]
+  expect total(items, Discount.None) == 100
+  expect total(items, Discount.Percent { value: 25 }) == 75
+  expect total([], Discount.None) == 0
+}
+
+test "report text" {
+  let items = [Item { name: "pen", qty: 2, price: 30 }]
+  expect report_text(make_report(items, Discount.None)) == "total 60"
+  expect report_text(make_report([], Discount.None)) == "empty: no items"
+  expect item_label(items[0]) == "pen x2"
+}
+
+test "json and maps" {
+  let note: Map<String> = { "pen": "blue", "book": "green" }
+  note.set("lamp", "red")
+  expect note.len == 3
+  expect note.keys() == ["pen", "book", "lamp"]
+  let doc: Json = Json.Obj({ "total": Json.Int(100), "tags": Json.Arr([Json.Str("sale"), Json.Bool(true)]) })
+  let text = json.stringify(doc, 0)
+  expect text == "{\"total\":100,\"tags\":[\"sale\",true]}"
+  let parsed = json.parse(text)
+  expect parsed != null
+}

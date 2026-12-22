@@ -1,0 +1,14 @@
+//! Kriv compiler library: lexer, parser, checker, formatter, fixer, C codegen and driver.
+
+pub mod ast;
+pub mod catalog;
+pub mod checker;
+pub mod diagnostics;
+pub mod lexer;
+pub mod loader;
+pub mod parser;
+pub mod stdlib;
+pub mod fixer;
+pub mod formatter;
+pub mod codegen;
+pub mod driver;

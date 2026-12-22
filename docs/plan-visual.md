@@ -14,8 +14,8 @@ flowchart TB
 
     M0["M0 · Measure first<br/>Build the test bed and the TypeScript baseline<br/>Run 25 tasks with an AI agent<br/>DONE · one-try rate 76.0%"]:::done
     M1["M1 · Freeze the v0 spec<br/>Write the short reference, the error list,<br/>and 10 broken programs with repairs<br/>DONE · reference 1,882 tokens · 10 repairs"]:::done
-    M2["M2 · Walking skeleton<br/>First Rust compiler and runtime; pure code first<br/>Errors come out as data<br/>One sample program builds and passes tests<br/>A broken program is fixed by one patch<br/>NEXT"]:::next
-    M3["M3 · World and fake tests<br/>Add time, random, network, and files<br/>Test mode links fake providers only<br/>Same result twice and in reverse order"]:::later
+    M2["M2 · Walking skeleton<br/>First Rust compiler and runtime; pure code first<br/>Errors come out as data<br/>One sample program builds and passes tests<br/>A broken program is fixed by one patch<br/>DONE · 4 tests · 10 repairs"]:::done
+    M3["M3 · World and fake tests<br/>Add time, random, network, and files<br/>Test mode links fake providers only<br/>Same result twice and in reverse order<br/>NEXT"]:::next
     M4["M4 · Fix coverage<br/>Take top error classes from M0 and real runs<br/>Add a fix test for each; keep the no-fix list short"]:::later
     M5["M5 · First real number<br/>Run the held-out set, the TypeScript baseline,<br/>and the no-fix comparison<br/>Publish a short report"]:::later
 
@@ -60,8 +60,8 @@ flowchart LR
 | --- | --- | --- | --- | --- |
 | **M0 — Measure first** | Measure how many edits an AI agent needs in TypeScript, a language we already have. | The harness, 25 dev tasks, and the TypeScript baseline report. | The baseline one-try rate and the top error classes by cause are known. | Done |
 | **M1 — Freeze the v0 spec** | Decide exactly what Kriv v0 looks like. | A reference within the 2,000-token budget, the error list for the top error classes from M0, and 10 broken programs with their repairs. | Syntax, core types, memory model, error model, modules, and the first stdlib names are settled. | Done |
-| **M2 — Walking skeleton** | Build the first Rust compiler and runtime, pure code first. | `kriv check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; C output and the runtime library; errors come out as data. | One sample program becomes a native binary and passes its tests; a broken version is repaired by one patch. | Next |
-| **M3 — World and fake tests** | Add the real world, and fake providers for tests. | Capabilities such as `time`, `random`, `http`, `net`, and `fs`; real runtime for run and build, fake runtime for test. | The same test gives the same result twice and in reverse order; a network call with no fake route fails with the method and URL. | Later |
+| **M2 — Walking skeleton** | Build the first Rust compiler and runtime, pure code first. | `kriv check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; C output and the runtime library; errors come out as data. | One sample program becomes a native binary and passes its tests; a broken version is repaired by one patch. | Done |
+| **M3 — World and fake tests** | Add the real world, and fake providers for tests. | Capabilities such as `time`, `random`, `http`, `net`, and `fs`; real runtime for run and build, fake runtime for test. | The same test gives the same result twice and in reverse order; a network call with no fake route fails with the method and URL. | Next |
 | **M4 — Fix coverage** | Make the top error classes from M0 and from real runs easier for the agent to repair. | A fix test for each top error class, and a short, visible no-fix list. | Every error class has a tested fix or a visible no-fix label with a reason (plan decision 4). | Later |
 | **M5 — First real number** | Measure Kriv itself for the first time. | A run of the held-out set, the TypeScript baseline, and the no-fix comparison, plus a short report. | The report is published, and the next step is picked from the data. | Later |
 
@@ -106,10 +106,26 @@ The v0 spec is frozen in [spec/](../spec/README.md). Full decisions: [m1-decisio
 | Broken programs with repairs | 10 fixtures; 10 patches, 12 edits; verified by `node spec/verify.mjs` |
 | Language questions settled | Syntax, core types, memory model, error model, modules, needs, stdlib, test fakes, no-async world calls |
 
+## M2 in numbers
+
+The walking skeleton is complete. Full decisions: [m2-decisions.md](m2-decisions.md).
+
+| Measure | Result |
+| --- | ---: |
+| Compiler and runtime | Rust workspace: `kriv` binary + `kriv-runtime` static library with C interface |
+| Commands | `check`, `fix`, `fmt`, `test`, `build`, `run`, `spec` |
+| Repair fixtures as compiler tests | 10 of 10: exact `error.json` on check, `kriv fix` gives `fixed/` and zero errors |
+| Sample program | [examples/sample/](../examples/sample/app.kriv); 4 tests pass in both pass orders; native binary from `kriv build` |
+| Broken sample | [examples/sample-broken/](../examples/sample-broken/app.kriv); one `kriv fix` patch (KRV-E318) restores the sample |
+| Generated lists | `kriv spec` prints the reference plus 53 stdlib signatures and 81 error codes from compiler tables |
+| Scope | pure language; world calls check and stop at build with the M3 message |
+
 ## Where to look
 
 - Kriv v0 spec: [spec/README.md](../spec/README.md)
 - M1 decisions: [m1-decisions.md](m1-decisions.md)
+- M2 decisions: [m2-decisions.md](m2-decisions.md)
+- M2 sample: [examples/sample/app.kriv](../examples/sample/app.kriv)
 - Harness commands and task format: [bench/README.md](../bench/README.md)
 - Hosted baseline report: [baseline-typescript-fresh.md](../bench/results/baseline-typescript-fresh.md)
 - Why there are three report pairs, and which one to use: [bench/results/README.md](../bench/results/README.md)

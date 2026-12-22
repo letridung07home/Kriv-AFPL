@@ -1,0 +1,13 @@
+[package]
+name = "kriv"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[[bin]]
+name = "kriv"
+path = "src/main.rs"
+
+[lib]
+name = "kriv"
+path = "src/lib.rs"
