@@ -48,7 +48,15 @@ The no-fix run removes the offered fix patch from compile feedback (`--no-fix`),
 
 ## Commands
 
-Needed tools: Node.js 24 or newer, Rust (`cargo`, `rustc`), and a C compiler (`cc`). From the repo root:
+Needed tools: Node.js 24 or newer, `git`, Rust (`cargo`, `rustc`), `npm`, and a C compiler (`cc`; set `KRIV_CC` to use another C compiler). From the repo root, run every required repo check with one command:
+
+```bash
+node check.mjs
+```
+
+It checks the required tools first, then runs in order and stops at the first failure: `git diff HEAD --check`, `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`, the release build, `node kriv/spec/verify.mjs`, `npm ci` in `bench/` when dependencies are missing, `npm test`, `npm run typecheck`, and `validate` for the dev and held-out sets in TypeScript and Kriv. It does not run the hosted-model benchmarks.
+
+Individual checks, from the repo root:
 
 ```bash
 node kriv/spec/verify.mjs
@@ -87,8 +95,9 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | Path | Role |
 | --- | --- |
 | `AGENTS.md` | Agent entry point: reading order by change type, guardrails, and links to the owner docs. |
+| `check.mjs` | One local check command: tool check, whitespace check, Rust tests and release build, spec checks, harness tests and typecheck, and Kriv and TypeScript task validation. |
 | `.github/workflows/spec.yml` | CI on every push and pull request: spec, fixture, count, link, and anchor checks. |
-| `.github/workflows/ci.yml` | CI on changes to `kriv/`, `bench/`, and workflows: Rust tests and release build, `kriv spec` check, harness tests and typecheck, task validation. |
+| `.github/workflows/ci.yml` | CI on changes to `kriv/`, `bench/`, `check.mjs`, and workflows: runs `node check.mjs`. |
 | `kriv/compiler/src/parser.rs` | Parser and syntax errors (E0xx). |
 | `kriv/compiler/src/checker/` | Names, types, calls, conditions, statements, and needs checks. |
 | `kriv/compiler/src/fixer.rs` | Applies one-patch edits from errors to source files. |

@@ -99,6 +99,10 @@ Run `node kriv/spec/verify.mjs` first. It reports stale numbers in the exact lin
 
 ## When to run which check
 
+Run every check in the table below with one command from the repository root: `node check.mjs`. Prerequisites and the step list are in [context.md](../progress/context.md#commands). It stops at the first failure and installs benchmark dependencies in `bench/` when they are missing.
+
+Use the row for your change type for a focused loop while editing. Run `node check.mjs` before the dev run or PR.
+
 | Change | Required checks |
 | --- | --- |
 | Docs only | `node kriv/spec/verify.mjs`; `git diff --check` |
@@ -111,8 +115,8 @@ Run the smallest focused test while editing. Run the full row before the dev run
 ## Ready to ship
 
 - [ ] The request is checked item by item: paths, names, formats, counts, and links.
-- [ ] All required checks pass.
-- [ ] CI passes on the pushed branch: spec checks, and for code paths the Rust test, release build, harness test, typecheck, and task validation.
+- [ ] All required checks pass (`node check.mjs` passes, or each required check for this change).
+- [ ] CI passes on the pushed branch: the spec checks, and for code paths the full `node check.mjs` set.
 - [ ] Progress files are updated: `README.md`, `dev-results.md` (if a run happened), `patch-plan.md` (if the active plan changed), `progress-log.md`.
 - [ ] Report files and their entries in benchmark READMEs are added (if a run was kept).
 - [ ] `git diff --check` is clean and `git status --short` shows only intended files.

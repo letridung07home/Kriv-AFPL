@@ -54,7 +54,7 @@ Use this order so generated files and counts stay correct:
 2. **Fix fixture (safe fix only).** Add a fixture `kriv/spec/repairs/NN-name/` with `broken/`, `fixed/`, and `error.json`; update [repairs/README.md](../../kriv/spec/repairs/README.md). `error.json` has one error and one patch that gives a clean check. A `no-fix` class gets no fixture.
 3. **Compiler and tests.** Add the parser, checker, or fixer code. Add focused tests in `kriv/compiler/tests/m4.rs` for error data, scope limits, and recovery. Check the exact error set so one unrelated error cannot slip in.
 4. **Counts and docs.** Run `node kriv/spec/verify.mjs`. Fix every stale number it reports. Use [checklists.md](checklists.md#counts-and-generated-files) for the full file list; some docs and tests are not checked by `verify.mjs`.
-5. **Local checks.** Run the checks for the change type in [checklists.md](checklists.md#when-to-run-which-check). Run the smallest focused test while working. Run all required checks before the dev run or PR.
+5. **Local checks.** Run the smallest focused test while working. Before the dev run or PR, run `node check.mjs` from the repository root; it checks the required tools and runs every required repo check in order. The rows in [checklists.md](checklists.md#when-to-run-which-check) list the checks for each change type.
 
 ## 4. Run and judge the dev set
 
@@ -110,13 +110,13 @@ After the decision, update the records:
 
 Before commit:
 
-1. Run every required check in [checklists.md](checklists.md#when-to-run-which-check).
-2. Run `git diff --check` and inspect `git status --short`.
+1. Run `node check.mjs` from the repository root; it runs every required repo check, including `git diff HEAD --check`.
+2. Inspect `git status --short` and confirm only the intended files changed.
 3. Confirm the change matches the request exactly: paths, names, formats, counts, and report links.
 4. For a large or risky change, run one independent audit after the edits. Fix the gaps that matter, then rerun the checks. Do not loop on audits.
 5. Check that no secret, token, API key, or raw run directory is staged.
 
-After you push, CI runs the spec checks on every branch ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)) and the Rust and harness checks on code paths ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)). Fix any failure before merge.
+After you push, CI runs the spec checks on every branch ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)) and the full `node check.mjs` set on code paths ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)). Fix any failure before merge.
 
 ## 6. Commit, push, and open a PR
 

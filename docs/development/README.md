@@ -46,16 +46,16 @@ Each fact has one owner. Link to the owner instead of copying it.
 What the repo setup gives an AI agent:
 
 - **Entry point:** [AGENTS.md](../../AGENTS.md) routes an agent by change type and links the owner docs.
-- **Automatic enforcement:** [spec.yml](../../.github/workflows/spec.yml) runs the spec, count, link, and anchor checks on every push and PR. [ci.yml](../../.github/workflows/ci.yml) runs the Rust tests, release build, harness tests, typecheck, and Kriv and TypeScript task validation on changes to `kriv/`, `bench/`, and workflows.
+- **Automatic enforcement:** [spec.yml](../../.github/workflows/spec.yml) runs the spec, count, link, and anchor checks on every push and PR. [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on changes to `kriv/`, `bench/`, `check.mjs`, and workflows, so CI exercises the same full command an agent runs.
 - **Drift feedback:** `verify.mjs` checks summary counts, links, and anchors, so stale docs fail early.
-- **Blocked handoff:** when `cargo`, an API key, or another prerequisite is missing, the agent finishes local checks and records the exact command. See [workflow.md](workflow.md#4-run-and-judge-the-dev-set).
+- **One local check command:** `node check.mjs` checks the required tools, then runs every required repo check in order and stops at the first failure. It installs benchmark dependencies in `bench/` when they are missing. Prerequisites and the step list are in [context.md](../progress/context.md#commands).
+- **Blocked handoff:** when a tool, an API key, or another prerequisite is missing, the agent runs the checks it can (or sees `node check.mjs` stop at the missing tool), records what could not run, and gives the exact command. See [workflow.md](workflow.md#4-run-and-judge-the-dev-set).
 
 Open gaps:
 
 - A dev-set run needs hosted model secrets (`KRIV_BENCH_API_KEY`, `KRIV_BENCH_BASE_URL`). An agent cannot finish the keep or reject gate alone; the environment or a person must provide the secrets.
-- There is no single local command that runs every check. Agents run the row for their change type in [checklists.md](checklists.md#when-to-run-which-check).
 - `verify.mjs` checks that `AGENTS.md` links resolve, but it does not check that its routing stays in sync with the owner docs. Reviewers must keep `AGENTS.md` short and link-based.
-- CI runs harness tests and task validation; it does not run the hosted-model dev or held-out benchmarks. Those stay manual and need a new report name and work directory.
+- Neither CI nor `node check.mjs` runs the hosted-model dev or held-out benchmarks. Those stay manual and need a new report name and work directory.
 
 ## Guides
 
