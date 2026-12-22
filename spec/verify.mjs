@@ -4,6 +4,7 @@
 // stdlib list, M0 error-class coverage, and the 10 broken/repair fixtures.
 
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 const HERE = import.meta.dirname;
@@ -453,6 +454,7 @@ check("docs: relative markdown links resolve", () => {
   const files = [
     "README.md",
     "docs/m1-decisions.md",
+    "docs/m2-decisions.md",
     "docs/core-plan.md",
     "docs/plan-visual.md",
     "spec/README.md",
@@ -475,6 +477,31 @@ check("docs: relative markdown links resolve", () => {
   }
   assert(broken.length === 0, `broken links: ${broken.join(", ")}`);
   return `${count} links in ${files.length} files`;
+});
+
+// ---------------------------------------------------------------------------
+// 8. M2: generated tables in the built compiler (when a binary exists)
+// ---------------------------------------------------------------------------
+
+check("m2: kriv spec prints the reference and generated tables", () => {
+  const candidates = [path.join(ROOT, "target", "release", "kriv"), path.join(ROOT, "target", "debug", "kriv")];
+  const bin = candidates.find((p) => existsSync(p));
+  if (!bin) return "skipped: no built kriv binary";
+  const res = spawnSync(bin, ["spec"], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+  assert(res.status === 0, `kriv spec exited ${res.status}: ${res.stderr || res.error}`);
+  const out = res.stdout;
+  assert(out.startsWith(REFERENCE.trimEnd()), "kriv spec does not start with spec/reference.md");
+  for (const s of SIGNATURES) {
+    assert(out.includes(`- \`${s.sig}\` — ${s.rule}`), `kriv spec is missing stdlib line: ${s.sig}`);
+  }
+  let codes = 0;
+  for (const [code, row] of catalog) {
+    const template = row.message.replace(/^`(.*)`$/, "$1").replaceAll("\\|", "|");
+    const line = `- \`${code}\` ${row.state} — \`${template}\``;
+    assert(out.includes(line), `kriv spec is missing error line: ${code}`);
+    codes += 1;
+  }
+  return `${path.relative(ROOT, bin)}: ${SIGNATURES.length} signatures, ${codes} codes`;
 });
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,15 @@
+type Item = { name: String, qty: Int, price: Int }
+
+fn line_total(item: Item) -> Int {
+  return item.qty * item.price
+}
+
+fn item_label(item: Item) -> String {
+  return item.name + " x" + str.from_int(item.qty)
+}
+
+test "line total" {
+  let it = Item { name: "pen", qty: 3, price: 25 }
+  expect line_total(it) == 75
+  expect item_label(it) == "pen x3"
+}

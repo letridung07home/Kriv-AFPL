@@ -1,6 +1,6 @@
 # Kriv core plan
 
-Status: M1 complete (2026-12-21). The five core decisions are settled and the v0 spec is frozen: [spec/](../spec/README.md). Decisions and outputs: [m1-decisions.md](m1-decisions.md).
+Status: M2 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [spec/](../spec/README.md). The Rust compiler and runtime build pure programs end to end. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md).
 
 ## 1. Decisions so far
 
@@ -125,6 +125,8 @@ Done (2026-12-21). Output: [spec/reference.md](../spec/reference.md) (1,882 `cl1
 Build the Rust compiler and runtime: syntax, checker, formatter, fixer, C output, runtime library, and driver. Commands: `kriv check`, `kriv fix`, `kriv fmt`, `kriv test`, `kriv build`, `kriv run`, `kriv spec`. Pure language first. Errors come out as data.
 
 Done when one sample program becomes a native binary and passes its tests, and a broken version is repaired by one patch.
+
+Done (2026-12-22). Output: Rust workspace with `compiler/` (`kriv` binary: `check`, `fix`, `fmt`, `test`, `build`, `run`, `spec`) and `runtime/` (`kriv-runtime` static library with a C interface); C output linked with the system C compiler; errors as JSON data; `compiler/tests/m2.rs` covers the 10 repair fixtures, the sample, and `kriv spec`; [examples/sample/](../examples/sample/app.kriv) passes 4 tests in both pass orders, builds a native binary, and its [broken copy](../examples/sample-broken/app.kriv) is repaired by one `kriv fix` patch. See [m2-decisions.md](m2-decisions.md). `node spec/verify.mjs` still passes every check.
 
 ### M3: World and fake tests
 
