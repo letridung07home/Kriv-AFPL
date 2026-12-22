@@ -1,0 +1,42 @@
+# Archived plans
+
+This folder holds finished, replaced, or rejected plans kept for history. Current plans stay in [core-plan.md](../../core-plan.md), [plan-visual.md](../../plan-visual.md), and the active [patch-plan.md](../../progress/patch-plan.md).
+
+Do not edit archived plans to match new decisions. Add a short note at the top if you need to link to a newer plan.
+
+## What goes here
+
+- A plan that a newer plan replaces.
+- A completed stage plan or work plan that no longer guides current work.
+- A rejected plan worth keeping as a record. Its code, if any, stays on the matching `experiment/` branch.
+
+Do not archive:
+
+- current active plans;
+- dated logs, dev results, or decision records already kept in `docs/progress/` or the M1-M5 decision files;
+- raw benchmark data; keep runs in `bench/runs/` and kept reports in `bench/results/`.
+
+## Naming and format
+
+- One plan file: `YYYY-MM-DD-<short-name>.md`, using the date it is archived.
+- Several files: `YYYY-MM-DD-<short-name>/README.md` with the same header.
+- Start each archived plan with the header template in [templates.md](../../development/templates.md#archived-plan-header). Keep the original text, dates, and links after the header. Fix relative links if the folder depth changes.
+- Add every archived plan to the index below, newest first.
+
+## How to archive
+
+1. **Copy or move.** Copy the old plan text when you replace an active plan, so active paths stay valid. Move the file only when you retire it and no active doc uses its old path.
+2. **Add the archive header** from [templates.md](../../development/templates.md#archived-plan-header). Set `Replaced by` to a link to the current plan, or `None` when there is no replacement.
+3. **Add an index row** below: archive date, plan, outcome, current plan link, and archived file link.
+4. **Update links.** If the plan is still active, replace its old details in the active plan with a short status line and a link to the archived file. If you moved the file, update links in active docs.
+5. **Run checks.** `node kriv/spec/verify.mjs` checks archived plan links automatically; run `git diff --check` too.
+6. **Record the move** in [progress-log.md](../../progress/progress-log.md) if it changes current state or links.
+
+Checklist: [checklists.md](../../development/checklists.md#e-archive-an-old-plan).
+
+## Index
+
+| Archived | Plan | Outcome | Current replacement | File |
+| --- | --- | --- | --- | --- |
+| 2026-12-22 | while diagnostic (`KRV-E344`) | done | [active patch plan](../../progress/patch-plan.md) | [2026-12-22-while-diagnostic.md](2026-12-22-while-diagnostic.md) |
+| 2026-12-22 | E007 narrow fix (`KRV-E343`) | rejected | [active patch plan](../../progress/patch-plan.md) | [2026-12-22-e007-narrow-fix.md](2026-12-22-e007-narrow-fix.md) |

@@ -171,6 +171,8 @@ The held-out set has 25 new tasks in `bench/tasks/heldout/` (TypeScript and Kriv
 
 ## Where to look
 
+- Development workflow, checklists, and templates: [docs/development/README.md](development/README.md)
+- Archived plans: [docs/archive/plans/README.md](archive/plans/README.md)
 - Kriv v0 spec: [kriv/spec/README.md](../kriv/spec/README.md)
 - M1 decisions: [m1-decisions.md](m1-decisions.md)
 - M2 decisions: [m2-decisions.md](m2-decisions.md)

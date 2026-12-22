@@ -1,6 +1,8 @@
-# Patch plan: while diagnostic done, E319 next
+# Active patch plan: E319 next
 
-Status: the E007 narrow fix was implemented and tested on the pushed `experiment/e007-narrow-fix` branch (`e3138c1`); its dev run failed the keep rule, so it is not kept here. This branch has no E343 code or fixtures. The `while` diagnostic (`KRV-E344`) is implemented and kept as a no-fix class with loop recovery; its dev results are in [dev-results.md](dev-results.md). E319 is not started; reassess it against its low cost (0.5 dev, 1.0 held-out) before work; its planned class is `KRV-E345`. This plan follows the M5 next step in [m5-report.md](../m5-report.md): more fixes, only where the repair is safe and deterministic.
+Status: active plan for E319; not started. Reassess it against its low cost (0.5 dev, 1.0 held-out) before work; its planned class is `KRV-E345`. This plan follows the M5 next step in [m5-report.md](../m5-report.md): more fixes, only where the repair is safe and deterministic.
+
+Finished and rejected work is archived in [docs/archive/plans/](../archive/plans/README.md): [while diagnostic (done)](../archive/plans/2026-12-22-while-diagnostic.md) and [E007 narrow fix (rejected)](../archive/plans/2026-12-22-e007-narrow-fix.md). This branch has no E343 code or fixtures; `KRV-E344` is kept as a no-fix class with loop recovery.
 
 ## Feasibility review
 
@@ -26,17 +28,7 @@ Evidence from the run logs:
 
 Do not change `KRV-E007` or `KRV-E319` to `fix` in the catalog. E007 was tried as `KRV-E343` on the experiment branch and is not kept. If E319 passes reassessment, add one narrow fix class, `KRV-E345`, and keep `KRV-E319` no-fix for the remaining cases.
 
-## 1. `while` diagnostic: `KRV-E344` (kept, no-fix)
-
-`KRV-E344` reports `Kriv uses for loops, not while` at the `while` token (`found` = `while`, `needed` = `for`, state `no-fix`). The parser scans the loop header (including wrapped condition lines) and skips the balanced body block so later statements parse without `KRV-E101` or an E007 cascade. It adds no fix class and no fixture. A test in [m4.rs](../../kriv/compiler/tests/m4.rs) covers nested loops, a parenthesized condition, wrapped condition lines, top-level `while`, and later functions.
-
-Dev run: one-try 60.0% (15/25), final pass 96.0% (24/25), first draft 32.0% (8/25), mean fix rounds 1.36, fix success 55.9% (19/34). No check had `while is not declared` (baseline: 33 errors across 11 checks in 7 tasks); 9 tasks hit `KRV-E344` in check 1 and none in later checks; E344 errors were 30 across those 9 checks. E007 cost fell 5.5 to 4.7 and E101 cost fell 4.1 to 1.6. `http-create-order` and `json-patch-apply` recovered; `eval-expr` is a new failure with E324/E305 type errors. Keep the diagnostic; no held-out run. Full details: [dev-results.md](dev-results.md).
-
-## 2. `E007` subset: tested and rejected
-
-`KRV-E343` (statement match arm `fail`/`return` wrapped in `{ ... }`) was implemented and tested on `experiment/e007-narrow-fix` (`e3138c1`). Its dev run failed the keep rule: one-try rose from 56.0% to 60.0%, but final pass fell from 92.0% to 84.0% with 3 new failures. It is not kept. The pushed experiment branch holds the code, fixtures 20-21, the report, and the full results. Do not add `KRV-E343` to the working line.
-
-## 3. `E319` subset: `Json` compared with `null` (planned, not started)
+## 1. `E319` subset: `Json` compared with `null` (planned, not started)
 
 Status: planned, not started. Reassess before work because its dev cost is 0.5 and it is not a top dev class.
 
@@ -73,7 +65,7 @@ Integration tests in [m4.rs](../../kriv/compiler/tests/m4.rs):
 
 ## Shared implementation steps and checks
 
-1. **E007 (tested, rejected):** no E343 code, catalog row, or fixtures are kept on this branch. **while diagnostic (kept):** `KRV-E344` is a no-fix row with parser recovery and no fixture. **E319 (planned):** after reassessing its value, add the `KRV-E345` row to [errors.md](../../kriv/spec/errors.md), keep `KRV-E319` no-fix, and run `node kriv/compiler/tools/gen_tables.mjs` to regenerate `catalog.rs`, `stdlib.rs`, and `no-fix.md`.
+1. **Archived work:** see the [E007 narrow fix archive](../archive/plans/2026-12-22-e007-narrow-fix.md) (no E343 code, catalog row, or fixtures are kept on this branch) and the [while diagnostic archive](../archive/plans/2026-12-22-while-diagnostic.md) (`KRV-E344` is a no-fix row with parser recovery and no fixture). **E319 (planned):** after reassessing its value, add the `KRV-E345` row to [errors.md](../../kriv/spec/errors.md), keep `KRV-E319` no-fix, and run `node kriv/compiler/tools/gen_tables.mjs` to regenerate `catalog.rs`, `stdlib.rs`, and `no-fix.md`.
 2. **E319 (planned):** add fixture `20-json-compared-with-null` and update [repairs/README.md](../../kriv/spec/repairs/README.md).
 3. **Counts:** this branch has 17 fix classes, 73 compile classes, 56 no-fix classes (including `KRV-E344`), 19 repair fixtures, and 88 total codes. If E319 is added, update to 18 fix, 74 compile, 56 no-fix, 20 fixtures, and 89 total codes in every file that states them: [m1-decisions.md](../m1-decisions.md), [plan-visual.md](../plan-visual.md), and [core-plan.md](../core-plan.md) (exact lines checked by `verify.mjs`); [README.md](../../README.md), [kriv/spec/README.md](../../kriv/spec/README.md), and [repairs/README.md](../../kriv/spec/repairs/README.md); [m2.rs](../../kriv/compiler/tests/m2.rs), [m4.rs](../../kriv/compiler/tests/m4.rs), and [verify.mjs](../../kriv/spec/verify.mjs); [context.md](context.md) and this file.
 4. **Checks:** after E319, run `node kriv/spec/verify.mjs` and `cargo test --workspace --manifest-path kriv/Cargo.toml`. Details of the rejected E007 run and the while diagnostic run are in [dev-results.md](dev-results.md) and on `experiment/e007-narrow-fix` (`e3138c1`).

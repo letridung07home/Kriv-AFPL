@@ -2,6 +2,22 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-22 — Add an archive folder for old plans
+
+- **Goal:** add a clear folder and index for finished, replaced, or rejected plans so current plans stay focused.
+- **Done:** added `docs/archive/plans/README.md` as the single owner of archive scope, naming, copy/move rules, steps, and the index; archived the finished while diagnostic plan and the rejected E007 plan as the first two entries; moved those details out of the active [patch-plan.md](patch-plan.md); linked the archive from the root README, progress README, project context, visual stage plan, and the development guide; `verify.mjs` now scans archived plans automatically.
+- **Checks:** `node kriv/spec/verify.mjs` passed 21/21; changed anchors resolve; `git diff --check` clean.
+- **Decision:** current plans stay in `docs/core-plan.md`, `docs/plan-visual.md`, and `docs/progress/patch-plan.md`; archive a plan only when it is finished, replaced, or rejected.
+- **Next:** use the archive folder when the active patch plan is replaced or a stage plan closes.
+
+## 2026-12-22 — Add structured development guide
+
+- **Goal:** make the day-to-day workflow straightforward with one structured guide, checklists, and templates.
+- **Done:** added `docs/development/` with [README.md](../development/README.md), [workflow.md](../development/workflow.md), [checklists.md](../development/checklists.md), and [templates.md](../development/templates.md); linked it from the root README, progress README, project context, visual stage plan, and the `verify.mjs` link check list. The guide covers target selection, scope, implementation order, the M5 dev setting, fix and diagnostic decision gates, review, branch and PR steps, and close-out.
+- **Checks:** `node kriv/spec/verify.mjs` passed 21/21; `git diff --check` clean.
+- **Decision:** keep stable how-to guides in `docs/development/`, current state and results in `docs/progress/`, and stage history in the M1-M5 docs.
+- **Next:** use the development guide for the next E319 reassessment or other fix work.
+
 ## 2026-12-22 — Add the while no-fix diagnostic (KRV-E344)
 
 - **Goal:** add a clear no-fix error for `while` that says Kriv uses `for`, recover at the loop so it does not cascade into `KRV-E007`, run the spec checks, workspace tests, and 25 dev tasks at the M5 setting, and record the results.

@@ -1,6 +1,6 @@
 # Project progress
 
-This folder is the working start page for project state and dev progress. Update this page and [progress-log.md](progress-log.md) after each work block. Raw reports stay in `bench/results/`; this folder links to them.
+This folder is the working start page for project state and dev progress. For the step-by-step change loop, checklists, and templates, start at the [development guide](../development/README.md). Update this page and [progress-log.md](progress-log.md) after each work block. Raw reports stay in `bench/results/`; this folder links to them.
 
 ## Current state
 
@@ -17,7 +17,7 @@ This folder is the working start page for project state and dev progress. Update
 | --- | --- | --- |
 | [context.md](context.md) | Stable context: goal, rules, settings, commands, file map, and terms. | When a rule, setting, or main path changes. |
 | [dev-results.md](dev-results.md) | Dev baseline table, round causes, top classes, fix experiment rows, and diagnostic experiment results. | After each dev run. |
-| [patch-plan.md](patch-plan.md) | E007 and E319 feasibility review, fixture plan, implementation steps, and checks. | When a fix starts or finishes. |
+| [patch-plan.md](patch-plan.md) | Active E319 plan, feasibility review, fixture plan, implementation steps, and links to archived plans. | When a fix starts or finishes. |
 | [progress-log.md](progress-log.md) | Dated log, newest first: done, checks, decisions, next. | After each work block. |
 
 ## Next steps
@@ -30,6 +30,8 @@ This folder is the working start page for project state and dev progress. Update
 
 ## Key links
 
+- [Development workflow](../development/README.md)
+- [Archived plans](../archive/plans/README.md)
 - [M5 final short report](../m5-report.md)
 - [M5 decisions](../m5-decisions.md)
 - [Core plan](../core-plan.md)
