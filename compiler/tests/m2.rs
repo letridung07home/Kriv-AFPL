@@ -452,10 +452,27 @@ fn import_cycle_chain_e310_text_and_build_cleans_temp() {
 /// header declaration may outlive its Rust export.
 #[test]
 fn runtime_header_matches_rust_exports() {
-    let rs = fs::read_to_string(root().join("runtime/src/lib.rs")).expect("read runtime lib.rs");
+    let mut runtime_files: Vec<PathBuf> = Vec::new();
+    let mut dirs = vec![root().join("runtime/src")];
+    while let Some(dir) = dirs.pop() {
+        for entry in fs::read_dir(dir).expect("read runtime src") {
+            let path = entry.expect("runtime entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().map(|e| e == "rs").unwrap_or(false) {
+                runtime_files.push(path);
+            }
+        }
+    }
+    runtime_files.sort();
+    let sources: Vec<String> = runtime_files
+        .iter()
+        .map(|p| fs::read_to_string(p).expect("read runtime source"))
+        .collect();
     let h = fs::read_to_string(root().join("runtime/src/kriv_runtime.h")).expect("read header");
-    let rust_exports: BTreeSet<String> = rs
-        .lines()
+    let rust_exports: BTreeSet<String> = sources
+        .iter()
+        .flat_map(|rs| rs.lines())
         .filter_map(|line| line.split("extern \"C\" fn ").nth(1))
         .filter_map(|rest| rest.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next())
         .filter(|name| name.starts_with("kriv_"))
