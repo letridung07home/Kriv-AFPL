@@ -83,8 +83,10 @@ function writeCheckScript(
   task: Task,
   maxFixRounds: number,
   language: "typescript" | "kriv",
+  noFix: boolean,
 ): void {
   const root = benchRoot();
+  const noFixFlag = noFix ? " --no-fix" : "";
   const langFlag = language === "kriv" ? " \\\n  --lang kriv" : "";
   const checkScript = `#!/usr/bin/env bash
 set -u
@@ -93,14 +95,20 @@ exec node ${JSON.stringify(path.join(root, "harness", "check-entry.ts"))} \\
   --task ${JSON.stringify(task.dir)} \\
   --workspace "$HERE" \\
   --log "$HERE/.bench/checks.jsonl"${langFlag} \\
-  --max-fix-rounds ${maxFixRounds}
+  --max-fix-rounds ${maxFixRounds}${noFixFlag}
 `;
   const checkPath = path.join(workspaceDir, "check.sh");
   writeFileSync(checkPath, checkScript, "utf8");
   chmodSync(checkPath, 0o755);
 }
 
-export function prepareWorkspace(task: Task, workspaceDir: string, maxFixRounds: number): string {
+export function prepareWorkspace(
+  task: Task,
+  workspaceDir: string,
+  maxFixRounds: number,
+  options: { noFix?: boolean } = {},
+): string {
+  const noFix = options.noFix === true;
   rmSync(workspaceDir, { recursive: true, force: true });
   mkdirSync(path.join(workspaceDir, "src"), { recursive: true });
   mkdirSync(path.join(workspaceDir, "tests"), { recursive: true });
@@ -124,7 +132,7 @@ export function prepareWorkspace(task: Task, workspaceDir: string, maxFixRounds:
     );
     writeFileSync(path.join(workspaceDir, "SPEC.md"), task.spec, "utf8");
     writeFileSync(path.join(workspaceDir, "TASK.md"), taskMarkdown(task, maxFixRounds), "utf8");
-    writeCheckScript(workspaceDir, task, maxFixRounds, "kriv");
+    writeCheckScript(workspaceDir, task, maxFixRounds, "kriv", noFix);
   } else {
     cpSync(
       path.join(benchRoot(), "reference", "typescript.md"),
@@ -147,7 +155,7 @@ export function prepareWorkspace(task: Task, workspaceDir: string, maxFixRounds:
     if (!existsSync(nodeModulesLink)) {
       symlinkSync(path.join(benchRoot(), "node_modules"), nodeModulesLink, "dir");
     }
-    writeCheckScript(workspaceDir, task, maxFixRounds, "typescript");
+    writeCheckScript(workspaceDir, task, maxFixRounds, "typescript", noFix);
   }
 
   const meta = {
@@ -155,6 +163,7 @@ export function prepareWorkspace(task: Task, workspaceDir: string, maxFixRounds:
     language: task.language,
     preparedAt: new Date().toISOString(),
     maxFixRounds,
+    noFix,
   };
   writeFileSync(
     path.join(workspaceDir, ".bench", "meta.json"),
