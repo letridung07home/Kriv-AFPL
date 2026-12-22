@@ -1,0 +1,109 @@
+import { compare_hands } from "../src/solution.kriv"
+
+test "ranks categories from straight flush down" {
+  let royal = ["As", "Ks", "Qs", "Js", "Ts", "2c", "3d"]
+  let quads = ["9h", "9d", "9s", "9c", "Ac", "Kd", "2s"]
+  expect compare_hands(royal, quads) == 1
+  expect compare_hands(quads, royal) == -1
+  let low_straight_flush = ["2h", "3h", "4h", "5h", "6h", "Ad", "Kd"]
+  let quad_aces = ["Ah", "As", "Ad", "Ac", "Kh", "Qd", "2c"]
+  expect compare_hands(low_straight_flush, quad_aces) == 1
+}
+
+test "compares straights and handles the wheel" {
+  let wheel = ["As", "2d", "3c", "4h", "5s", "9c", "9d"]
+  let six_high = ["2s", "3d", "4c", "5h", "6s", "Kc", "Qd"]
+  expect compare_hands(wheel, six_high) == -1
+  let broadway = ["Ts", "Jd", "Qc", "Kh", "As", "2d", "3h"]
+  expect compare_hands(broadway, six_high) == 1
+  let less = ["2s", "3d", "4c", "5h", "6s", "Kc", "Qd"]
+  let more = ["3s", "4d", "5c", "6h", "7s", "Kc", "Qd"]
+  expect compare_hands(less, more) == -1
+}
+
+test "compares straight flushes when more than five suited cards exist" {
+  let nine_high = ["9h", "8h", "7h", "6h", "5h", "4h", "2c"]
+  let ten_high = ["Th", "9h", "8h", "7h", "6h", "5h", "2c"]
+  expect compare_hands(nine_high, ten_high) == -1
+  expect compare_hands(ten_high, nine_high) == 1
+  let wheel_flush = ["Ah", "2h", "3h", "4h", "5h", "Kc", "Qd"]
+  let six_flush = ["2s", "3s", "4s", "5s", "6s", "Ac", "Kd"]
+  expect compare_hands(wheel_flush, six_flush) == -1
+}
+
+test "compares full houses, including hands with two trips" {
+  let kings_queens = ["Kh", "Kd", "Ks", "Qh", "Qd", "Qs", "2c"]
+  let aces_twos = ["Ah", "Ad", "Ac", "2h", "2d", "3s", "4c"]
+  expect compare_hands(kings_queens, aces_twos) == -1
+  expect compare_hands(kings_queens, kings_queens) == 0
+  let queens_jacks = ["Qh", "Qd", "Qs", "Jh", "Jd", "Jc", "2c"]
+  expect compare_hands(kings_queens, queens_jacks) == 1
+}
+
+test "compares flushes by descending ranks" {
+  let a = ["Ah", "Qh", "9h", "5h", "2h", "3c", "4d"]
+  let b = ["As", "Qs", "Js", "5s", "2s", "3d", "4c"]
+  expect compare_hands(a, b) == -1
+  expect compare_hands(b, a) == 1
+}
+
+test "orders flush above straight and full house above flush" {
+  let flush = ["Ah", "Kh", "9h", "5h", "2h", "3c", "4d"]
+  let straight = ["Ts", "Jd", "Qc", "Kh", "As", "2c", "3s"]
+  expect compare_hands(flush, straight) == 1
+  let full_house = ["Kh", "Kd", "Ks", "Qh", "Qd", "Qs", "2c"]
+  expect compare_hands(full_house, flush) == 1
+}
+
+test "compares two pair and three pairs by kicker" {
+  let a = ["Ah", "Ad", "Kc", "Ks", "Qd", "2c", "3s"]
+  let b = ["Ac", "As", "Kh", "Kd", "Jd", "2d", "3h"]
+  expect compare_hands(a, b) == 1
+  let three_pairs_a = ["As", "Ad", "Ks", "Kd", "Qs", "Qd", "2c"]
+  let three_pairs_b = ["Ah", "Ad", "Ks", "Kd", "Js", "Jd", "3c"]
+  expect compare_hands(three_pairs_a, three_pairs_b) == 1
+}
+
+test "compares pairs and high cards by kickers" {
+  let pair_a = ["9s", "9d", "Ah", "Kd", "Qc", "2s", "3h"]
+  let pair_b = ["9h", "9c", "As", "Kc", "Jd", "2h", "3s"]
+  expect compare_hands(pair_a, pair_b) == 1
+  let high_a = ["As", "Kd", "Qh", "9c", "7s", "2d", "3h"]
+  let high_b = ["Ah", "Ks", "Qd", "8c", "7h", "2s", "4d"]
+  expect compare_hands(high_a, high_b) == 1
+  expect compare_hands(high_b, high_a) == -1
+}
+
+test "detects ties and ignores suits" {
+  expect compare_hands(["As", "Kd", "Qh", "Jc", "Ts", "2c", "3d"], ["Ah", "Ks", "Qd", "Jh", "Tc", "4c", "5d"]) == 0
+  expect compare_hands(["Ah", "Kh", "Qh", "Jh", "9h", "Ts", "2c"], ["As", "Ks", "Qs", "Js", "9s", "Td", "2d"]) == 0
+}
+
+test "rejects invalid hands" {
+  let valid: [String] = ["As", "Kd", "Qh", "Jc", "Ts", "2c", "3d"]
+  let bad: [[String]] = [
+    ["As", "Kd", "Qh", "Jc", "Ts", "2c"],
+    ["As", "Kd", "Qh", "Jc", "Ts", "2c", "3d", "4h"],
+    ["As", "As", "Qh", "Jc", "Ts", "2c", "3d"],
+    ["1s", "Kd", "Qh", "Jc", "Ts", "2c", "3d"],
+    ["As", "Kd", "Qh", "Jc", "Ts", "2c", "3x"],
+    ["as", "Kd", "Qh", "Jc", "Ts", "2c", "3d"],
+    ["As", "Kd", "Qh", "Jc", "Ts", "2c", "10d"],
+  ]
+  expect_fail compare_hands(bad[0], valid), "invalid hand"
+  expect_fail compare_hands(valid, bad[0]), "invalid hand"
+  expect_fail compare_hands(bad[1], valid), "invalid hand"
+  expect_fail compare_hands(valid, bad[1]), "invalid hand"
+  expect_fail compare_hands(bad[2], valid), "invalid hand"
+  expect_fail compare_hands(valid, bad[2]), "invalid hand"
+  expect_fail compare_hands(bad[3], valid), "invalid hand"
+  expect_fail compare_hands(valid, bad[3]), "invalid hand"
+  expect_fail compare_hands(bad[4], valid), "invalid hand"
+  expect_fail compare_hands(valid, bad[4]), "invalid hand"
+  expect_fail compare_hands(bad[5], valid), "invalid hand"
+  expect_fail compare_hands(valid, bad[5]), "invalid hand"
+  expect_fail compare_hands(bad[6], valid), "invalid hand"
+  expect_fail compare_hands(valid, bad[6]), "invalid hand"
+  let copy: [String] = ["As", "Kd", "Qh", "Jc", "Ts", "2c", "3d"]
+  expect compare_hands(valid, copy) == 0
+}

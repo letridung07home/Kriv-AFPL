@@ -1,0 +1,110 @@
+type UtcDate = { year: Int, month: Int, day: Int }
+
+fn is_leap_year(year: Int) -> Bool {
+  return (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
+}
+
+fn floor_div(a: Int, b: Int) -> Int {
+  let q = a / b
+  if a % b != 0 and a < 0 {
+    return q - 1
+  }
+  return q
+}
+
+fn days_from_civil(y: Int, m: Int, d: Int) -> Int {
+  let yy = y
+  if m <= 2 {
+    yy = y - 1
+  }
+  let era = floor_div(yy, 400)
+  let yoe = yy - era * 400
+  let mp = m + 9
+  if m > 2 {
+    mp = m - 3
+  }
+  let doy = (153 * mp + 2) / 5 + d - 1
+  let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+  return era * 146097 + doe - 719468
+}
+
+fn civil_from_days(z: Int) -> UtcDate {
+  let zz = z + 719468
+  let era = floor_div(zz, 146097)
+  let doe = zz - era * 146097
+  let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+  let y = yoe + era * 400
+  let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+  let mp = (5 * doy + 2) / 153
+  let day = doy - (153 * mp + 2) / 5 + 1
+  let month = mp + 3
+  if mp >= 10 {
+    month = mp - 9
+  }
+  let year = y
+  if month <= 2 {
+    year = y + 1
+  }
+  return UtcDate { year: year, month: month, day: day }
+}
+
+fn parse_digits(text: String, start: Int, count: Int) -> Int {
+  let digits = "0123456789"
+  let value = 0
+  for i in start..start + count {
+    let d = digits.index_of(text[i])
+    if d < 0 {
+      fail "invalid date"
+    }
+    value = value * 10 + d
+  }
+  return value
+}
+
+fn days_in_month(year: Int, month: Int) -> Int {
+  if month == 2 {
+    if is_leap_year(year) {
+      return 29
+    }
+    return 28
+  }
+  if month == 4 or month == 6 or month == 9 or month == 11 {
+    return 30
+  }
+  return 31
+}
+
+fn birthday_day(year: Int, month: Int, day: Int) -> Int {
+  if month == 2 and day == 29 and not is_leap_year(year) {
+    return days_from_civil(year, 3, 1)
+  }
+  return days_from_civil(year, month, day)
+}
+
+fn days_until_birthday(birth_date: String) -> Int needs { time } {
+  if birth_date.len != 10 {
+    fail "invalid date"
+  }
+  if birth_date[4] != "-" or birth_date[7] != "-" {
+    fail "invalid date"
+  }
+  let year = parse_digits(birth_date, 0, 4)
+  let month = parse_digits(birth_date, 5, 2)
+  let day = parse_digits(birth_date, 8, 2)
+  if year < 1900 or year > 2100 {
+    fail "invalid date"
+  }
+  if month < 1 or month > 12 {
+    fail "invalid date"
+  }
+  if day < 1 or day > days_in_month(year, month) {
+    fail "invalid date"
+  }
+  let today_days = floor_div(time.now_ms(), 86400000)
+  let today = civil_from_days(today_days)
+  let target = birthday_day(today.year, month, day)
+  if target < today_days {
+    target = birthday_day(today.year + 1, month, day)
+  }
+  return target - today_days
+}

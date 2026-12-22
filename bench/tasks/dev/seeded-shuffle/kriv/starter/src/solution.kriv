@@ -1,0 +1,3 @@
+fn seeded_shuffle(items: [Int]) -> [Int] {
+  return items
+}

@@ -1,0 +1,159 @@
+import { apply_patch, PatchOp, PatchResult } from "../src/solution.kriv"
+
+fn ok_result(value: Json) -> PatchResult {
+  return PatchResult.Ok { value: value }
+}
+
+fn err_result(message: String) -> PatchResult {
+  return PatchResult.Err(message)
+}
+
+fn add_op(path: String, value: Json) -> PatchOp {
+  return PatchOp { op: "add", path: path, from_path: null, value: value }
+}
+
+fn replace_op(path: String, value: Json) -> PatchOp {
+  return PatchOp { op: "replace", path: path, from_path: null, value: value }
+}
+
+fn remove_op(path: String) -> PatchOp {
+  return PatchOp { op: "remove", path: path, from_path: null, value: null }
+}
+
+fn copy_op(from_path: String, path: String) -> PatchOp {
+  return PatchOp { op: "copy", path: path, from_path: from_path, value: null }
+}
+
+fn move_op(from_path: String, path: String) -> PatchOp {
+  return PatchOp { op: "move", path: path, from_path: from_path, value: null }
+}
+
+fn raw_op(name: String, path: String, from_path: String | Null, value: Json | Null) -> PatchOp {
+  return PatchOp { op: name, path: path, from_path: from_path, value: value }
+}
+
+test "applies add, replace, and remove on objects" {
+  let doc = Json.Obj({ "a": Json.Int(1), "b": Json.Obj({ "c": Json.Int(2) }) })
+  let ops: [PatchOp] = [
+    add_op("/b/d", Json.Int(3)),
+    replace_op("/a", Json.Int(5)),
+    remove_op("/b/c"),
+  ]
+  let result = apply_patch(doc, ops)
+  expect result == ok_result(Json.Obj({ "a": Json.Int(5), "b": Json.Obj({ "d": Json.Int(3) }) }))
+  expect doc == Json.Obj({ "a": Json.Int(1), "b": Json.Obj({ "c": Json.Int(2) }) })
+}
+
+test "inserts into arrays, removes, replaces, and appends" {
+  let doc = Json.Obj({ "arr": Json.Arr([Json.Int(1), Json.Int(2), Json.Int(3)]) })
+  let ops: [PatchOp] = [
+    replace_op("/arr/1", Json.Int(20)),
+    add_op("/arr/1", Json.Int(9)),
+    remove_op("/arr/2"),
+    add_op("/arr/-", Json.Int(4)),
+  ]
+  let expected = Json.Obj({ "arr": Json.Arr([Json.Int(1), Json.Int(9), Json.Int(3), Json.Int(4)]) })
+  expect apply_patch(doc, ops) == ok_result(expected)
+}
+
+test "decodes pointer escapes" {
+  let doc = Json.Obj({ "a/b": Json.Int(1), "m~n": Json.Int(2), "~1": Json.Int(3) })
+  let ops: [PatchOp] = [
+    replace_op("/a~1b", Json.Int(10)),
+    replace_op("/m~0n", Json.Int(20)),
+    replace_op("/~01", Json.Int(30)),
+    add_op("/x~1y", Json.Int(5)),
+  ]
+  let expected = Json.Obj({ "a/b": Json.Int(10), "m~n": Json.Int(20), "~1": Json.Int(30), "x/y": Json.Int(5) })
+  expect apply_patch(doc, ops) == ok_result(expected)
+}
+
+test "supports the root path" {
+  let doc = Json.Obj({ "x": Json.Int(1) })
+  let root_array = Json.Arr([Json.Int(1), Json.Int(2)])
+  expect apply_patch(doc, [replace_op("", root_array)]) == ok_result(Json.Arr([Json.Int(1), Json.Int(2)]))
+  let ops: [PatchOp] = [replace_op("", root_array), add_op("/-", Json.Int(3))]
+  expect apply_patch(doc, ops) == ok_result(Json.Arr([Json.Int(1), Json.Int(2), Json.Int(3)]))
+  expect apply_patch(Json.Int(5), [add_op("", Json.Bool(true))]) == ok_result(Json.Bool(true))
+}
+
+test "copies are deep and independent" {
+  let doc = Json.Obj({ "a": Json.Obj({ "x": Json.Int(1) }), "b": Json.Null })
+  let ops: [PatchOp] = [
+    copy_op("/a", "/b"),
+    replace_op("/b/x", Json.Int(9)),
+  ]
+  let expected = Json.Obj({ "a": Json.Obj({ "x": Json.Int(1) }), "b": Json.Obj({ "x": Json.Int(9) }) })
+  expect apply_patch(doc, ops) == ok_result(expected)
+  expect doc == Json.Obj({ "a": Json.Obj({ "x": Json.Int(1) }), "b": Json.Null })
+  let doc2 = Json.Obj({ "a": Json.Int(1), "arr": Json.Arr([Json.Int(1), Json.Int(2)]) })
+  let appended = apply_patch(doc2, [copy_op("/a", "/arr/-")])
+  let expected2 = Json.Obj({ "a": Json.Int(1), "arr": Json.Arr([Json.Int(1), Json.Int(2), Json.Int(1)]) })
+  expect appended == ok_result(expected2)
+}
+
+test "moves values between objects and array positions" {
+  let doc = Json.Obj({ "a": Json.Int(1), "b": Json.Obj({ "c": Json.Int(2) }), "arr": Json.Arr([Json.Int(10), Json.Int(20), Json.Int(30)]) })
+  let ops: [PatchOp] = [
+    move_op("/a", "/b/a"),
+    move_op("/arr/0", "/arr/2"),
+  ]
+  let expected = Json.Obj({ "b": Json.Obj({ "c": Json.Int(2), "a": Json.Int(1) }), "arr": Json.Arr([Json.Int(20), Json.Int(30), Json.Int(10)]) })
+  expect apply_patch(doc, ops) == ok_result(expected)
+}
+
+test "checks array bounds for add" {
+  let doc = Json.Obj({ "arr": Json.Arr([Json.Int(1), Json.Int(2)]) })
+  expect apply_patch(doc, [add_op("/arr/2", Json.Int(9))]) == ok_result(Json.Obj({ "arr": Json.Arr([Json.Int(1), Json.Int(2), Json.Int(9)]) }))
+  expect apply_patch(doc, [add_op("/arr/3", Json.Int(9))]) == err_result("index out of range")
+}
+
+test "reports invalid pointers" {
+  let doc = Json.Obj({ "a": Json.Int(1), "arr": Json.Arr([Json.Int(1)]) })
+  expect apply_patch(doc, [replace_op("no-slash", Json.Int(1))]) == err_result("invalid pointer")
+  expect apply_patch(doc, [replace_op("/a~2", Json.Int(1))]) == err_result("invalid pointer")
+  expect apply_patch(doc, [replace_op("/a~", Json.Int(1))]) == err_result("invalid pointer")
+  expect apply_patch(doc, [replace_op("/arr/01", Json.Int(2))]) == err_result("invalid pointer")
+  expect apply_patch(doc, [replace_op("/arr/x", Json.Int(2))]) == err_result("invalid pointer")
+  expect apply_patch(doc, [replace_op("/arr/-", Json.Int(2))]) == err_result("invalid pointer")
+  expect apply_patch(doc, [remove_op("/arr/-")]) == err_result("invalid pointer")
+  expect apply_patch(doc, [copy_op("a", "/arr/0")]) == err_result("invalid pointer")
+}
+
+test "reports missing paths and invalid operations" {
+  let doc = Json.Obj({ "a": Json.Int(1), "arr": Json.Arr([Json.Int(1)]) })
+  expect apply_patch(doc, [raw_op("remove", "/missing", null, null)]) == err_result("not found")
+  expect apply_patch(doc, [raw_op("replace", "/arr/5", null, Json.Int(1))]) == err_result("not found")
+  expect apply_patch(doc, [raw_op("copy", "/b", "/nope", null)]) == err_result("not found")
+  expect apply_patch(doc, [raw_op("move", "/b", "/nope", null)]) == err_result("not found")
+  expect apply_patch(doc, [raw_op("replace", "/a/b", null, Json.Int(1))]) == err_result("not found")
+  expect apply_patch(doc, [raw_op("remove", "", null, null)]) == err_result("invalid operation")
+  expect apply_patch(doc, [raw_op("replace", "", null, null)]) == err_result("invalid operation")
+  expect apply_patch(doc, [raw_op("add", "/a", null, null)]) == err_result("invalid operation")
+  expect apply_patch(doc, [raw_op("test", "/a", null, Json.Int(1))]) == err_result("invalid operation")
+  expect apply_patch(doc, [raw_op("copy", "/b", null, null)]) == err_result("invalid operation")
+  expect apply_patch(doc, [raw_op("move", "/b", null, null)]) == err_result("invalid operation")
+}
+
+test "rejects moving a value into its own child" {
+  let doc = Json.Obj({ "a": Json.Obj({ "b": Json.Int(1) }) })
+  expect apply_patch(doc, [move_op("/a", "/a/b")]) == err_result("move into child")
+  let doc2 = Json.Obj({ "a": Json.Int(1) })
+  expect apply_patch(doc2, [move_op("", "/x")]) == err_result("move into child")
+}
+
+test "stops at the first error and proves atomicity" {
+  let doc = Json.Obj({ "a": Json.Int(1) })
+  let ops: [PatchOp] = [
+    replace_op("/a", Json.Int(2)),
+    remove_op("/nope"),
+  ]
+  let result = apply_patch(doc, ops)
+  expect result == err_result("not found")
+  expect doc == Json.Obj({ "a": Json.Int(1) })
+  let expected_ops: [PatchOp] = [
+    PatchOp { op: "replace", path: "/a", from_path: null, value: Json.Int(2) },
+    PatchOp { op: "remove", path: "/nope", from_path: null, value: null },
+  ]
+  expect ops == expected_ops
+}

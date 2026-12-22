@@ -1,0 +1,93 @@
+import { Cache, CacheEntry, cache_get, cache_set } from "../src/solution.kriv"
+
+fn get_value(cache: Cache, key: String) -> String needs { time } {
+  let value = cache_get(cache, key)
+  if value == null {
+    fail "expected value, got null"
+  }
+  return value
+}
+
+test "sets an entry with the expected expiry" {
+  fake.clock(1000)
+  let cache: Cache = Cache { entries: {} }
+  cache_set(cache, "k", "a", 500)
+  let expected: Map<CacheEntry> = { "k": CacheEntry { value: "a", expires_at: 1500 } }
+  expect cache.entries == expected
+}
+
+test "returns a value until it expires" {
+  fake.clock(1000)
+  let cache: Cache = Cache { entries: {} }
+  cache_set(cache, "k", "a", 500)
+  expect get_value(cache, "k") == "a"
+  fake.clock(1498)
+  expect get_value(cache, "k") == "a"
+  fake.clock(1499)
+  expect get_value(cache, "k") == "a"
+  fake.clock(1500)
+  expect cache_get(cache, "k") == null
+  fake.clock(2500)
+  expect cache_get(cache, "k") == null
+}
+
+test "expires exactly at expiresAt" {
+  fake.clock(10)
+  let cache: Cache = Cache { entries: {} }
+  cache_set(cache, "k", "v", 5)
+  fake.clock(15)
+  expect cache_get(cache, "k") == null
+  fake.clock(14)
+  expect get_value(cache, "k") == "v"
+}
+
+test "reading does not extend the lifetime" {
+  fake.clock(1000)
+  let cache: Cache = Cache { entries: {} }
+  cache_set(cache, "k", "a", 100)
+  fake.clock(1050)
+  expect get_value(cache, "k") == "a"
+  fake.clock(1100)
+  expect cache_get(cache, "k") == null
+}
+
+test "replaces existing entries" {
+  fake.clock(0)
+  let cache: Cache = Cache { entries: {} }
+  cache_set(cache, "k", "old", 100)
+  fake.clock(50)
+  cache_set(cache, "k", "new", 1000)
+  let expected: Map<CacheEntry> = { "k": CacheEntry { value: "new", expires_at: 1050 } }
+  expect cache.entries == expected
+  expect get_value(cache, "k") == "new"
+  fake.clock(1049)
+  expect get_value(cache, "k") == "new"
+  fake.clock(1050)
+  expect cache_get(cache, "k") == null
+}
+
+test "supports zero and negative TTL" {
+  fake.clock(500)
+  let cache: Cache = Cache { entries: {} }
+  cache_set(cache, "zero", "a", 0)
+  cache_set(cache, "neg", "b", -5)
+  expect cache_get(cache, "zero") == null
+  expect cache_get(cache, "neg") == null
+}
+
+test "keeps keys independent and does not change the cache on read" {
+  fake.clock(100)
+  let cache: Cache = Cache { entries: {} }
+  cache_set(cache, "a", "one", 100)
+  cache_set(cache, "b", "two", 500)
+  fake.clock(300)
+  let before: Map<CacheEntry> = {
+    "a": CacheEntry { value: "one", expires_at: 200 },
+    "b": CacheEntry { value: "two", expires_at: 600 },
+  }
+  expect cache.entries == before
+  expect cache_get(cache, "a") == null
+  expect get_value(cache, "b") == "two"
+  expect cache_get(cache, "missing") == null
+  expect cache.entries == before
+}

@@ -1,0 +1,203 @@
+import { query } from "../src/solution.kriv"
+
+fn get_cell(row: Map<Json>, key: String) -> Json {
+  let value = row.get(key)
+  if value == null {
+    return Json.Null
+  }
+  return value
+}
+
+fn people() -> [Map<Json>] {
+  return [
+    { "name": Json.Str("Ada"), "age": Json.Int(36), "city": Json.Str("London"), "score": Json.Int(10) },
+    { "name": Json.Str("Bo"), "age": Json.Int(25), "city": Json.Str("Paris"), "score": Json.Int(7) },
+    { "name": Json.Str("Cy"), "age": Json.Int(36), "city": Json.Str("New York"), "score": Json.Int(-2) },
+    { "name": Json.Str("Di"), "age": Json.Int(40), "city": Json.Str("Paris"), "score": Json.Int(7) },
+  ]
+}
+
+test "selects all columns and specific columns in order" {
+  let p = people()
+  expect query(p, "select * from t") == p
+  let projected = query(p, "SELECT name, age FROM t")
+  let expected: [Map<Json>] = [
+    { "name": Json.Str("Ada"), "age": Json.Int(36) },
+    { "name": Json.Str("Bo"), "age": Json.Int(25) },
+    { "name": Json.Str("Cy"), "age": Json.Int(36) },
+    { "name": Json.Str("Di"), "age": Json.Int(40) },
+  ]
+  expect projected == expected
+  expect projected[0].keys() == ["name", "age"]
+  projected[0].set("name", Json.Str("Changed"))
+  expect get_cell(p[0], "name") == Json.Str("Ada")
+}
+
+test "filters with comparisons and AND" {
+  let p = people()
+  let e1: [Map<Json>] = [{ "name": Json.Str("Di") }]
+  expect query(p, "SELECT name FROM t WHERE age >= 30 AND city = 'Paris'") == e1
+  let e2: [Map<Json>] = [{ "name": Json.Str("Cy") }]
+  expect query(p, "SELECT name FROM t WHERE score < 7") == e2
+  let e3: [Map<Json>] = [{ "name": Json.Str("Ada") }, { "name": Json.Str("Cy") }]
+  expect query(p, "SELECT name FROM t WHERE city != 'Paris'") == e3
+  expect query(p, "SELECT name FROM t WHERE age = 36") == e3
+  let e4: [Map<Json>] = [{ "name": Json.Str("Cy") }, { "name": Json.Str("Di") }]
+  expect query(p, "SELECT name FROM t WHERE score <= 7 AND age > 30") == e4
+  let empty: [Map<Json>] = []
+  expect query(p, "SELECT name FROM t WHERE age > 99") == empty
+}
+
+test "handles mixed keyword case and strings with spaces" {
+  let p = people()
+  let e1: [Map<Json>] = [{ "name": Json.Str("Cy") }]
+  expect query(p, "select name from t where city = 'New York'") == e1
+  let e2: [Map<Json>] = [{ "name": Json.Str("Ada") }]
+  expect query(p, "SeLeCt name FrOm t WhErE age = 36 AnD city = 'London'") == e2
+}
+
+test "uses strict type rules in comparisons" {
+  let rows: [Map<Json>] = [
+    { "v": Json.Int(1) },
+    { "v": Json.Str("1") },
+    { "v": Json.Null },
+    {},
+  ]
+  let e_int: [Map<Json>] = [{ "v": Json.Int(1) }]
+  let e_str: [Map<Json>] = [{ "v": Json.Str("1") }]
+  expect query(rows, "SELECT v FROM t WHERE v = 1") == e_int
+  expect query(rows, "SELECT v FROM t WHERE v != 1") == e_str
+  expect query(rows, "SELECT v FROM t WHERE v >= 1") == e_int
+  expect query(rows, "SELECT v FROM t WHERE v = '1'") == e_str
+  expect query(rows, "SELECT v FROM t WHERE v < '2'") == e_str
+  expect query(rows, "SELECT v FROM t WHERE v != '1'") == e_int
+}
+
+test "treats missing columns as null and expands star over all input columns" {
+  let rows: [Map<Json>] = [{ "a": Json.Int(1) }, { "b": Json.Int(2) }]
+  let starred = query(rows, "SELECT * FROM t")
+  let expected: [Map<Json>] = [
+    { "a": Json.Int(1), "b": Json.Null },
+    { "a": Json.Null, "b": Json.Int(2) },
+  ]
+  expect starred == expected
+  expect starred[0].keys() == ["a", "b"]
+  let a_expected: [Map<Json>] = [{ "a": Json.Int(1) }, { "a": Json.Null }]
+  expect query(rows, "SELECT a FROM t") == a_expected
+  let a1: [Map<Json>] = [{ "a": Json.Int(1) }]
+  expect query(rows, "SELECT a FROM t WHERE a = 1") == a1
+  let ordered: [Map<Json>] = [{ "a": Json.Null }, { "a": Json.Int(1) }]
+  expect query(rows, "SELECT a FROM t ORDER BY a ASC") == ordered
+}
+
+test "orders by multiple keys with nulls and stable ties" {
+  let rows: [Map<Json>] = [
+    { "name": Json.Str("a"), "g": Json.Int(2), "s": Json.Int(10) },
+    { "name": Json.Str("b"), "g": Json.Int(1), "s": Json.Int(20) },
+    { "name": Json.Str("c"), "g": Json.Int(2), "s": Json.Int(5) },
+    { "name": Json.Str("d"), "g": Json.Int(2), "s": Json.Int(10) },
+    { "name": Json.Str("e"), "g": Json.Null, "s": Json.Int(1) },
+  ]
+  let e1: [Map<Json>] = [
+    { "name": Json.Str("c") },
+    { "name": Json.Str("a") },
+    { "name": Json.Str("d") },
+    { "name": Json.Str("b") },
+    { "name": Json.Str("e") },
+  ]
+  expect query(rows, "SELECT name FROM t ORDER BY g DESC, s ASC") == e1
+  let e2: [Map<Json>] = [
+    { "name": Json.Str("e") },
+    { "name": Json.Str("b") },
+    { "name": Json.Str("d") },
+    { "name": Json.Str("c") },
+    { "name": Json.Str("a") },
+  ]
+  expect query(rows, "SELECT name FROM t ORDER BY g ASC, name DESC") == e2
+}
+
+test "orders by a column that is not selected" {
+  let p = people()
+  let expected: [Map<Json>] = [
+    { "name": Json.Str("Di") },
+    { "name": Json.Str("Ada") },
+    { "name": Json.Str("Cy") },
+    { "name": Json.Str("Bo") },
+  ]
+  expect query(p, "SELECT name FROM t ORDER BY age DESC") == expected
+}
+
+test "applies offset and limit after sorting" {
+  let p = people()
+  let e1: [Map<Json>] = [{ "name": Json.Str("Bo") }, { "name": Json.Str("Cy") }]
+  expect query(p, "SELECT name FROM t ORDER BY name ASC LIMIT 2 OFFSET 1") == e1
+  let empty: [Map<Json>] = []
+  expect query(p, "SELECT name FROM t ORDER BY name ASC LIMIT 0") == empty
+  let e2: [Map<Json>] = [{ "name": Json.Str("Ada") }, { "name": Json.Str("Bo") }]
+  expect query(p, "SELECT name FROM t LIMIT 2") == e2
+  expect query(p, "SELECT name FROM t ORDER BY name ASC LIMIT 2 OFFSET 10") == empty
+}
+
+test "parses negative number literals" {
+  let rows: [Map<Json>] = [{ "t": Json.Int(-3) }, { "t": Json.Int(2) }, { "t": Json.Int(0) }]
+  let e1: [Map<Json>] = [{ "t": Json.Int(-3) }]
+  expect query(rows, "SELECT t FROM t WHERE t < -1") == e1
+  let e2: [Map<Json>] = [{ "t": Json.Int(-3) }, { "t": Json.Int(2) }, { "t": Json.Int(0) }]
+  expect query(rows, "SELECT t FROM t WHERE t >= -3") == e2
+}
+
+test "rejects invalid queries" {
+  let p = people()
+  let none: [Map<Json>] = []
+  expect_fail query(p, ""), "invalid query"
+  expect_fail query(none, ""), "invalid query"
+  expect_fail query(p, "SELECT FROM t"), "invalid query"
+  expect_fail query(none, "SELECT FROM t"), "invalid query"
+  expect_fail query(p, "SELECT a FROM x"), "invalid query"
+  expect_fail query(none, "SELECT a FROM x"), "invalid query"
+  expect_fail query(p, "SELECT a FROM T"), "invalid query"
+  expect_fail query(none, "SELECT a FROM T"), "invalid query"
+  expect_fail query(p, "SELECT a b FROM t"), "invalid query"
+  expect_fail query(none, "SELECT a b FROM t"), "invalid query"
+  expect_fail query(p, "SELECT a, FROM t"), "invalid query"
+  expect_fail query(none, "SELECT a, FROM t"), "invalid query"
+  expect_fail query(p, "SELECT *, a FROM t"), "invalid query"
+  expect_fail query(none, "SELECT *, a FROM t"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t WHERE"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t WHERE"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t WHERE a = "), "invalid query"
+  expect_fail query(none, "SELECT a FROM t WHERE a = "), "invalid query"
+  expect_fail query(p, "SELECT a FROM t WHERE a = 'x"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t WHERE a = 'x"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t WHERE a = 1 AND"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t WHERE a = 1 AND"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t WHERE a = 1 OR b = 2"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t WHERE a = 1 OR b = 2"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t WHERE a != 1 AND"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t WHERE a != 1 AND"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t ORDER BY"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t ORDER BY"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t ORDER BY a SIDEWAYS"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t ORDER BY a SIDEWAYS"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t OFFSET 2"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t OFFSET 2"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t LIMIT -1"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t LIMIT -1"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t LIMIT 1 OFFSET -1"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t LIMIT 1 OFFSET -1"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t LIMIT 1.5"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t LIMIT 1.5"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t LIMIT 1 OFFSET 2 extra"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t LIMIT 1 OFFSET 2 extra"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t LIMIT 1 ORDER BY a"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t LIMIT 1 ORDER BY a"), "invalid query"
+  expect_fail query(p, "SELECT a FROM t ORDER BY a ASC LIMIT 1 OFFSET 2 extra"), "invalid query"
+  expect_fail query(none, "SELECT a FROM t ORDER BY a ASC LIMIT 1 OFFSET 2 extra"), "invalid query"
+}
+
+test "does not change the input rows" {
+  let rows: [Map<Json>] = [{ "name": Json.Str("Ada"), "age": Json.Int(36) }]
+  let _ = query(rows, "SELECT age, name FROM t ORDER BY age DESC")
+  let expected: [Map<Json>] = [{ "name": Json.Str("Ada"), "age": Json.Int(36) }]
+  expect rows == expected
+}

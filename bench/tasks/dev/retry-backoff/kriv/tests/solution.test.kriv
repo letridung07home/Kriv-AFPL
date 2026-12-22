@@ -1,0 +1,97 @@
+import { fetch_with_retry } from "../src/solution.kriv"
+
+fn url() -> String {
+  return "https://api.example.test/attempts"
+}
+
+fn expected_headers() -> Map<String> {
+  return { "accept": "text/plain" }
+}
+
+fn no_ints() -> [Int] {
+  return []
+}
+
+fn requests_ok(reqs: [HttpRequest], count: Int) -> Bool {
+  if reqs.len != count {
+    return false
+  }
+  for req in reqs {
+    if req.method != "GET" {
+      return false
+    }
+    if req.url != url() {
+      return false
+    }
+    if req.headers != expected_headers() {
+      return false
+    }
+    if req.body != null {
+      return false
+    }
+  }
+  return true
+}
+
+test "returns the first successful response without sleeping" {
+  let u = url()
+  fake.http("GET", u, 200, "hi")
+  expect fetch_with_retry(u, 3) == "hi"
+  expect requests_ok(fake.requests(), 1)
+  expect fake.sleeps() == no_ints()
+}
+
+test "retries after a rejection and returns the next value" {
+  let u = url()
+  fake.http("GET", u, 503, "boom")
+  fake.http("GET", u, 200, "ok")
+  expect fetch_with_retry(u, 3) == "ok"
+  expect requests_ok(fake.requests(), 2)
+  expect fake.sleeps() == [100]
+}
+
+test "treats an empty string as a failed attempt" {
+  let u = url()
+  fake.http("GET", u, 200, "")
+  fake.http("GET", u, 200, "done")
+  expect fetch_with_retry(u, 3) == "done"
+  expect requests_ok(fake.requests(), 2)
+  expect fake.sleeps() == [100]
+}
+
+test "doubles the wait after each failure" {
+  let u = url()
+  for n in 1..6 {
+    fake.http("GET", u, 500, "err" + str.from_int(n))
+  }
+  expect_fail fetch_with_retry(u, 5), "attempts exhausted"
+  expect requests_ok(fake.requests(), 5)
+  expect fake.sleeps() == [100, 200, 400, 800]
+}
+
+test "stops at maxAttempts after mixed failures" {
+  let u = url()
+  fake.http("GET", u, 500, "x")
+  fake.http("GET", u, 200, "")
+  expect_fail fetch_with_retry(u, 2), "attempts exhausted"
+  expect requests_ok(fake.requests(), 2)
+  expect fake.sleeps() == [100]
+}
+
+test "does not sleep with a single allowed attempt" {
+  let u = url()
+  fake.http("GET", u, 500, "no")
+  expect_fail fetch_with_retry(u, 1), "attempts exhausted"
+  expect requests_ok(fake.requests(), 1)
+  expect fake.sleeps() == no_ints()
+}
+
+test "rejects an invalid attempt limit without calling the service" {
+  let u = url()
+  expect_fail fetch_with_retry(u, 0), "invalid maxAttempts"
+  expect fake.requests().len == 0
+  expect fake.sleeps() == no_ints()
+  expect_fail fetch_with_retry(u, -2), "invalid maxAttempts"
+  expect fake.requests().len == 0
+  expect fake.sleeps() == no_ints()
+}

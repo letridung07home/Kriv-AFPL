@@ -1,0 +1,63 @@
+import { DiffOp, diff_lines } from "../src/solution.kriv"
+
+fn eq(line: String) -> DiffOp {
+  return DiffOp.Equal { line: line }
+}
+
+fn del(line: String) -> DiffOp {
+  return DiffOp.Delete { line: line }
+}
+
+fn ins(line: String) -> DiffOp {
+  return DiffOp.Insert { line: line }
+}
+
+test "handles empty inputs and equal lists" {
+  let no_lines: [String] = []
+  let no_ops: [DiffOp] = []
+  expect diff_lines(no_lines, no_lines) == no_ops
+  expect diff_lines(["a"], ["a"]) == [eq("a")]
+  expect diff_lines(["a", "b"], ["a", "b"]) == [eq("a"), eq("b")]
+}
+
+test "inserts and deletes around common lines" {
+  let no_lines: [String] = []
+  expect diff_lines(["a", "b", "c"], ["a", "c"]) == [eq("a"), del("b"), eq("c")]
+  expect diff_lines(["a", "c"], ["a", "b", "c"]) == [eq("a"), ins("b"), eq("c")]
+  expect diff_lines(no_lines, ["x"]) == [ins("x")]
+  expect diff_lines(["x"], no_lines) == [del("x")]
+}
+
+test "prefers delete on LCS ties" {
+  expect diff_lines(["x"], ["y"]) == [del("x"), ins("y")]
+  expect diff_lines(["old", "keep"], ["new", "keep"]) == [
+    del("old"),
+    ins("new"),
+    eq("keep"),
+  ]
+  expect diff_lines(["a", "b"], ["b", "a"]) == [del("a"), eq("b"), ins("a")]
+}
+
+test "interleaves inserts with matches" {
+  expect diff_lines(["a", "b", "c"], ["a", "x", "b", "y", "c"]) == [
+    eq("a"),
+    ins("x"),
+    eq("b"),
+    ins("y"),
+    eq("c"),
+  ]
+}
+
+test "handles repeated lines deterministically" {
+  expect diff_lines(["a", "a"], ["a"]) == [eq("a"), del("a")]
+  expect diff_lines(["a"], ["a", "a"]) == [eq("a"), ins("a")]
+  expect diff_lines(["a", "b", "a"], ["a", "a"]) == [eq("a"), del("b"), eq("a")]
+}
+
+test "does not change the input arrays" {
+  let a = ["a", "b"]
+  let b = ["b", "a"]
+  diff_lines(a, b)
+  expect a == ["a", "b"]
+  expect b == ["b", "a"]
+}
