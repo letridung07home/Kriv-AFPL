@@ -1,0 +1,101 @@
+import { OrderLine, CreateOrderResult, create_order } from "../src/solution.kriv"
+
+fn orders_url() -> String {
+  return "https://api.example.test/orders"
+}
+
+test "creates an order and sends a JSON POST request" {
+  fake.http("POST", orders_url(), 201, "{\"orderId\":\"ord_1\",\"status\":\"new\"}")
+  let lines: [OrderLine] = [OrderLine { sku: "A", qty: 2 }, OrderLine { sku: "B", qty: 1 }]
+  let result = create_order(lines)
+  expect result == CreateOrderResult.Ok { order_id: "ord_1" }
+  let requests = fake.requests()
+  expect requests.len == 1
+  let req = requests[0]
+  expect req.method == "POST"
+  expect req.url == "https://api.example.test/orders"
+  let expected_headers: Map<String> = { "content-type": "application/json", "accept": "application/json" }
+  expect req.headers == expected_headers
+  let body_text = req.body
+  if body_text == null {
+    fail "expected a string body"
+  }
+  let parsed = json.parse(body_text)
+  if parsed == null {
+    fail "expected valid JSON in the request body"
+  }
+  let inner: [Json] = [Json.Obj({ "sku": Json.Str("A"), "qty": Json.Int(2) }), Json.Obj({ "sku": Json.Str("B"), "qty": Json.Int(1) })]
+  let expected_body: Json = Json.Obj({ "lines": Json.Arr(inner) })
+  expect parsed == expected_body
+}
+
+test "allows an empty lines array" {
+  fake.http("POST", orders_url(), 201, "{\"orderId\":\"ord_2\"}")
+  let lines: [OrderLine] = []
+  let result = create_order(lines)
+  expect result == CreateOrderResult.Ok { order_id: "ord_2" }
+  let requests = fake.requests()
+  expect requests.len == 1
+  let body_text = requests[0].body
+  if body_text == null {
+    fail "expected a string body"
+  }
+  let parsed = json.parse(body_text)
+  if parsed == null {
+    fail "expected valid JSON in the request body"
+  }
+  let empty: [Json] = []
+  let expected_body: Json = Json.Obj({ "lines": Json.Arr(empty) })
+  expect parsed == expected_body
+}
+
+test "returns validation errors from a 422 response" {
+  fake.http("POST", orders_url(), 422, "{\"errors\":[\"bad sku\",\"qty must be positive\"],\"code\":42}")
+  let lines: [OrderLine] = [OrderLine { sku: "X", qty: 0 }]
+  let result = create_order(lines)
+  expect result == CreateOrderResult.Err { errors: ["bad sku", "qty must be positive"] }
+}
+
+test "rejects a 201 response with invalid JSON or wrong shape" {
+  let empty: [OrderLine] = []
+  fake.http("POST", orders_url(), 201, "not json")
+  fake.http("POST", orders_url(), 201, "null")
+  fake.http("POST", orders_url(), 201, "[]")
+  fake.http("POST", orders_url(), 201, "{}")
+  fake.http("POST", orders_url(), 201, "{\"orderId\":7}")
+  fake.http("POST", orders_url(), 201, "{\"orderId\":null}")
+  expect_fail create_order(empty), "invalid order response"
+  expect_fail create_order(empty), "invalid order response"
+  expect_fail create_order(empty), "invalid order response"
+  expect_fail create_order(empty), "invalid order response"
+  expect_fail create_order(empty), "invalid order response"
+  expect_fail create_order(empty), "invalid order response"
+}
+
+test "rejects a 422 response with invalid JSON or wrong shape" {
+  let empty: [OrderLine] = []
+  fake.http("POST", orders_url(), 422, "not json")
+  fake.http("POST", orders_url(), 422, "null")
+  fake.http("POST", orders_url(), 422, "[]")
+  fake.http("POST", orders_url(), 422, "{}")
+  fake.http("POST", orders_url(), 422, "{\"errors\":\"bad\"}")
+  fake.http("POST", orders_url(), 422, "{\"errors\":[1,2]}")
+  fake.http("POST", orders_url(), 422, "{\"errors\":[\"ok\",null]}")
+  expect_fail create_order(empty), "invalid error response"
+  expect_fail create_order(empty), "invalid error response"
+  expect_fail create_order(empty), "invalid error response"
+  expect_fail create_order(empty), "invalid error response"
+  expect_fail create_order(empty), "invalid error response"
+  expect_fail create_order(empty), "invalid error response"
+  expect_fail create_order(empty), "invalid error response"
+}
+
+test "throws for other status codes even with a valid body" {
+  let empty: [OrderLine] = []
+  fake.http("POST", orders_url(), 200, "{\"orderId\":\"ord_x\"}")
+  fake.http("POST", orders_url(), 400, "{\"orderId\":\"ord_x\"}")
+  fake.http("POST", orders_url(), 500, "{\"orderId\":\"ord_x\"}")
+  expect_fail create_order(empty), "http 200"
+  expect_fail create_order(empty), "http 400"
+  expect_fail create_order(empty), "http 500"
+}

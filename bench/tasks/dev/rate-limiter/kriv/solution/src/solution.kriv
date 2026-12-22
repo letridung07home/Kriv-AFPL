@@ -1,0 +1,17 @@
+type Limiter = { hits: [Int] }
+
+fn allow_request(limiter: Limiter, limit: Int, window_ms: Int) -> Bool needs { time } {
+  let now = time.now_ms()
+  let boundary = now - window_ms
+  let count = 0
+  for hit in limiter.hits {
+    if hit > boundary and hit <= now {
+      count = count + 1
+    }
+  }
+  if count >= limit {
+    return false
+  }
+  limiter.hits.push(now)
+  return true
+}

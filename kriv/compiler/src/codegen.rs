@@ -472,14 +472,13 @@ impl<'a> Cg<'a> {
                 }
             }
             Some(ElseBranch::If(inner)) => {
-                if let StmtKind::If { cond, then_block, else_branch } = &inner.kind {
-                    let c = self.emit_expr(cond, out);
-                    let _ = writeln!(out, "  }} else if (k_b({})) {{", c);
-                    for s in &then_block.stmts {
-                        self.emit_stmt(s, out);
-                    }
-                    self.emit_else(else_branch, out);
-                }
+                // Emit the nested `if` inside an `else` block, not as a C
+                // `else if`. A condition can declare temporaries (calls,
+                // string literals, short-circuit `and`/`or`); those must be
+                // declared in the else block so they stay in scope for the
+                // condition and its branches.
+                out.push_str("  } else {\n");
+                self.emit_stmt(inner, out);
             }
         }
     }

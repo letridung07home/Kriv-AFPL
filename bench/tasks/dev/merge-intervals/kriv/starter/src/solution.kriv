@@ -1,0 +1,3 @@
+fn merge_intervals(intervals: [[Int]]) -> [[Int]] {
+  return []
+}

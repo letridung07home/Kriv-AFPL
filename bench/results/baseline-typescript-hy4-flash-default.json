@@ -1,0 +1,2404 @@
+{
+  "meta": {
+    "title": "TypeScript baseline on the dev set (TypeScript, Hy4 Flash)",
+    "runId": "typescript-dev-hy4-flash",
+    "suite": "dev",
+    "language": "typescript",
+    "agent": "openai-compatible",
+    "model": "hy4-flash",
+    "maxFixRounds": 4,
+    "createdAt": "2026-12-22T14:15:57.678Z",
+    "collectedAt": "2026-12-22T14:18:56.003Z",
+    "notes": [
+      "Model-matched TypeScript dev-set baseline for M5. 25 dev tasks, TypeScript task files, fresh message history per task, 4 fix rounds (5 checks).",
+      "Model: `hy4-flash` via the project hosted endpoint, default reasoning settings (`KRIV_BENCH_REASONING_EFFORT` unset), concurrency 4. Same model, endpoint, reasoning settings, tools, prompt structure, reference-in-context, and metrics as `baseline-kriv` (`kriv-dev-hy4-flash`).",
+      "Protocol: tools `list_files`, `read_file`, `write_file` (under `src/` only), and `run_check`. TypeScript compile errors carry no structured fix, so `compile-error-with-fix` is reserved for Kriv. TypeScript checks use tsc 5.9 (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`) and `node --test` on Node.js 24."
+    ]
+  },
+  "metrics": {
+    "tasks": 25,
+    "passed": 25,
+    "finalPassRate": 1,
+    "oneTryRate": 1,
+    "oneTryCount": 25,
+    "firstDraftPassRate": 1,
+    "meanFixRounds": 0,
+    "medianFixRounds": 0,
+    "meanFixRoundsPassed": 0,
+    "shareZeroRounds": 1,
+    "shareOneRound": 0,
+    "shareTwoPlusRounds": 0,
+    "fixRoundsApplied": 0,
+    "fixRoundsSucceeded": 0,
+    "fixSuccessRate": null,
+    "roundCauses": {},
+    "firstDraftCauses": {
+      "pass": 25
+    },
+    "errorClassCosts": [],
+    "wallClockMs": {
+      "count": 25,
+      "total": 421809,
+      "mean": 16872.36,
+      "median": 7849
+    },
+    "checkTimeMs": {
+      "count": 25,
+      "total": 41005,
+      "mean": 1640.2,
+      "median": 1567
+    }
+  },
+  "tasks": [
+    {
+      "id": "chess-move-validator",
+      "title": "Validate a chess move",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:15:57.692Z",
+        "lastCheckAt": "2026-12-22T14:16:28.267Z",
+        "wallClockMs": 30575,
+        "checkTimeMs": 1513,
+        "verifyDurationMs": 1059
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export type Side = \"white\" | \"black\";\nexport interface Position {\n  pieces: Record<string, string>;\n}\n\nconst SQUARE_RE = /^[a-h][1-8]$/;\nconst PIECE_RE = /^[wb][PNBRQK]$/;\nconst MOVE_RE = /^([a-h][1-8])-([a-h][1-8])(?:=([QRBN]))?$/;\n\ninterface Coord {\n  file: number;\n  rank: number;\n}\n\nfunction parseSquare(square: string): Coord {\n  return {\n    file: square.charCodeAt(0) - 97,\n    rank: square.charCodeAt(1) - 49,\n  };\n}\n\nfunction squareName(file: number, rank: number): string {\n  return String.fromCharCode(97 + file) + String(rank + 1);\n}\n\nfunction pieceAt(pieces: Record<string, string>, square: string): string | undefined {\n  if (!Object.prototype.hasOwnProperty.call(pieces, square)) {\n    return undefined;\n  }\n  return pieces[square];\n}\n\nfunction validatePosition(position: Position): void {\n  if (\n    position === null ||\n    typeof position !== \"object\" ||\n    position.pieces === null ||\n    typeof position.pieces !== \"object\"\n  ) {\n    throw new Error(\"invalid position\");\n  }\n\n  for (const square of Object.keys(position.pieces)) {\n    if (!SQUARE_RE.test(square)) {\n      throw new Error(\"invalid position\");\n    }\n    const piece = position.pieces[square];\n    if (typeof piece !== \"string\" || !PIECE_RE.test(piece)) {\n      throw new Error(\"invalid position\");\n    }\n  }\n}\n\nfunction pathIsClear(\n  pieces: Record<string, string>,\n  from: Coord,\n  to: Coord,\n): boolean {\n  const fileDelta = to.file - from.file;\n  const rankDelta = to.rank - from.rank;\n  const steps = Math.max(Math.abs(fileDelta), Math.abs(rankDelta));\n  const fileStep = Math.sign(fileDelta);\n  const rankStep = Math.sign(rankDelta);\n\n  for (let i = 1; i < steps; i++) {\n    const square = squareName(from.file + fileStep * i, from.rank + rankStep * i);\n    if (pieceAt(pieces, square) !== undefined) {\n      return false;\n    }\n  }\n  return true;\n}\n\nexport function isLegalMove(position: Position, side: Side, move: string): boolean {\n  validatePosition(position);\n\n  const match = MOVE_RE.exec(move);\n  if (match === null) {\n    throw new Error(\"invalid move\");\n  }\n  const fromSquare = match[1];\n  const toSquare = match[2];\n  const promotion = match[3];\n  if (fromSquare === undefined || toSquare === undefined) {\n    throw new Error(\"invalid move\");\n  }\n  if (fromSquare === toSquare) {\n    return false;\n  }\n\n  const pieces = position.pieces;\n  const piece = pieceAt(pieces, fromSquare);\n  if (piece === undefined) {\n    return false;\n  }\n\n  const ownColor = side === \"white\" ? \"w\" : \"b\";\n  if (piece.charAt(0) !== ownColor) {\n    return false;\n  }\n\n  const target = pieceAt(pieces, toSquare);\n  if (target !== undefined && target.charAt(0) === ownColor) {\n    return false;\n  }\n\n  const kind = piece.charAt(1);\n  const from = parseSquare(fromSquare);\n  const to = parseSquare(toSquare);\n  const fileDelta = to.file - from.file;\n  const rankDelta = to.rank - from.rank;\n  const absFileDelta = Math.abs(fileDelta);\n  const absRankDelta = Math.abs(rankDelta);\n\n  const lastRank = ownColor === \"w\" ? 7 : 0;\n  const isPawnPromotionSquare = kind === \"P\" && to.rank === lastRank;\n  if (promotion !== undefined) {\n    if (!isPawnPromotionSquare) {\n      return false;\n    }\n  } else if (isPawnPromotionSquare) {\n    return false;\n  }\n\n  switch (kind) {\n    case \"P\": {\n      const forward = ownColor === \"w\" ? 1 : -1;\n      const startRank = ownColor === \"w\" ? 1 : 6;\n      if (fileDelta === 0) {\n        if (rankDelta === forward) {\n          return target === undefined;\n        }\n        if (rankDelta === 2 * forward && from.rank === startRank) {\n          const middle = squareName(from.file, from.rank + forward);\n          return target === undefined && pieceAt(pieces, middle) === undefined;\n        }\n        return false;\n      }\n      return absFileDelta === 1 && rankDelta === forward && target !== undefined;\n    }\n    case \"N\":\n      return (\n        (absFileDelta === 1 && absRankDelta === 2) ||\n        (absFileDelta === 2 && absRankDelta === 1)\n      );\n    case \"B\":\n      return (\n        absFileDelta === absRankDelta &&\n        absFileDelta > 0 &&\n        pathIsClear(pieces, from, to)\n      );\n    case \"R\":\n      return (\n        (fileDelta === 0 || rankDelta === 0) &&\n        pathIsClear(pieces, from, to)\n      );\n    case \"Q\":\n      return (\n        ((absFileDelta === absRankDelta && absFileDelta > 0) ||\n          fileDelta === 0 ||\n          rankDelta === 0) &&\n        pathIsClear(pieces, from, to)\n      );\n    case \"K\":\n      return absFileDelta <= 1 && absRankDelta <= 1;\n    default:\n      return false;\n  }\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1257
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 255,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 1513,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:28.267Z",
+          "solutionHash": "cf6e2b61dee0f9140ffa5a63c0a995d771756358f24ef6441f31c375338ad233",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 881
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 177,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 1059,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:29.056Z",
+          "solutionHash": "cf6e2b61dee0f9140ffa5a63c0a995d771756358f24ef6441f31c375338ad233",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "cron-next",
+      "title": "Next cron times",
+      "difficulty": "hard",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:15:57.759Z",
+        "lastCheckAt": "2026-12-22T14:16:33.201Z",
+        "wallClockMs": 35442,
+        "checkTimeMs": 1573,
+        "verifyDurationMs": 1068
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Clock {\n  nowMs(): number;\n}\n\nconst MINUTE = 60_000;\nconst HOUR = 60 * MINUTE;\nconst DAY = 24 * HOUR;\nconst SEARCH_MINUTES = 4 * 366 * 24 * 60;\n\nconst NUMBER = \"(?:0|[1-9][0-9]*)\";\nconst STEP = \"[1-9][0-9]*\";\nconst VALUE_RE = new RegExp(`^${NUMBER}$`);\nconst STAR_STEP_RE = new RegExp(`^\\\\*/(${STEP})$`);\nconst RANGE_RE = new RegExp(`^(${NUMBER})-(${NUMBER})$`);\nconst RANGE_STEP_RE = new RegExp(`^(${NUMBER})-(${NUMBER})/(${STEP})$`);\n\nfunction parseField(text: string, min: number, max: number): number[] | null {\n  const found = new Set<number>();\n\n  for (const item of text.split(\",\")) {\n    if (item === \"*\") {\n      for (let v = min; v <= max; v++) found.add(v);\n      continue;\n    }\n\n    const starStep = STAR_STEP_RE.exec(item);\n    if (starStep !== null) {\n      const step = Number(starStep[1]);\n      for (let v = min; v <= max; v += step) found.add(v);\n      continue;\n    }\n\n    const rangeStep = RANGE_STEP_RE.exec(item);\n    if (rangeStep !== null) {\n      const start = Number(rangeStep[1]);\n      const end = Number(rangeStep[2]);\n      const step = Number(rangeStep[3]);\n      if (start < min || start > max || end < min || end > max || start > end) return null;\n      for (let v = start; v <= end; v += step) found.add(v);\n      continue;\n    }\n\n    const range = RANGE_RE.exec(item);\n    if (range !== null) {\n      const start = Number(range[1]);\n      const end = Number(range[2]);\n      if (start < min || start > max || end < min || end > max || start > end) return null;\n      for (let v = start; v <= end; v++) found.add(v);\n      continue;\n    }\n\n    if (VALUE_RE.test(item)) {\n      const value = Number(item);\n      if (value < min || value > max) return null;\n      found.add(value);\n      continue;\n    }\n\n    return null;\n  }\n\n  return [...found].sort((a, b) => a - b);\n}\n\nfunction parseExpression(expression: string): number[][] | null {\n  if (typeof expression !== \"string\") return null;\n  const trimmed = expression.replace(/^ +/, \"\").replace(/ +$/, \"\");\n  const parts = trimmed.split(/ +/);\n  if (parts.length !== 5) return null;\n\n  const bounds: Array<[number, number]> = [\n    [0, 59],\n    [0, 23],\n    [1, 31],\n    [1, 12],\n    [0, 6],\n  ];\n\n  const result: number[][] = [];\n  for (let i = 0; i < 5; i++) {\n    const field = parseField(parts[i], bounds[i][0], bounds[i][1]);\n    if (field === null || field.length === 0) return null;\n    result.push(field);\n  }\n  return result;\n}\n\nexport function nextRuns(clock: Clock, expression: string, count: number): number[] {\n  const fields = parseExpression(expression);\n  if (fields === null) throw new Error(\"invalid expression\");\n  if (count <= 0) return [];\n\n  const minutes = fields[0];\n  const hours = fields[1];\n  const daysOfMonth = fields[2];\n  const months = fields[3];\n  const daysOfWeek = fields[4];\n\n  const monthSet = new Set(months);\n  const daySet = new Set(daysOfMonth);\n  const weekdaySet = new Set(daysOfWeek);\n\n  const now = clock.nowMs();\n  const first = Math.floor(now / MINUTE) * MINUTE + MINUTE;\n  const last = first + (SEARCH_MINUTES - 1) * MINUTE;\n\n  const result: number[] = [];\n  let dayStart = Math.floor(now / DAY) * DAY;\n\n  while (dayStart <= last && result.length < count) {\n    const date = new Date(dayStart);\n    if (\n      monthSet.has(date.getUTCMonth() + 1) &&\n      daySet.has(date.getUTCDate()) &&\n      weekdaySet.has(date.getUTCDay())\n    ) {\n      for (const hour of hours) {\n        const hourStart = dayStart + hour * HOUR;\n        if (hourStart > last) break;\n        for (const minute of minutes) {\n          const time = hourStart + minute * MINUTE;\n          if (time > last) break;\n          if (time > now) {\n            result.push(time);\n            if (result.length === count) return result;\n          }\n        }\n      }\n    }\n    dayStart += DAY;\n  }\n\n  throw new Error(\"no match\");\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1332
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 239,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 1573,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:33.201Z",
+          "solutionHash": "e561659b8b3871df1f74356fc7d39ac3cc65616bdaf558b331e68d511cd1a7d1",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 893
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 175,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 1068,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:30.116Z",
+          "solutionHash": "e561659b8b3871df1f74356fc7d39ac3cc65616bdaf558b331e68d511cd1a7d1",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "csv-line-parse",
+      "title": "Parse one CSV line",
+      "difficulty": "easy",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:15:57.766Z",
+        "lastCheckAt": "2026-12-22T14:16:04.473Z",
+        "wallClockMs": 6707,
+        "checkTimeMs": 2772,
+        "verifyDurationMs": 1016
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export function parseCsvLine(line: string): string[] {\n  const fields: string[] = [];\n  let i = 0;\n\n  while (true) {\n    if (i < line.length && line[i] === '\"') {\n      i++;\n      let field = \"\";\n      let closed = false;\n      while (i < line.length) {\n        const ch = line[i];\n        if (ch === '\"') {\n          if (i + 1 < line.length && line[i + 1] === '\"') {\n            field += '\"';\n            i += 2;\n          } else {\n            i++;\n            closed = true;\n            break;\n          }\n        } else {\n          field += ch;\n          i++;\n        }\n      }\n      if (!closed) {\n        throw new Error(\"Unclosed quoted field\");\n      }\n      if (i < line.length && line[i] !== \",\") {\n        throw new Error(\"Unexpected character after closing quote\");\n      }\n      fields.push(field);\n    } else {\n      const start = i;\n      while (i < line.length && line[i] !== \",\") {\n        i++;\n      }\n      fields.push(line.slice(start, i));\n    }\n\n    if (i >= line.length) {\n      break;\n    }\n    // line[i] is a comma separating this field from the next one.\n    i++;\n  }\n\n  return fields;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 2512
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 8 pass 8 fail 0",
+            "durationMs": 255,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 8 tests passed.",
+          "totalDurationMs": 2772,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:04.473Z",
+          "solutionHash": "1c07c5311291fbb43e0c528d9fa5f083af64c8c4eaa944577e8fc35072b5700b",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 854
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 8 pass 8 fail 0",
+            "durationMs": 161,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 8 tests passed.",
+          "totalDurationMs": 1016,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:31.184Z",
+          "solutionHash": "1c07c5311291fbb43e0c528d9fa5f083af64c8c4eaa944577e8fc35072b5700b",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "diff-lines",
+      "title": "Line diff with LCS",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:15:57.770Z",
+        "lastCheckAt": "2026-12-22T14:16:04.892Z",
+        "wallClockMs": 7122,
+        "checkTimeMs": 2287,
+        "verifyDurationMs": 1049
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface DiffOp {\n  kind: \"equal\" | \"delete\" | \"insert\";\n  line: string;\n}\n\nexport function diffLines(a: string[], b: string[]): DiffOp[] {\n  const n = a.length;\n  const m = b.length;\n\n  const lcs: number[][] = [];\n  for (let i = 0; i <= n; i += 1) {\n    lcs.push(new Array<number>(m + 1).fill(0));\n  }\n\n  for (let i = n - 1; i >= 0; i -= 1) {\n    for (let j = m - 1; j >= 0; j -= 1) {\n      if (a[i] === b[j]) {\n        lcs[i][j] = 1 + lcs[i + 1][j + 1];\n      } else {\n        lcs[i][j] = Math.max(lcs[i + 1][j], lcs[i][j + 1]);\n      }\n    }\n  }\n\n  const ops: DiffOp[] = [];\n  let i = 0;\n  let j = 0;\n  while (i < n || j < m) {\n    if (i < n && j < m && a[i] === b[j]) {\n      ops.push({ kind: \"equal\", line: a[i] });\n      i += 1;\n      j += 1;\n    } else if (j >= m || (i < n && lcs[i + 1][j] >= lcs[i][j + 1])) {\n      ops.push({ kind: \"delete\", line: a[i] });\n      i += 1;\n    } else {\n      ops.push({ kind: \"insert\", line: b[j] });\n      j += 1;\n    }\n  }\n\n  return ops;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 2066
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 216,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 2287,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:04.892Z",
+          "solutionHash": "41d3cc9fb6ddf8cba827770f70301c4e23d8f58aea89c06da1b92c106200c771",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 849
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 198,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 1049,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:32.201Z",
+          "solutionHash": "41d3cc9fb6ddf8cba827770f70301c4e23d8f58aea89c06da1b92c106200c771",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "eval-expr",
+      "title": "Evaluate arithmetic expressions",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:04.476Z",
+        "lastCheckAt": "2026-12-22T14:16:19.105Z",
+        "wallClockMs": 14629,
+        "checkTimeMs": 1570,
+        "verifyDurationMs": 1036
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export type EvalResult =\n  | { ok: true; value: number }\n  | { ok: false; error: string };\n\ntype Token =\n  | { kind: \"num\"; value: number }\n  | { kind: \"op\"; value: \"+\" | \"-\" | \"*\" | \"/\" }\n  | { kind: \"lparen\" }\n  | { kind: \"rparen\" };\n\ntype Node =\n  | { kind: \"num\"; value: number }\n  | { kind: \"bin\"; op: \"+\" | \"-\" | \"*\" | \"/\"; left: Node; right: Node };\n\nfunction tokenize(input: string): Token[] | null {\n  const tokens: Token[] = [];\n  let i = 0;\n  while (i < input.length) {\n    const ch = input[i]!;\n    if (ch === \" \" || ch === \"\\t\" || ch === \"\\n\" || ch === \"\\r\") {\n      i++;\n      continue;\n    }\n    if (ch >= \"0\" && ch <= \"9\") {\n      let j = i;\n      while (j < input.length && input[j]! >= \"0\" && input[j]! <= \"9\") {\n        j++;\n      }\n      tokens.push({ kind: \"num\", value: Number(input.slice(i, j)) });\n      i = j;\n      continue;\n    }\n    if (ch === \"+\" || ch === \"-\" || ch === \"*\" || ch === \"/\") {\n      tokens.push({ kind: \"op\", value: ch });\n      i++;\n      continue;\n    }\n    if (ch === \"(\") {\n      tokens.push({ kind: \"lparen\" });\n      i++;\n      continue;\n    }\n    if (ch === \")\") {\n      tokens.push({ kind: \"rparen\" });\n      i++;\n      continue;\n    }\n    return null;\n  }\n  return tokens;\n}\n\nfunction parseExpression(tokens: Token[], pos: { i: number }): Node | null {\n  let left = parseTerm(tokens, pos);\n  if (left === null) return null;\n  while (pos.i < tokens.length) {\n    const token = tokens[pos.i]!;\n    if (token.kind !== \"op\" || (token.value !== \"+\" && token.value !== \"-\")) {\n      break;\n    }\n    const op = token.value;\n    pos.i++;\n    const right = parseTerm(tokens, pos);\n    if (right === null) return null;\n    left = { kind: \"bin\", op, left, right };\n  }\n  return left;\n}\n\nfunction parseTerm(tokens: Token[], pos: { i: number }): Node | null {\n  let left = parseFactor(tokens, pos);\n  if (left === null) return null;\n  while (pos.i < tokens.length) {\n    const token = tokens[pos.i]!;\n    if (token.kind !== \"op\" || (token.value !== \"*\" && token.value !== \"/\")) {\n      break;\n    }\n    const op = token.value;\n    pos.i++;\n    const right = parseFactor(tokens, pos);\n    if (right === null) return null;\n    left = { kind: \"bin\", op, left, right };\n  }\n  return left;\n}\n\nfunction parseFactor(tokens: Token[], pos: { i: number }): Node | null {\n  const token = tokens[pos.i];\n  if (token === undefined) return null;\n  if (token.kind === \"num\") {\n    pos.i++;\n    return { kind: \"num\", value: token.value };\n  }\n  if (token.kind === \"lparen\") {\n    pos.i++;\n    const inner = parseExpression(tokens, pos);\n    if (inner === null) return null;\n    const closing = tokens[pos.i];\n    if (closing === undefined || closing.kind !== \"rparen\") return null;\n    pos.i++;\n    return inner;\n  }\n  return null;\n}\n\n// Returns null when a division by zero is encountered.\nfunction evaluate(node: Node): number | null {\n  if (node.kind === \"num\") return node.value;\n  const left = evaluate(node.left);\n  if (left === null) return null;\n  const right = evaluate(node.right);\n  if (right === null) return null;\n  switch (node.op) {\n    case \"+\":\n      return left + right;\n    case \"-\":\n      return left - right;\n    case \"*\":\n      return left * right;\n    case \"/\":\n      if (right === 0) return null;\n      return Math.trunc(left / right);\n  }\n}\n\nexport function evalExpr(input: string): EvalResult {\n  const tokens = tokenize(input);\n  if (tokens === null) return { ok: false, error: \"syntax\" };\n\n  const pos = { i: 0 };\n  const tree = parseExpression(tokens, pos);\n  if (tree === null || pos.i !== tokens.length) {\n    return { ok: false, error: \"syntax\" };\n  }\n\n  const value = evaluate(tree);\n  if (value === null) return { ok: false, error: \"division by zero\" };\n  return { ok: true, value };\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1268
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 300,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1570,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:19.105Z",
+          "solutionHash": "6fa21cdf3a95551ef67878e91c77c071450a7d5915560cbe846547f1384e86d1",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 877
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 158,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 1036,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:33.251Z",
+          "solutionHash": "6fa21cdf3a95551ef67878e91c77c071450a7d5915560cbe846547f1384e86d1",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "http-create-order",
+      "title": "Create an order over HTTP",
+      "difficulty": "medium",
+      "needs": [
+        "http"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:04.894Z",
+        "lastCheckAt": "2026-12-22T14:16:11.850Z",
+        "wallClockMs": 6956,
+        "checkTimeMs": 1499,
+        "verifyDurationMs": 1088
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface HttpRequest {\n  method: string;\n  url: string;\n  headers: Record<string, string>;\n  body: string | null;\n}\nexport interface HttpResponse {\n  status: number;\n  body: string;\n}\nexport interface Http {\n  request(req: HttpRequest): Promise<HttpResponse>;\n}\nexport interface OrderLine {\n  sku: string;\n  qty: number;\n}\nexport type CreateOrderResult =\n  | { ok: true; orderId: string }\n  | { ok: false; errors: string[] };\n\nfunction isObject(value: unknown): value is Record<string, unknown> {\n  return typeof value === \"object\" && value !== null && !Array.isArray(value);\n}\n\nexport async function createOrder(http: Http, lines: OrderLine[]): Promise<CreateOrderResult> {\n  const response = await http.request({\n    method: \"POST\",\n    url: \"https://api.example.test/orders\",\n    headers: { \"content-type\": \"application/json\", accept: \"application/json\" },\n    body: JSON.stringify({ lines }),\n  });\n\n  if (response.status === 201) {\n    let parsed: unknown;\n    try {\n      parsed = JSON.parse(response.body);\n    } catch {\n      throw new Error(\"invalid order response\");\n    }\n    if (!isObject(parsed) || typeof parsed.orderId !== \"string\") {\n      throw new Error(\"invalid order response\");\n    }\n    return { ok: true, orderId: parsed.orderId };\n  }\n\n  if (response.status === 422) {\n    let parsed: unknown;\n    try {\n      parsed = JSON.parse(response.body);\n    } catch {\n      throw new Error(\"invalid error response\");\n    }\n    if (\n      !isObject(parsed) ||\n      !Array.isArray(parsed.errors) ||\n      !parsed.errors.every((error: unknown) => typeof error === \"string\")\n    ) {\n      throw new Error(\"invalid error response\");\n    }\n    return { ok: false, errors: parsed.errors.slice() };\n  }\n\n  throw new Error(\"http \" + response.status);\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1271
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 227,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1499,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:11.850Z",
+          "solutionHash": "fae0c2f8eb09e3422a4d0e8c132d68ce927c43652c37e9c1183d377cd23ce4d9",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 881
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 206,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 1088,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:34.287Z",
+          "solutionHash": "fae0c2f8eb09e3422a4d0e8c132d68ce927c43652c37e9c1183d377cd23ce4d9",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "http-get-user",
+      "title": "Fetch a user over HTTP",
+      "difficulty": "medium",
+      "needs": [
+        "http"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:11.854Z",
+        "lastCheckAt": "2026-12-22T14:16:17.791Z",
+        "wallClockMs": 5937,
+        "checkTimeMs": 1520,
+        "verifyDurationMs": 1298
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface HttpRequest {\n  method: string;\n  url: string;\n  headers: Record<string, string>;\n  body: string | null;\n}\nexport interface HttpResponse {\n  status: number;\n  body: string;\n}\nexport interface Http {\n  request(req: HttpRequest): Promise<HttpResponse>;\n}\nexport interface User {\n  id: string;\n  name: string;\n  email: string;\n}\n\nexport async function fetchUser(http: Http, id: string): Promise<User | null> {\n  const response = await http.request({\n    method: \"GET\",\n    url: `https://api.example.test/users/${id}`,\n    headers: { accept: \"application/json\" },\n    body: null,\n  });\n\n  if (response.status === 404) {\n    return null;\n  }\n  if (response.status !== 200) {\n    throw new Error(\"http \" + response.status);\n  }\n\n  let parsed: unknown;\n  try {\n    parsed = JSON.parse(response.body) as unknown;\n  } catch {\n    throw new Error(\"invalid user response\");\n  }\n\n  if (\n    typeof parsed !== \"object\" ||\n    parsed === null ||\n    Array.isArray(parsed)\n  ) {\n    throw new Error(\"invalid user response\");\n  }\n\n  const candidate = parsed as Record<string, unknown>;\n  if (\n    typeof candidate.id !== \"string\" ||\n    typeof candidate.name !== \"string\" ||\n    typeof candidate.email !== \"string\"\n  ) {\n    throw new Error(\"invalid user response\");\n  }\n\n  return { id: candidate.id, name: candidate.name, email: candidate.email };\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1224
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 294,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1520,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:17.791Z",
+          "solutionHash": "32af3a56aeb82e7ab59c18d56c880a0cefc56bcdb09b6d612742e824d5ce59a0",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1029
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 267,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 1298,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:35.375Z",
+          "solutionHash": "32af3a56aeb82e7ab59c18d56c880a0cefc56bcdb09b6d612742e824d5ce59a0",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "json-deep-equal",
+      "title": "Deep equality for JSON values",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:17.794Z",
+        "lastCheckAt": "2026-12-22T14:16:23.827Z",
+        "wallClockMs": 6033,
+        "checkTimeMs": 1416,
+        "verifyDurationMs": 1216
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export type JsonValue =\n  | null\n  | boolean\n  | number\n  | string\n  | JsonValue[]\n  | { [key: string]: JsonValue };\n\nexport function jsonDeepEqual(a: JsonValue, b: JsonValue): boolean {\n  if (a === b) {\n    return true;\n  }\n\n  if (a === null || b === null) {\n    return false;\n  }\n\n  if (typeof a !== \"object\" || typeof b !== \"object\") {\n    return false;\n  }\n\n  const aIsArray = Array.isArray(a);\n  if (aIsArray !== Array.isArray(b)) {\n    return false;\n  }\n\n  if (aIsArray) {\n    const left = a as JsonValue[];\n    const right = b as JsonValue[];\n    if (left.length !== right.length) {\n      return false;\n    }\n    for (let i = 0; i < left.length; i++) {\n      if (!jsonDeepEqual(left[i], right[i])) {\n        return false;\n      }\n    }\n    return true;\n  }\n\n  const left = a as { [key: string]: JsonValue };\n  const right = b as { [key: string]: JsonValue };\n  const leftKeys = Object.keys(left);\n  const rightKeys = Object.keys(right);\n  if (leftKeys.length !== rightKeys.length) {\n    return false;\n  }\n  for (const key of leftKeys) {\n    if (!Object.prototype.hasOwnProperty.call(right, key)) {\n      return false;\n    }\n    if (!jsonDeepEqual(left[key], right[key])) {\n      return false;\n    }\n  }\n  return true;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1153
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 5 pass 5 fail 0",
+            "durationMs": 260,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 1416,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:23.827Z",
+          "solutionHash": "04c673d1852dde80ac0c27df6adf7fb0b782678f0f26ddbe641d53be4341cbd9",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1037
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 5 pass 5 fail 0",
+            "durationMs": 178,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 1216,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:36.674Z",
+          "solutionHash": "04c673d1852dde80ac0c27df6adf7fb0b782678f0f26ddbe641d53be4341cbd9",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "json-patch-apply",
+      "title": "Apply a JSON patch",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:19.106Z",
+        "lastCheckAt": "2026-12-22T14:17:14.928Z",
+        "wallClockMs": 55822,
+        "checkTimeMs": 1484,
+        "verifyDurationMs": 1226
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export type JsonValue =\n  | null\n  | boolean\n  | number\n  | string\n  | JsonValue[]\n  | { [key: string]: JsonValue };\n\nexport interface PatchOp {\n  op: string;\n  path: string;\n  from?: string;\n  value?: JsonValue;\n}\n\nexport type PatchResult =\n  | { ok: true; value: JsonValue }\n  | { ok: false; error: string };\n\ntype Failure =\n  | \"invalid operation\"\n  | \"invalid pointer\"\n  | \"not found\"\n  | \"index out of range\"\n  | \"move into child\";\n\ntype Result<T> = { ok: true; value: T } | { ok: false; error: Failure };\n\nfunction isObject(value: JsonValue): value is { [key: string]: JsonValue } {\n  return typeof value === \"object\" && value !== null && !Array.isArray(value);\n}\n\nfunction clone(value: JsonValue): JsonValue {\n  if (Array.isArray(value)) {\n    return value.map((item) => clone(item));\n  }\n  if (isObject(value)) {\n    const copy: { [key: string]: JsonValue } = {};\n    for (const key of Object.keys(value)) {\n      setKey(copy, key, clone(value[key]!));\n    }\n    return copy;\n  }\n  return value;\n}\n\n// defineProperty keeps keys such as \"__proto__\" as ordinary own data properties.\nfunction setKey(obj: { [key: string]: JsonValue }, key: string, value: JsonValue): void {\n  Object.defineProperty(obj, key, {\n    value,\n    enumerable: true,\n    configurable: true,\n    writable: true,\n  });\n}\n\nfunction parsePointer(pointer: string, allowTrailingDash: boolean): string[] | null {\n  if (pointer === \"\") return [];\n  if (typeof pointer !== \"string\" || !pointer.startsWith(\"/\")) return null;\n\n  const raw = pointer.slice(1).split(\"/\");\n  const tokens: string[] = [];\n  for (let i = 0; i < raw.length; i++) {\n    const token = raw[i]!;\n    let decoded = \"\";\n    for (let j = 0; j < token.length; j++) {\n      const ch = token[j]!;\n      if (ch === \"~\") {\n        const next = token[j + 1];\n        if (next === \"0\") {\n          decoded += \"~\";\n          j++;\n        } else if (next === \"1\") {\n          decoded += \"/\";\n          j++;\n        } else {\n          return null;\n        }\n      } else {\n        decoded += ch;\n      }\n    }\n    if (decoded === \"-\" && (!allowTrailingDash || i !== raw.length - 1)) {\n      return null;\n    }\n    tokens.push(decoded);\n  }\n  return tokens;\n}\n\n// Returns null when the token is not a valid array index. Very large integers\n// become Infinity, which still compares correctly against array lengths.\nfunction arrayIndex(token: string): number | null {\n  if (token === \"0\") return 0;\n  if (!/^[1-9][0-9]*$/.test(token)) return null;\n  return Number(token);\n}\n\nfunction walk(\n  root: JsonValue,\n  tokens: string[],\n): Result<{ container: JsonValue; token: string }> {\n  let current = root;\n  for (let i = 0; i < tokens.length - 1; i++) {\n    const token = tokens[i]!;\n    if (Array.isArray(current)) {\n      const index = arrayIndex(token);\n      if (index === null) return { ok: false, error: \"invalid pointer\" };\n      if (index >= current.length) return { ok: false, error: \"not found\" };\n      current = current[index]!;\n    } else if (isObject(current)) {\n      if (!Object.prototype.hasOwnProperty.call(current, token)) {\n        return { ok: false, error: \"not found\" };\n      }\n      current = current[token]!;\n    } else {\n      return { ok: false, error: \"not found\" };\n    }\n  }\n  return { ok: true, value: { container: current, token: tokens[tokens.length - 1]! } };\n}\n\nfunction getAt(root: JsonValue, tokens: string[]): Result<JsonValue> {\n  if (tokens.length === 0) return { ok: true, value: root };\n  const located = walk(root, tokens);\n  if (!located.ok) return located;\n  const { container, token } = located.value;\n  if (Array.isArray(container)) {\n    const index = arrayIndex(token);\n    if (index === null) return { ok: false, error: \"invalid pointer\" };\n    if (index >= container.length) return { ok: false, error: \"not found\" };\n    return { ok: true, value: container[index]! };\n  }\n  if (isObject(container)) {\n    if (!Object.prototype.hasOwnProperty.call(container, token)) {\n      return { ok: false, error: \"not found\" };\n    }\n    return { ok: true, value: container[token]! };\n  }\n  return { ok: false, error: \"not found\" };\n}\n\nfunction addAt(root: JsonValue, tokens: string[], value: JsonValue): Result<JsonValue> {\n  if (tokens.length === 0) return { ok: true, value };\n  const located = walk(root, tokens);\n  if (!located.ok) return located;\n  const { container, token } = located.value;\n  if (Array.isArray(container)) {\n    if (token === \"-\") {\n      container.push(value);\n      return { ok: true, value: root };\n    }\n    const index = arrayIndex(token);\n    if (index === null) return { ok: false, error: \"invalid pointer\" };\n    if (index > container.length) return { ok: false, error: \"index out of range\" };\n    container.splice(index, 0, value);\n    return { ok: true, value: root };\n  }\n  if (isObject(container)) {\n    setKey(container, token, value);\n    return { ok: true, value: root };\n  }\n  return { ok: false, error: \"not found\" };\n}\n\nfunction replaceAt(root: JsonValue, tokens: string[], value: JsonValue): Result<JsonValue> {\n  if (tokens.length === 0) return { ok: true, value };\n  const located = walk(root, tokens);\n  if (!located.ok) return located;\n  const { container, token } = located.value;\n  if (Array.isArray(container)) {\n    const index = arrayIndex(token);\n    if (index === null) return { ok: false, error: \"invalid pointer\" };\n    if (index >= container.length) return { ok: false, error: \"not found\" };\n    container[index] = value;\n    return { ok: true, value: root };\n  }\n  if (isObject(container)) {\n    if (!Object.prototype.hasOwnProperty.call(container, token)) {\n      return { ok: false, error: \"not found\" };\n    }\n    setKey(container, token, value);\n    return { ok: true, value: root };\n  }\n  return { ok: false, error: \"not found\" };\n}\n\nfunction removeAt(root: JsonValue, tokens: string[]): Result<JsonValue> {\n  if (tokens.length === 0) return { ok: false, error: \"invalid operation\" };\n  const located = walk(root, tokens);\n  if (!located.ok) return located;\n  const { container, token } = located.value;\n  if (Array.isArray(container)) {\n    const index = arrayIndex(token);\n    if (index === null) return { ok: false, error: \"invalid pointer\" };\n    if (index >= container.length) return { ok: false, error: \"not found\" };\n    container.splice(index, 1);\n    return { ok: true, value: root };\n  }\n  if (isObject(container)) {\n    if (!Object.prototype.hasOwnProperty.call(container, token)) {\n      return { ok: false, error: \"not found\" };\n    }\n    delete container[token];\n    return { ok: true, value: root };\n  }\n  return { ok: false, error: \"not found\" };\n}\n\nfunction isProperPrefix(prefix: string[], tokens: string[]): boolean {\n  if (prefix.length >= tokens.length) return false;\n  for (let i = 0; i < prefix.length; i++) {\n    if (prefix[i] !== tokens[i]) return false;\n  }\n  return true;\n}\n\nexport function applyPatch(doc: JsonValue, ops: PatchOp[]): PatchResult {\n  let root = clone(doc);\n\n  for (const op of ops) {\n    const kind = op.op;\n    if (\n      kind !== \"add\" &&\n      kind !== \"remove\" &&\n      kind !== \"replace\" &&\n      kind !== \"copy\" &&\n      kind !== \"move\"\n    ) {\n      return { ok: false, error: \"invalid operation\" };\n    }\n    if ((kind === \"add\" || kind === \"replace\") && !(\"value\" in op)) {\n      return { ok: false, error: \"invalid operation\" };\n    }\n    if ((kind === \"copy\" || kind === \"move\") && typeof op.from !== \"string\") {\n      return { ok: false, error: \"invalid operation\" };\n    }\n\n    const dashAllowed = kind === \"add\" || kind === \"copy\" || kind === \"move\";\n    const pathTokens = parsePointer(op.path, dashAllowed);\n    if (pathTokens === null) return { ok: false, error: \"invalid pointer\" };\n\n    let fromTokens: string[] | null = null;\n    if (kind === \"copy\" || kind === \"move\") {\n      fromTokens = parsePointer(op.from as string, false);\n      if (fromTokens === null) return { ok: false, error: \"invalid pointer\" };\n    }\n\n    if (kind === \"move\" && fromTokens !== null && isProperPrefix(fromTokens, pathTokens)) {\n      return { ok: false, error: \"move into child\" };\n    }\n\n    let source: JsonValue | null = null;\n    if (kind === \"copy\" || kind === \"move\") {\n      const found = getAt(root, fromTokens!);\n      if (!found.ok) return { ok: false, error: found.error };\n      source = clone(found.value);\n    }\n\n    let next: Result<JsonValue>;\n    if (kind === \"add\") {\n      next = addAt(root, pathTokens, clone(op.value as JsonValue));\n    } else if (kind === \"replace\") {\n      next = replaceAt(root, pathTokens, clone(op.value as JsonValue));\n    } else if (kind === \"remove\") {\n      next = removeAt(root, pathTokens);\n    } else if (kind === \"copy\") {\n      next = addAt(root, pathTokens, source as JsonValue);\n    } else {\n      const removed = removeAt(root, fromTokens!);\n      if (!removed.ok) return { ok: false, error: removed.error };\n      root = removed.value;\n      next = addAt(root, pathTokens, source as JsonValue);\n    }\n\n    if (!next.ok) return { ok: false, error: next.error };\n    root = next.value;\n  }\n\n  return { ok: true, value: root };\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1248
+          },
+          "tests": {
+            "ran": true,
+            "total": 11,
+            "passed": 11,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 11 pass 11 fail 0",
+            "durationMs": 233,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 11 tests passed.",
+          "totalDurationMs": 1484,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:14.928Z",
+          "solutionHash": "d00428e36ff49d09e483a9c752e0a560e8d7d6809a5508dd75bfe47e416ef00c",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 994
+          },
+          "tests": {
+            "ran": true,
+            "total": 11,
+            "passed": 11,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 11 pass 11 fail 0",
+            "durationMs": 232,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 11 tests passed.",
+          "totalDurationMs": 1226,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:37.891Z",
+          "solutionHash": "d00428e36ff49d09e483a9c752e0a560e8d7d6809a5508dd75bfe47e416ef00c",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "ledger-engine",
+      "title": "Ledger engine",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:23.833Z",
+        "lastCheckAt": "2026-12-22T14:16:37.178Z",
+        "wallClockMs": 13345,
+        "checkTimeMs": 1470,
+        "verifyDurationMs": 1183
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface LedgerEvent {\n  type: string;\n  account: string;\n  to?: string;\n  amountCents: number;\n  idempotencyKey?: string;\n}\n\nexport type LedgerResult =\n  | { ok: true; balances: Record<string, number>; applied: number; skippedDuplicates: number }\n  | { ok: false; error: string; appliedSoFar: number };\n\nfunction isNonEmptyString(value: unknown): value is string {\n  return typeof value === \"string\" && value.length > 0;\n}\n\nfunction isValidEvent(event: LedgerEvent): boolean {\n  if (typeof event !== \"object\" || event === null) return false;\n\n  const type = event.type;\n  if (type !== \"deposit\" && type !== \"withdraw\" && type !== \"transfer\" && type !== \"fee\") {\n    return false;\n  }\n  if (!isNonEmptyString(event.account)) return false;\n  if (type === \"transfer\" && (!isNonEmptyString(event.to) || event.to === event.account)) {\n    return false;\n  }\n  return true;\n}\n\nfunction isValidAmount(amountCents: number): boolean {\n  return Number.isFinite(amountCents) && Number.isInteger(amountCents) && amountCents > 0;\n}\n\nexport function runLedger(events: LedgerEvent[]): LedgerResult {\n  const balances = new Map<string, number>();\n  const usedKeys = new Set<string>();\n  let applied = 0;\n  let skippedDuplicates = 0;\n\n  const adjust = (account: string, delta: number): void => {\n    balances.set(account, (balances.get(account) ?? 0) + delta);\n  };\n\n  for (const event of events) {\n    if (!isValidEvent(event)) {\n      return { ok: false, error: \"invalid event\", appliedSoFar: applied };\n    }\n    if (!isValidAmount(event.amountCents)) {\n      return { ok: false, error: \"invalid amount\", appliedSoFar: applied };\n    }\n\n    const key = event.idempotencyKey;\n    const hasKey = isNonEmptyString(key);\n    if (hasKey && usedKeys.has(key)) {\n      skippedDuplicates += 1;\n      continue;\n    }\n\n    const account = event.account;\n    const amount = event.amountCents;\n\n    if (event.type === \"deposit\") {\n      adjust(account, amount);\n    } else if (event.type === \"transfer\") {\n      const to = event.to;\n      if (to === undefined || (balances.get(account) ?? 0) < amount) {\n        return { ok: false, error: \"insufficient funds\", appliedSoFar: applied };\n      }\n      adjust(account, -amount);\n      adjust(to, amount);\n    } else {\n      if ((balances.get(account) ?? 0) < amount) {\n        return { ok: false, error: \"insufficient funds\", appliedSoFar: applied };\n      }\n      adjust(account, -amount);\n    }\n\n    if (hasKey) usedKeys.add(key);\n    applied += 1;\n  }\n\n  const result: Record<string, number> = {};\n  for (const [account, balance] of balances) {\n    Object.defineProperty(result, account, {\n      value: balance,\n      enumerable: true,\n      writable: true,\n      configurable: true,\n    });\n  }\n\n  return { ok: true, balances: result, applied, skippedDuplicates };\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1221
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 247,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 9 tests passed.",
+          "totalDurationMs": 1470,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:37.178Z",
+          "solutionHash": "3bb09d3f1cc2ca806a9aa45d60bc409691d10454cd45c2ac547e4b6488fcdf1d",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 999
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 184,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 9 tests passed.",
+          "totalDurationMs": 1183,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:39.118Z",
+          "solutionHash": "3bb09d3f1cc2ca806a9aa45d60bc409691d10454cd45c2ac547e4b6488fcdf1d",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "log-summary-write",
+      "title": "Summarize an access log to a file",
+      "difficulty": "medium",
+      "needs": [
+        "fs"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:28.269Z",
+        "lastCheckAt": "2026-12-22T14:16:40.143Z",
+        "wallClockMs": 11874,
+        "checkTimeMs": 1420,
+        "verifyDurationMs": 1147
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface FileSystem {\n  readText(path: string): Promise<string | null>;\n  writeText(path: string, text: string): Promise<void>;\n}\n\nexport async function summarizeLog(\n  fs: FileSystem,\n  inputPath: string,\n  outputPath: string,\n): Promise<Record<string, number>> {\n  const text = await fs.readText(inputPath);\n  if (text === null) {\n    throw new Error(\"log not found\");\n  }\n\n  const summary: Record<string, number> = { INFO: 0, WARN: 0, ERROR: 0 };\n  const linePattern = /^(INFO|WARN|ERROR)\\s+\\S.*$/;\n\n  for (const line of text.split(\"\\n\")) {\n    if (line.trim() === \"\") {\n      continue;\n    }\n    const match = linePattern.exec(line);\n    if (match === null) {\n      throw new Error(\"invalid log line\");\n    }\n    const level = match[1];\n    if (level === \"INFO\" || level === \"WARN\" || level === \"ERROR\") {\n      summary[level] += 1;\n    } else {\n      throw new Error(\"invalid log line\");\n    }\n  }\n\n  await fs.writeText(outputPath, JSON.stringify(summary, null, 2) + \"\\n\");\n  return summary;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1145
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 274,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1420,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:40.143Z",
+          "solutionHash": "0729d873feaefc40925f37c77ce14aedff7e59d61d32193299778faebf9aa46a",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 980
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 167,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 1147,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:40.302Z",
+          "solutionHash": "0729d873feaefc40925f37c77ce14aedff7e59d61d32193299778faebf9aa46a",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "lru-ttl-cache",
+      "title": "LRU cache with TTL",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:33.205Z",
+        "lastCheckAt": "2026-12-22T14:16:42.923Z",
+        "wallClockMs": 9718,
+        "checkTimeMs": 1648,
+        "verifyDurationMs": 1053
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Clock {\n  nowMs(): number;\n}\nexport interface LruEntry {\n  key: string;\n  value: string;\n  expiresAt: number;\n}\nexport interface LruCache {\n  capacity: number;\n  entries: LruEntry[];\n}\n\nfunction purgeExpired(cache: LruCache, now: number): void {\n  for (let i = cache.entries.length - 1; i >= 0; i--) {\n    const entry = cache.entries[i];\n    if (entry !== undefined && now >= entry.expiresAt) {\n      cache.entries.splice(i, 1);\n    }\n  }\n}\n\nfunction removeKey(cache: LruCache, key: string): boolean {\n  const index = cache.entries.findIndex((entry) => entry.key === key);\n  if (index < 0) {\n    return false;\n  }\n  cache.entries.splice(index, 1);\n  return true;\n}\n\nexport function lruSet(\n  cache: LruCache,\n  clock: Clock,\n  key: string,\n  value: string,\n  ttlMs: number,\n): void {\n  const now = clock.nowMs();\n  purgeExpired(cache, now);\n  removeKey(cache, key);\n  if (ttlMs <= 0) {\n    return;\n  }\n  while (cache.entries.length >= cache.capacity) {\n    cache.entries.shift();\n  }\n  cache.entries.push({ key, value, expiresAt: now + ttlMs });\n}\n\nexport function lruGet(cache: LruCache, clock: Clock, key: string): string | null {\n  const now = clock.nowMs();\n  purgeExpired(cache, now);\n  const index = cache.entries.findIndex((entry) => entry.key === key);\n  if (index < 0) {\n    return null;\n  }\n  const entry = cache.entries[index];\n  if (entry === undefined) {\n    return null;\n  }\n  cache.entries.splice(index, 1);\n  cache.entries.push(entry);\n  return entry.value;\n}\n\nexport function lruDelete(cache: LruCache, clock: Clock, key: string): boolean {\n  void clock;\n  return removeKey(cache, key);\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1421
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 226,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 7 tests passed.",
+          "totalDurationMs": 1648,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:42.923Z",
+          "solutionHash": "1011968ed2994b074a894a78b85b0a063156a92276b42960c8b6039f9e651a10",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 891
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 162,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 7 tests passed.",
+          "totalDurationMs": 1053,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:41.450Z",
+          "solutionHash": "1011968ed2994b074a894a78b85b0a063156a92276b42960c8b6039f9e651a10",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "merge-intervals",
+      "title": "Merge intervals",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:37.180Z",
+        "lastCheckAt": "2026-12-22T14:16:42.554Z",
+        "wallClockMs": 5374,
+        "checkTimeMs": 1731,
+        "verifyDurationMs": 1009
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  for (const interval of intervals) {\n    if (interval[0] > interval[1]) {\n      throw new Error(\"invalid interval\");\n    }\n  }\n\n  const sorted: [number, number][] = intervals.map(([start, end]) => [start, end]);\n  sorted.sort((a, b) => a[0] - b[0] || a[1] - b[1]);\n\n  const merged: [number, number][] = [];\n  for (const [start, end] of sorted) {\n    const last = merged[merged.length - 1];\n    if (last !== undefined && start <= last[1]) {\n      if (end > last[1]) {\n        last[1] = end;\n      }\n    } else {\n      merged.push([start, end]);\n    }\n  }\n\n  return merged;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1365
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 8 pass 8 fail 0",
+            "durationMs": 365,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 8 tests passed.",
+          "totalDurationMs": 1731,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:42.554Z",
+          "solutionHash": "6f448ba74a9c3a2efb1227d74ce17604928601af0d4af5e6479bfdb5f66893c7",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 829
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 8 pass 8 fail 0",
+            "durationMs": 178,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 8 tests passed.",
+          "totalDurationMs": 1009,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:42.503Z",
+          "solutionHash": "6f448ba74a9c3a2efb1227d74ce17604928601af0d4af5e6479bfdb5f66893c7",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "mini-interpreter",
+      "title": "Run a tiny program",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:40.145Z",
+        "lastCheckAt": "2026-12-22T14:17:29.758Z",
+        "wallClockMs": 49613,
+        "checkTimeMs": 1579,
+        "verifyDurationMs": 1125
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export type RunResult =\n  | { ok: true; output: string[]; vars: Record<string, number> }\n  | { ok: false; error: string; line: number; output: string[]; vars: Record<string, number> };\n\ntype Token =\n  | { kind: \"num\"; value: number }\n  | { kind: \"name\"; value: string }\n  | { kind: \"op\"; value: \"+\" | \"-\" | \"*\" | \"/\" }\n  | { kind: \"lp\" }\n  | { kind: \"rp\" };\n\ntype Node =\n  | { kind: \"num\"; value: number }\n  | { kind: \"name\"; value: string }\n  | { kind: \"neg\"; child: Node }\n  | { kind: \"bin\"; op: \"+\" | \"-\" | \"*\" | \"/\"; left: Node; right: Node };\n\ntype EvalResult = { ok: true; value: number } | { ok: false; error: \"unknown variable\" | \"division by zero\" };\n\nconst STMT_RE = /^([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*([\\s\\S]*)$/;\n\nfunction isKeyword(name: string): boolean {\n  return name === \"let\" || name === \"print\";\n}\n\nfunction tokenize(text: string): Token[] | null {\n  const tokens: Token[] = [];\n  let i = 0;\n  while (i < text.length) {\n    const ch = text[i]!;\n    if (/\\s/.test(ch)) {\n      i++;\n      continue;\n    }\n    if (ch >= \"0\" && ch <= \"9\") {\n      let j = i;\n      while (j < text.length && text[j]! >= \"0\" && text[j]! <= \"9\") j++;\n      tokens.push({ kind: \"num\", value: Number(text.slice(i, j)) });\n      i = j;\n      continue;\n    }\n    if (/[A-Za-z_]/.test(ch)) {\n      let j = i;\n      while (j < text.length && /[A-Za-z0-9_]/.test(text[j]!)) j++;\n      const name = text.slice(i, j);\n      if (isKeyword(name)) return null;\n      tokens.push({ kind: \"name\", value: name });\n      i = j;\n      continue;\n    }\n    if (ch === \"+\" || ch === \"-\" || ch === \"*\" || ch === \"/\") {\n      tokens.push({ kind: \"op\", value: ch });\n      i++;\n      continue;\n    }\n    if (ch === \"(\") {\n      tokens.push({ kind: \"lp\" });\n      i++;\n      continue;\n    }\n    if (ch === \")\") {\n      tokens.push({ kind: \"rp\" });\n      i++;\n      continue;\n    }\n    return null;\n  }\n  return tokens;\n}\n\nfunction parseTokens(tokens: Token[]): Node | null {\n  let pos = 0;\n\n  function parseAdd(): Node | null {\n    let left = parseMul();\n    if (left === null) return null;\n    while (pos < tokens.length) {\n      const tok = tokens[pos]!;\n      if (tok.kind !== \"op\" || (tok.value !== \"+\" && tok.value !== \"-\")) break;\n      const op = tok.value;\n      pos++;\n      const right = parseMul();\n      if (right === null) return null;\n      left = { kind: \"bin\", op, left, right };\n    }\n    return left;\n  }\n\n  function parseMul(): Node | null {\n    let left = parseUnary();\n    if (left === null) return null;\n    while (pos < tokens.length) {\n      const tok = tokens[pos]!;\n      if (tok.kind !== \"op\" || (tok.value !== \"*\" && tok.value !== \"/\")) break;\n      const op = tok.value;\n      pos++;\n      const right = parseUnary();\n      if (right === null) return null;\n      left = { kind: \"bin\", op, left, right };\n    }\n    return left;\n  }\n\n  function parseUnary(): Node | null {\n    const tok = tokens[pos];\n    if (tok && tok.kind === \"op\" && tok.value === \"-\") {\n      pos++;\n      const child = parseUnary();\n      if (child === null) return null;\n      return { kind: \"neg\", child };\n    }\n    return parsePrimary();\n  }\n\n  function parsePrimary(): Node | null {\n    const tok = tokens[pos];\n    if (!tok) return null;\n    if (tok.kind === \"num\") {\n      pos++;\n      return { kind: \"num\", value: tok.value };\n    }\n    if (tok.kind === \"name\") {\n      pos++;\n      return { kind: \"name\", value: tok.value };\n    }\n    if (tok.kind === \"lp\") {\n      pos++;\n      const inner = parseAdd();\n      if (inner === null) return null;\n      const close = tokens[pos];\n      if (!close || close.kind !== \"rp\") return null;\n      pos++;\n      return inner;\n    }\n    return null;\n  }\n\n  const tree = parseAdd();\n  if (tree === null || pos !== tokens.length) return null;\n  return tree;\n}\n\nfunction evaluate(node: Node, vars: Record<string, number>): EvalResult {\n  switch (node.kind) {\n    case \"num\":\n      return { ok: true, value: node.value };\n    case \"name\":\n      if (!Object.prototype.hasOwnProperty.call(vars, node.value)) {\n        return { ok: false, error: \"unknown variable\" };\n      }\n      return { ok: true, value: vars[node.value]! };\n    case \"neg\": {\n      const child = evaluate(node.child, vars);\n      if (!child.ok) return child;\n      return { ok: true, value: -child.value };\n    }\n    case \"bin\": {\n      const left = evaluate(node.left, vars);\n      if (!left.ok) return left;\n      const right = evaluate(node.right, vars);\n      if (!right.ok) return right;\n      switch (node.op) {\n        case \"+\":\n          return { ok: true, value: left.value + right.value };\n        case \"-\":\n          return { ok: true, value: left.value - right.value };\n        case \"*\":\n          return { ok: true, value: left.value * right.value };\n        case \"/\":\n          if (right.value === 0) return { ok: false, error: \"division by zero\" };\n          return { ok: true, value: Math.trunc(left.value / right.value) };\n      }\n    }\n  }\n}\n\nfunction hasVar(vars: Record<string, number>, name: string): boolean {\n  return Object.prototype.hasOwnProperty.call(vars, name);\n}\n\nfunction setVar(vars: Record<string, number>, name: string, value: number): void {\n  Object.defineProperty(vars, name, {\n    value,\n    enumerable: true,\n    writable: true,\n    configurable: true,\n  });\n}\n\nfunction snapshot(vars: Record<string, number>): Record<string, number> {\n  return Object.fromEntries(Object.entries(vars));\n}\n\nexport function runProgram(source: string): RunResult {\n  const output: string[] = [];\n  const vars: Record<string, number> = {};\n  const lines = source.split(\"\\n\");\n\n  for (let i = 0; i < lines.length; i++) {\n    const hash = lines[i]!.indexOf(\"#\");\n    const line = (hash === -1 ? lines[i]! : lines[i]!.slice(0, hash)).trim();\n    if (line === \"\") continue;\n\n    let kind: \"let\" | \"assign\" | \"print\";\n    let name: string | null = null;\n    let exprText: string;\n\n    if (line.startsWith(\"let \")) {\n      kind = \"let\";\n      const match = STMT_RE.exec(line.slice(4).trim());\n      if (!match) return { ok: false, error: \"syntax\", line: i + 1, output: output.slice(), vars: snapshot(vars) };\n      name = match[1]!;\n      if (isKeyword(name)) return { ok: false, error: \"syntax\", line: i + 1, output: output.slice(), vars: snapshot(vars) };\n      exprText = match[2]!;\n    } else if (line.startsWith(\"print \")) {\n      kind = \"print\";\n      exprText = line.slice(6).trim();\n    } else {\n      const match = STMT_RE.exec(line);\n      if (!match) return { ok: false, error: \"syntax\", line: i + 1, output: output.slice(), vars: snapshot(vars) };\n      name = match[1]!;\n      if (isKeyword(name)) return { ok: false, error: \"syntax\", line: i + 1, output: output.slice(), vars: snapshot(vars) };\n      exprText = match[2]!;\n      kind = \"assign\";\n    }\n\n    const tokens = tokenize(exprText);\n    const tree = tokens === null ? null : parseTokens(tokens);\n    if (tree === null) {\n      return { ok: false, error: \"syntax\", line: i + 1, output: output.slice(), vars: snapshot(vars) };\n    }\n\n    if (kind === \"let\" && name !== null && hasVar(vars, name)) {\n      return { ok: false, error: \"duplicate variable\", line: i + 1, output: output.slice(), vars: snapshot(vars) };\n    }\n    if (kind === \"assign\" && name !== null && !hasVar(vars, name)) {\n      return { ok: false, error: \"unknown variable\", line: i + 1, output: output.slice(), vars: snapshot(vars) };\n    }\n\n    const result = evaluate(tree, vars);\n    if (!result.ok) {\n      return { ok: false, error: result.error, line: i + 1, output: output.slice(), vars: snapshot(vars) };\n    }\n\n    if (kind === \"print\") {\n      output.push(String(result.value));\n    } else if (name !== null) {\n      setVar(vars, name, result.value);\n    }\n  }\n\n  return { ok: true, output, vars: snapshot(vars) };\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1325
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 253,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 1579,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:29.758Z",
+          "solutionHash": "20bbe9238ce83c463040040b333244799ce7676104012a43a16e7178306191cc",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 938
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 185,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 1125,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:43.512Z",
+          "solutionHash": "20bbe9238ce83c463040040b333244799ce7676104012a43a16e7178306191cc",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "next-birthday",
+      "title": "Days until the next birthday",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:42.558Z",
+        "lastCheckAt": "2026-12-22T14:17:06.091Z",
+        "wallClockMs": 23533,
+        "checkTimeMs": 1414,
+        "verifyDurationMs": 1023
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Clock {\n  nowMs(): number;\n}\n\nconst MS_PER_DAY = 86400000;\n\nfunction dayNumber(year: number, month: number, day: number): number {\n  return Date.UTC(year, month - 1, day) / MS_PER_DAY;\n}\n\nfunction isLeapYear(year: number): boolean {\n  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);\n}\n\nfunction parseBirthDate(birthDate: string): { month: number; day: number } {\n  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(birthDate);\n  if (match === null) {\n    throw new Error(\"invalid date\");\n  }\n\n  const year = Number(match[1]);\n  const month = Number(match[2]);\n  const day = Number(match[3]);\n\n  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1) {\n    throw new Error(\"invalid date\");\n  }\n\n  const check = new Date(Date.UTC(year, month - 1, day));\n  if (\n    check.getUTCFullYear() !== year ||\n    check.getUTCMonth() !== month - 1 ||\n    check.getUTCDate() !== day\n  ) {\n    throw new Error(\"invalid date\");\n  }\n\n  return { month, day };\n}\n\nexport function daysUntilBirthday(clock: Clock, birthDate: string): number {\n  const { month, day } = parseBirthDate(birthDate);\n\n  const now = new Date(clock.nowMs());\n  const todayYear = now.getUTCFullYear();\n  const todayMonth = now.getUTCMonth() + 1;\n  const todayDay = now.getUTCDate();\n  const today = dayNumber(todayYear, todayMonth, todayDay);\n\n  const occurrence = (year: number): number => {\n    if (month === 2 && day === 29 && !isLeapYear(year)) {\n      return dayNumber(year, 3, 1);\n    }\n    return dayNumber(year, month, day);\n  };\n\n  const thisYear = occurrence(todayYear);\n  if (thisYear >= today) {\n    return thisYear - today;\n  }\n  return occurrence(todayYear + 1) - today;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1162
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 251,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1414,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:06.091Z",
+          "solutionHash": "d4ffbadf1fa172510c9ef723b03b1ba19b3399593efedb1ff0eef201bc3406e5",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 862
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 161,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 1023,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:44.638Z",
+          "solutionHash": "d4ffbadf1fa172510c9ef723b03b1ba19b3399593efedb1ff0eef201bc3406e5",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "poker-eval",
+      "title": "Compare poker hands",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:42.925Z",
+        "lastCheckAt": "2026-12-22T14:16:59.457Z",
+        "wallClockMs": 16532,
+        "checkTimeMs": 1931,
+        "verifyDurationMs": 1001
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "const RANKS: Record<string, number> = {\n  \"2\": 2,\n  \"3\": 3,\n  \"4\": 4,\n  \"5\": 5,\n  \"6\": 6,\n  \"7\": 7,\n  \"8\": 8,\n  \"9\": 9,\n  T: 10,\n  J: 11,\n  Q: 12,\n  K: 13,\n  A: 14,\n};\n\nconst SUITS: Record<string, boolean> = { c: true, d: true, h: true, s: true };\n\ntype Card = { rank: number; suit: string };\n\nfunction parseHand(hand: string[]): Card[] {\n  if (!Array.isArray(hand) || hand.length !== 7) {\n    throw new Error(\"invalid hand\");\n  }\n  const seen = new Set<string>();\n  const cards: Card[] = [];\n  for (const card of hand) {\n    if (typeof card !== \"string\" || card.length !== 2) {\n      throw new Error(\"invalid hand\");\n    }\n    const rank = RANKS[card[0]];\n    const suit = SUITS[card[1]];\n    if (rank === undefined || suit !== true || seen.has(card)) {\n      throw new Error(\"invalid hand\");\n    }\n    seen.add(card);\n    cards.push({ rank, suit: card[1] });\n  }\n  return cards;\n}\n\nfunction straightHigh(ranks: number[]): number {\n  const unique = Array.from(new Set(ranks)).sort((x, y) => y - x);\n  if (unique.length !== 5) {\n    return 0;\n  }\n  if (unique[0] - unique[4] === 4) {\n    return unique[0];\n  }\n  if (unique[0] === 14 && unique[1] === 5 && unique[2] === 4 && unique[3] === 3 && unique[4] === 2) {\n    return 5;\n  }\n  return 0;\n}\n\nfunction scoreFive(cards: Card[]): number[] {\n  const ranks = cards.map((card) => card.rank).sort((x, y) => y - x);\n  const counts: Record<string, number> = {};\n  for (const rank of ranks) {\n    const key = String(rank);\n    counts[key] = (counts[key] ?? 0) + 1;\n  }\n  const groups: { rank: number; count: number }[] = Object.keys(counts)\n    .sort((x, y) => Number(y) - Number(x))\n    .map((key) => ({ rank: Number(key), count: counts[key] }));\n\n  const flush = cards.every((card) => card.suit === cards[0].suit);\n  const straight = straightHigh(ranks);\n\n  if (flush && straight !== 0) {\n    return [8, straight];\n  }\n\n  const quads = groups.find((group) => group.count === 4);\n  if (quads !== undefined) {\n    const kicker = groups.find((group) => group.count === 1);\n    if (kicker !== undefined) {\n      return [7, quads.rank, kicker.rank];\n    }\n  }\n\n  const trips = groups.filter((group) => group.count === 3);\n  const pairs = groups.filter((group) => group.count === 2);\n  if (trips.length > 0 && pairs.length > 0) {\n    return [6, trips[0].rank, pairs[0].rank];\n  }\n\n  if (flush) {\n    return [5, ...ranks];\n  }\n\n  if (straight !== 0) {\n    return [4, straight];\n  }\n\n  if (trips.length > 0) {\n    const kickers = groups.filter((group) => group.count === 1).map((group) => group.rank);\n    return [3, trips[0].rank, ...kickers];\n  }\n\n  if (pairs.length >= 2) {\n    const kicker = groups.find((group) => group.count === 1);\n    if (kicker !== undefined) {\n      return [2, pairs[0].rank, pairs[1].rank, kicker.rank];\n    }\n  }\n\n  if (pairs.length === 1) {\n    const kickers = groups.filter((group) => group.count === 1).map((group) => group.rank);\n    return [1, pairs[0].rank, ...kickers];\n  }\n\n  return [0, ...ranks];\n}\n\nfunction compareScores(x: number[], y: number[]): number {\n  for (let i = 0; i < x.length; i++) {\n    if (x[i] !== y[i]) {\n      return x[i] > y[i] ? 1 : -1;\n    }\n  }\n  return 0;\n}\n\nfunction evaluate(hand: string[]): number[] {\n  const cards = parseHand(hand);\n  let best: number[] | null = null;\n  for (let i = 0; i < 3; i++) {\n    for (let j = i + 1; j < 4; j++) {\n      for (let k = j + 1; k < 5; k++) {\n        for (let l = k + 1; l < 6; l++) {\n          for (let m = l + 1; m < 7; m++) {\n            const score = scoreFive([cards[i], cards[j], cards[k], cards[l], cards[m]]);\n            if (best === null || compareScores(score, best) > 0) {\n              best = score;\n            }\n          }\n        }\n      }\n    }\n  }\n  if (best === null) {\n    throw new Error(\"invalid hand\");\n  }\n  return best;\n}\n\nexport function compareHands(a: string[], b: string[]): number {\n  return compareScores(evaluate(a), evaluate(b));\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1640
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 286,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 1931,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:16:59.457Z",
+          "solutionHash": "8cceb2b7a264ea1b6c7a97463bd0c859c9d6f134ec7d3bdc324626696e8ce89b",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 829
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 170,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 1001,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:45.661Z",
+          "solutionHash": "8cceb2b7a264ea1b6c7a97463bd0c859c9d6f134ec7d3bdc324626696e8ce89b",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "rate-limiter",
+      "title": "Sliding-window rate limiter",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:16:59.461Z",
+        "lastCheckAt": "2026-12-22T14:17:04.746Z",
+        "wallClockMs": 5285,
+        "checkTimeMs": 1505,
+        "verifyDurationMs": 865
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Clock {\n  nowMs(): number;\n}\nexport interface Limiter {\n  hits: number[];\n}\n\nexport function allowRequest(\n  limiter: Limiter,\n  clock: Clock,\n  limit: number,\n  windowMs: number,\n): boolean {\n  const now = clock.nowMs();\n  const cutoff = now - windowMs;\n\n  let inWindow = 0;\n  for (const hit of limiter.hits) {\n    if (hit > cutoff && hit <= now) {\n      inWindow++;\n    }\n  }\n\n  if (inWindow >= limit) {\n    return false;\n  }\n\n  limiter.hits.push(now);\n  return true;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1240
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 5 pass 5 fail 0",
+            "durationMs": 263,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 1505,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:04.746Z",
+          "solutionHash": "901179bc4b4721849c6105216effbbe6a92da7444b30f5a8f69e63225dbaf831",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 709
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 5 pass 5 fail 0",
+            "durationMs": 155,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 865,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:46.662Z",
+          "solutionHash": "901179bc4b4721849c6105216effbbe6a92da7444b30f5a8f69e63225dbaf831",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "read-config",
+      "title": "Read a config with defaults",
+      "difficulty": "medium",
+      "needs": [
+        "fs"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:04.750Z",
+        "lastCheckAt": "2026-12-22T14:17:12.599Z",
+        "wallClockMs": 7849,
+        "checkTimeMs": 1810,
+        "verifyDurationMs": 997
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface FileSystem {\n  readText(path: string): Promise<string | null>;\n  writeText(path: string, text: string): Promise<void>;\n}\nexport interface Config {\n  host: string;\n  port: number;\n  debug: boolean;\n}\n\nexport async function readConfig(fs: FileSystem, path: string): Promise<Config> {\n  const text = await fs.readText(path);\n  if (text === null) {\n    return { host: \"localhost\", port: 8080, debug: false };\n  }\n\n  let parsed: unknown;\n  try {\n    parsed = JSON.parse(text);\n  } catch {\n    throw new Error(\"invalid config\");\n  }\n\n  if (typeof parsed !== \"object\" || parsed === null || Array.isArray(parsed)) {\n    throw new Error(\"invalid config\");\n  }\n  const obj = parsed as Record<string, unknown>;\n\n  const config: Config = { host: \"localhost\", port: 8080, debug: false };\n\n  if (Object.prototype.hasOwnProperty.call(obj, \"host\")) {\n    const host = obj.host;\n    if (typeof host !== \"string\") {\n      throw new Error(\"invalid config\");\n    }\n    config.host = host;\n  }\n\n  if (Object.prototype.hasOwnProperty.call(obj, \"port\")) {\n    const port = obj.port;\n    if (\n      typeof port !== \"number\" ||\n      !Number.isInteger(port) ||\n      port < 1 ||\n      port > 65535\n    ) {\n      throw new Error(\"invalid config\");\n    }\n    config.port = port;\n  }\n\n  if (Object.prototype.hasOwnProperty.call(obj, \"debug\")) {\n    const debug = obj.debug;\n    if (typeof debug !== \"boolean\") {\n      throw new Error(\"invalid config\");\n    }\n    config.debug = debug;\n  }\n\n  return config;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1533
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 274,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1810,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:12.599Z",
+          "solutionHash": "113305aa1af42dba56b57670b70674f24cad05eb2815a50d3b32ee0a216d92b0",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 801
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 195,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 997,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:47.528Z",
+          "solutionHash": "113305aa1af42dba56b57670b70674f24cad05eb2815a50d3b32ee0a216d92b0",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "retry-backoff",
+      "title": "Retry with backoff",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:06.092Z",
+        "lastCheckAt": "2026-12-22T14:17:12.867Z",
+        "wallClockMs": 6775,
+        "checkTimeMs": 1826,
+        "verifyDurationMs": 1036
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface AttemptService {\n  attempt(n: number): Promise<string>;\n}\nexport interface Clock {\n  sleep(ms: number): Promise<void>;\n}\n\nexport async function fetchWithRetry(\n  service: AttemptService,\n  clock: Clock,\n  maxAttempts: number,\n): Promise<string> {\n  if (maxAttempts < 1) {\n    throw new Error(\"invalid maxAttempts\");\n  }\n\n  for (let n = 1; n <= maxAttempts; n++) {\n    let result: string;\n    try {\n      result = await service.attempt(n);\n    } catch {\n      result = \"\";\n    }\n\n    if (result !== \"\") {\n      return result;\n    }\n\n    if (n < maxAttempts) {\n      await clock.sleep(100 * 2 ** (n - 1));\n    }\n  }\n\n  throw new Error(\"attempts exhausted\");\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1569
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 257,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 7 tests passed.",
+          "totalDurationMs": 1826,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:12.867Z",
+          "solutionHash": "c589686b55b3c513e3a701b07be9a302c9102e72d6fe960bca53f29c26cc87e9",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 878
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 157,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 7 tests passed.",
+          "totalDurationMs": 1036,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:48.525Z",
+          "solutionHash": "c589686b55b3c513e3a701b07be9a302c9102e72d6fe960bca53f29c26cc87e9",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "rle-codec",
+      "title": "Run-length codec",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:12.604Z",
+        "lastCheckAt": "2026-12-22T14:17:21.248Z",
+        "wallClockMs": 8644,
+        "checkTimeMs": 1563,
+        "verifyDurationMs": 948
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "function isAllowedChar(ch: string): boolean {\n  return /^[A-Za-z ]$/.test(ch);\n}\n\nfunction invalid(): never {\n  throw new Error(\"invalid input\");\n}\n\nexport function rleEncode(text: string): string {\n  let result = \"\";\n  let i = 0;\n\n  while (i < text.length) {\n    const ch = text.charAt(i);\n    if (!isAllowedChar(ch)) {\n      invalid();\n    }\n\n    let count = 0;\n    while (i < text.length && text.charAt(i) === ch) {\n      count++;\n      i++;\n    }\n    result += ch + String(count);\n  }\n\n  return result;\n}\n\nexport function rleDecode(encoded: string): string {\n  let result = \"\";\n  let i = 0;\n\n  while (i < encoded.length) {\n    const ch = encoded.charAt(i);\n    if (!isAllowedChar(ch)) {\n      invalid();\n    }\n\n    const firstDigit = encoded.charAt(i + 1);\n    if (firstDigit < \"1\" || firstDigit > \"9\") {\n      invalid();\n    }\n\n    let j = i + 2;\n    while (j < encoded.length && encoded.charAt(j) >= \"0\" && encoded.charAt(j) <= \"9\") {\n      j++;\n    }\n\n    const count = Number(encoded.slice(i + 1, j));\n    result += ch.repeat(count);\n    i = j;\n  }\n\n  return result;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1308
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 255,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1563,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:21.248Z",
+          "solutionHash": "4c9f399e8ba5245ec057ef5537ba8169b758fbb2329f6114509119a247d5f6ff",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 785
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 162,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 948,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:49.562Z",
+          "solutionHash": "4c9f399e8ba5245ec057ef5537ba8169b758fbb2329f6114509119a247d5f6ff",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "seeded-shuffle",
+      "title": "Seeded shuffle",
+      "difficulty": "medium",
+      "needs": [
+        "random"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:12.871Z",
+        "lastCheckAt": "2026-12-22T14:17:16.381Z",
+        "wallClockMs": 3510,
+        "checkTimeMs": 1476,
+        "verifyDurationMs": 1056
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Rng {\n  nextInt(maxExclusive: number): number;\n}\n\nexport function seededShuffle(items: number[], rng: Rng): number[] {\n  const out: number[] = [...items];\n  for (let i = out.length - 1; i >= 1; i--) {\n    const j = rng.nextInt(i + 1);\n    const tmp = out[i]!;\n    out[i] = out[j]!;\n    out[j] = tmp;\n  }\n  return out;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1229
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 245,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 1476,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:16.381Z",
+          "solutionHash": "bac72a09ef24c2bcb732aebb5a903276e23a8cb25305dc02ecdffa16506149f0",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 886
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 6 pass 6 fail 0",
+            "durationMs": 170,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 1056,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:50.511Z",
+          "solutionHash": "bac72a09ef24c2bcb732aebb5a903276e23a8cb25305dc02ecdffa16506149f0",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "shortest-path",
+      "title": "Shortest path length",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:14.930Z",
+        "lastCheckAt": "2026-12-22T14:17:20.997Z",
+        "wallClockMs": 6067,
+        "checkTimeMs": 1641,
+        "verifyDurationMs": 1037
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Edge {\n  from: string;\n  to: string;\n}\n\nexport function shortestPath(edges: Edge[], start: string, goal: string): number {\n  if (start === goal) {\n    return 0;\n  }\n\n  const adjacency: Record<string, string[]> = Object.create(null) as Record<\n    string,\n    string[]\n  >;\n\n  for (const edge of edges) {\n    const outgoing = adjacency[edge.from];\n    if (outgoing === undefined) {\n      adjacency[edge.from] = [edge.to];\n    } else {\n      outgoing.push(edge.to);\n    }\n  }\n\n  const distance: Record<string, number> = Object.create(null) as Record<\n    string,\n    number\n  >;\n  distance[start] = 0;\n\n  const queue: string[] = [start];\n  let head = 0;\n\n  while (head < queue.length) {\n    const current = queue[head];\n    head += 1;\n    const nextDistance = distance[current] + 1;\n\n    const outgoing = adjacency[current];\n    if (outgoing === undefined) {\n      continue;\n    }\n\n    for (const neighbor of outgoing) {\n      if (neighbor === goal) {\n        return nextDistance;\n      }\n      if (distance[neighbor] === undefined) {\n        distance[neighbor] = nextDistance;\n        queue.push(neighbor);\n      }\n    }\n  }\n\n  return -1;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1365
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 273,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 7 tests passed.",
+          "totalDurationMs": 1641,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:20.997Z",
+          "solutionHash": "9a70cf253433b59eba35b09c680bfbab8a1d3fadbbce4b11c9cb7e449b3535b5",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 843
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 194,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 7 tests passed.",
+          "totalDurationMs": 1037,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:51.568Z",
+          "solutionHash": "9a70cf253433b59eba35b09c680bfbab8a1d3fadbbce4b11c9cb7e449b3535b5",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "sql-select",
+      "title": "Run a tiny SQL SELECT",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:16.384Z",
+        "lastCheckAt": "2026-12-22T14:18:29.045Z",
+        "wallClockMs": 72661,
+        "checkTimeMs": 1122,
+        "verifyDurationMs": 1229
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export type Row = { [key: string]: string | number | null };\n\ntype TokenKind = \"ident\" | \"number\" | \"string\" | \"punct\";\n\ntype Token = {\n  kind: TokenKind;\n  text: string;\n  value: string | number;\n  wsBefore: boolean;\n};\n\ntype Comparison = {\n  column: string;\n  op: string;\n  literal: string | number;\n};\n\ntype OrderKey = {\n  column: string;\n  desc: boolean;\n};\n\ntype ParsedQuery = {\n  columns: string[] | null;\n  conditions: Comparison[];\n  order: OrderKey[] | null;\n  limit: number | null;\n  offset: number;\n};\n\nfunction invalid(): never {\n  throw new Error(\"invalid query\");\n}\n\nfunction isIdentStart(c: string): boolean {\n  return (c >= \"a\" && c <= \"z\") || (c >= \"A\" && c <= \"Z\") || c === \"_\";\n}\n\nfunction isDigit(c: string): boolean {\n  return c >= \"0\" && c <= \"9\";\n}\n\nfunction isIdentPart(c: string): boolean {\n  return isIdentStart(c) || isDigit(c);\n}\n\nfunction isWord(kind: TokenKind): boolean {\n  return kind === \"ident\" || kind === \"number\";\n}\n\nfunction tokenize(sql: string): Token[] {\n  const tokens: Token[] = [];\n  let i = 0;\n  let ws = false;\n\n  while (i < sql.length) {\n    const c = sql[i];\n    if (/\\s/.test(c)) {\n      ws = true;\n      i++;\n      continue;\n    }\n\n    let kind: TokenKind;\n    let text: string;\n    let value: string | number;\n\n    if (isIdentStart(c)) {\n      const start = i;\n      i++;\n      while (i < sql.length && isIdentPart(sql[i])) i++;\n      kind = \"ident\";\n      text = sql.slice(start, i);\n      value = text;\n    } else if (isDigit(c) || (c === \"-\" && i + 1 < sql.length && isDigit(sql[i + 1]))) {\n      const start = i;\n      if (c === \"-\") i++;\n      while (i < sql.length && isDigit(sql[i])) i++;\n      kind = \"number\";\n      text = sql.slice(start, i);\n      value = Number(text);\n    } else if (c === \"'\") {\n      i++;\n      const start = i;\n      while (i < sql.length && sql[i] !== \"'\") i++;\n      if (i >= sql.length) invalid();\n      text = sql.slice(start, i);\n      i++;\n      kind = \"string\";\n      value = text;\n    } else if (c === \"!\") {\n      if (sql[i + 1] !== \"=\") invalid();\n      kind = \"punct\";\n      text = \"!=\";\n      value = \"!=\";\n      i += 2;\n    } else if (c === \"<\" || c === \">\") {\n      if (sql[i + 1] === \"=\") {\n        kind = \"punct\";\n        text = c + \"=\";\n        value = text;\n        i += 2;\n      } else {\n        kind = \"punct\";\n        text = c;\n        value = c;\n        i++;\n      }\n    } else if (c === \",\" || c === \"*\" || c === \"=\") {\n      kind = \"punct\";\n      text = c;\n      value = c;\n      i++;\n    } else {\n      invalid();\n    }\n\n    const prev = tokens[tokens.length - 1];\n    if (prev !== undefined && !ws && isWord(prev.kind) && isWord(kind)) invalid();\n    tokens.push({ kind, text, value, wsBefore: ws });\n    ws = false;\n  }\n\n  return tokens;\n}\n\nclass Parser {\n  tokens: Token[];\n  pos: number;\n\n  constructor(tokens: Token[]) {\n    this.tokens = tokens;\n    this.pos = 0;\n  }\n\n  peek(): Token | undefined {\n    return this.tokens[this.pos];\n  }\n\n  next(): Token {\n    const token = this.peek();\n    if (token === undefined) invalid();\n    this.pos++;\n    return token;\n  }\n\n  isKeyword(word: string): boolean {\n    const token = this.peek();\n    return token !== undefined && token.kind === \"ident\" && token.text.toUpperCase() === word;\n  }\n\n  eatKeyword(word: string): boolean {\n    if (!this.isKeyword(word)) return false;\n    this.pos++;\n    return true;\n  }\n\n  expectKeyword(word: string): void {\n    if (!this.eatKeyword(word)) invalid();\n  }\n\n  isPunct(text: string): boolean {\n    const token = this.peek();\n    return token !== undefined && token.kind === \"punct\" && token.text === text;\n  }\n\n  expectPunct(text: string): void {\n    if (!this.isPunct(text)) invalid();\n    this.pos++;\n  }\n\n  expectIdent(): string {\n    const token = this.next();\n    if (token.kind !== \"ident\") invalid();\n    return token.text;\n  }\n\n  expectNonNegativeInt(): number {\n    const token = this.next();\n    if (token.kind !== \"number\" || !/^[0-9]+$/.test(token.text)) invalid();\n    return Number(token.text);\n  }\n}\n\nfunction parseComparison(p: Parser): Comparison {\n  const column = p.expectIdent();\n  const opToken = p.next();\n  if (\n    opToken.kind !== \"punct\" ||\n    (opToken.text !== \"=\" &&\n      opToken.text !== \"!=\" &&\n      opToken.text !== \"<\" &&\n      opToken.text !== \"<=\" &&\n      opToken.text !== \">\" &&\n      opToken.text !== \">=\")\n  ) {\n    invalid();\n  }\n  const literalToken = p.next();\n  if (literalToken.kind !== \"number\" && literalToken.kind !== \"string\") invalid();\n  return { column, op: opToken.text, literal: literalToken.value };\n}\n\nfunction parseOrderKey(p: Parser): OrderKey {\n  const column = p.expectIdent();\n  if (p.eatKeyword(\"ASC\")) return { column, desc: false };\n  if (p.eatKeyword(\"DESC\")) return { column, desc: true };\n  return { column, desc: false };\n}\n\nfunction parse(sql: string): ParsedQuery {\n  const p = new Parser(tokenize(sql));\n  p.expectKeyword(\"SELECT\");\n\n  let columns: string[] | null = null;\n  if (p.isPunct(\"*\")) {\n    p.next();\n  } else {\n    const list = [p.expectIdent()];\n    while (p.isPunct(\",\")) {\n      p.next();\n      list.push(p.expectIdent());\n    }\n    columns = [...new Set(list)];\n  }\n\n  p.expectKeyword(\"FROM\");\n  if (p.expectIdent() !== \"t\") invalid();\n\n  const conditions: Comparison[] = [];\n  if (p.eatKeyword(\"WHERE\")) {\n    conditions.push(parseComparison(p));\n    while (p.eatKeyword(\"AND\")) conditions.push(parseComparison(p));\n  }\n\n  let order: OrderKey[] | null = null;\n  if (p.eatKeyword(\"ORDER\")) {\n    p.expectKeyword(\"BY\");\n    const keys = [parseOrderKey(p)];\n    while (p.isPunct(\",\")) {\n      p.next();\n      keys.push(parseOrderKey(p));\n    }\n    order = keys;\n  }\n\n  let limit: number | null = null;\n  let offset = 0;\n  if (p.eatKeyword(\"LIMIT\")) {\n    limit = p.expectNonNegativeInt();\n    if (p.eatKeyword(\"OFFSET\")) offset = p.expectNonNegativeInt();\n  }\n\n  if (p.peek() !== undefined) invalid();\n  return { columns, conditions, order, limit, offset };\n}\n\nfunction matches(row: Row, c: Comparison): boolean {\n  const value = row[c.column];\n  if (value === null || value === undefined) return false;\n\n  if (c.op === \"=\") return value === c.literal;\n  if (c.op === \"!=\") return value !== c.literal;\n\n  if (typeof value === \"number\" && typeof c.literal === \"number\") {\n    if (c.op === \"<\") return value < c.literal;\n    if (c.op === \"<=\") return value <= c.literal;\n    if (c.op === \">\") return value > c.literal;\n    return value >= c.literal;\n  }\n  if (typeof value === \"string\" && typeof c.literal === \"string\") {\n    if (c.op === \"<\") return value < c.literal;\n    if (c.op === \"<=\") return value <= c.literal;\n    if (c.op === \">\") return value > c.literal;\n    return value >= c.literal;\n  }\n  return false;\n}\n\nfunction compareSortValues(\n  a: string | number | null | undefined,\n  b: string | number | null | undefined,\n): number {\n  const av = a === undefined ? null : a;\n  const bv = b === undefined ? null : b;\n  if (av === null) return bv === null ? 0 : -1;\n  if (bv === null) return 1;\n  if (typeof av === \"number\" && typeof bv === \"number\") {\n    return av < bv ? -1 : av > bv ? 1 : 0;\n  }\n  if (typeof av === \"string\" && typeof bv === \"string\") {\n    return av < bv ? -1 : av > bv ? 1 : 0;\n  }\n  return typeof av === \"number\" ? -1 : 1;\n}\n\nfunction starColumns(rows: Row[]): string[] {\n  const columns: string[] = [];\n  const seen = new Set<string>();\n  for (const row of rows) {\n    for (const key of Object.keys(row)) {\n      if (!seen.has(key)) {\n        seen.add(key);\n        columns.push(key);\n      }\n    }\n  }\n  return columns;\n}\n\nfunction project(row: Row, columns: string[]): Row {\n  const out: Row = {};\n  for (const column of columns) {\n    const value = row[column];\n    out[column] = value === undefined ? null : value;\n  }\n  return out;\n}\n\nexport function query(rows: Row[], sql: string): Row[] {\n  const parsed = parse(sql);\n  const columns = parsed.columns === null ? starColumns(rows) : parsed.columns;\n\n  let result: Row[] = [];\n  for (const row of rows) {\n    if (parsed.conditions.every((c) => matches(row, c))) result.push(row);\n  }\n\n  if (parsed.order !== null) {\n    const keys = parsed.order;\n    const indexed = result.map((row, index) => ({ row, index }));\n    indexed.sort((a, b) => {\n      for (const key of keys) {\n        const cmp = compareSortValues(a.row[key.column], b.row[key.column]);\n        if (cmp !== 0) return key.desc ? -cmp : cmp;\n      }\n      return a.index - b.index;\n    });\n    result = indexed.map((entry) => entry.row);\n  }\n\n  const end = parsed.limit === null ? undefined : parsed.offset + parsed.limit;\n  result = result.slice(parsed.offset, end);\n  return result.map((row) => project(row, columns));\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 947
+          },
+          "tests": {
+            "ran": true,
+            "total": 11,
+            "passed": 11,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 11 pass 11 fail 0",
+            "durationMs": 174,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 11 tests passed.",
+          "totalDurationMs": 1122,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:18:29.045Z",
+          "solutionHash": "477c95baf9a0a18dff4dee1099fc3bac026205efa6ec58c721680b8145e97d9e",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1005
+          },
+          "tests": {
+            "ran": true,
+            "total": 11,
+            "passed": 11,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 11 pass 11 fail 0",
+            "durationMs": 223,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 11 tests passed.",
+          "totalDurationMs": 1229,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:52.605Z",
+          "solutionHash": "477c95baf9a0a18dff4dee1099fc3bac026205efa6ec58c721680b8145e97d9e",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "ttl-cache",
+      "title": "TTL cache",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:21.001Z",
+        "lastCheckAt": "2026-12-22T14:17:26.816Z",
+        "wallClockMs": 5815,
+        "checkTimeMs": 1668,
+        "verifyDurationMs": 1080
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Clock {\n  nowMs(): number;\n}\nexport interface CacheEntry {\n  value: string;\n  expiresAt: number;\n}\nexport interface Cache {\n  entries: Record<string, CacheEntry>;\n}\n\nexport function cacheSet(\n  cache: Cache,\n  clock: Clock,\n  key: string,\n  value: string,\n  ttlMs: number,\n): void {\n  cache.entries[key] = { value, expiresAt: clock.nowMs() + ttlMs };\n}\n\nexport function cacheGet(cache: Cache, clock: Clock, key: string): string | null {\n  if (!Object.prototype.hasOwnProperty.call(cache.entries, key)) {\n    return null;\n  }\n  const entry: CacheEntry | undefined = cache.entries[key];\n  if (entry === undefined || clock.nowMs() >= entry.expiresAt) {\n    return null;\n  }\n  return entry.value;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1418
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 249,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 7 tests passed.",
+          "totalDurationMs": 1668,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:26.816Z",
+          "solutionHash": "d03a7ebfd293f32645141b5de6b2db37af04eef700b98173e5ceb73f875e2cf3",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 920
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 7 pass 7 fail 0",
+            "durationMs": 159,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 7 tests passed.",
+          "totalDurationMs": 1080,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:53.835Z",
+          "solutionHash": "d03a7ebfd293f32645141b5de6b2db37af04eef700b98173e5ceb73f875e2cf3",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "validate-user",
+      "title": "Validate a user record",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T14:17:21.250Z",
+        "lastCheckAt": "2026-12-22T14:17:27.241Z",
+        "wallClockMs": 5991,
+        "checkTimeMs": 1567,
+        "verifyDurationMs": 1088
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface UserInput {\n  name: unknown;\n  email: unknown;\n  age: unknown;\n}\n\nfunction isValidName(value: unknown): boolean {\n  if (typeof value !== \"string\") return false;\n  const length = value.trim().length;\n  return length >= 1 && length <= 50;\n}\n\nfunction isValidEmail(value: unknown): boolean {\n  if (typeof value !== \"string\") return false;\n  if (value.length < 3 || value.length > 254) return false;\n  if (/\\s/.test(value)) return false;\n\n  const parts = value.split(\"@\");\n  if (parts.length !== 2) return false;\n\n  const [local, domain] = parts as [string, string];\n  if (local.length === 0) return false;\n\n  const labels = domain.split(\".\");\n  if (labels.length < 2) return false;\n  return labels.every((label) => label.length > 0);\n}\n\nfunction isValidAge(value: unknown): boolean {\n  return typeof value === \"number\" && Number.isInteger(value) && value >= 0 && value <= 150;\n}\n\nexport function validateUser(user: UserInput): string[] {\n  const errors: string[] = [];\n  if (!isValidName(user.name)) errors.push(\"name:invalid\");\n  if (!isValidEmail(user.email)) errors.push(\"email:invalid\");\n  if (!isValidAge(user.age)) errors.push(\"age:invalid\");\n  return errors;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1316
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 5 pass 5 fail 0",
+            "durationMs": 249,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 1567,
+          "checkNumber": 1,
+          "at": "2026-12-22T14:17:27.241Z",
+          "solutionHash": "bc2bf5b7a6b359b7fe286ac35dc012edc05d2af9ded3ae62b3f31a36dbd5bed8",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 909
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 5 pass 5 fail 0",
+            "durationMs": 178,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 1088,
+          "checkNumber": 2,
+          "at": "2026-12-22T14:18:54.915Z",
+          "solutionHash": "bc2bf5b7a6b359b7fe286ac35dc012edc05d2af9ded3ae62b3f31a36dbd5bed8",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    }
+  ]
+}

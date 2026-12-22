@@ -1,0 +1,3 @@
+fn compare_hands(a: [String], b: [String]) -> Int {
+  return 0
+}

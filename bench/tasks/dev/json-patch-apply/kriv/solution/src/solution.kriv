@@ -1,0 +1,497 @@
+type PatchOp = { op: String, path: String, from_path: String | Null, value: Json | Null }
+
+type PatchResult = Ok { value: Json } | Err(String)
+
+type JsonResult = Found { value: Json } | Failed(String)
+
+type PointerResult = Parsed { tokens: [String] } | BadPointer
+
+type DocResult = Same { doc: Json } | Fail(String)
+
+fn copy_arr(items: [Json]) -> Json {
+  let out: [Json] = []
+  for item in items {
+    out.push(deep_copy(item))
+  }
+  return Json.Arr(out)
+}
+
+fn copy_obj(map: Map<Json>) -> Json {
+  let out: Map<Json> = {}
+  for key in map.keys() {
+    let item = map.get(key)
+    if item != null {
+      out.set(key, deep_copy(item))
+    }
+  }
+  return Json.Obj(out)
+}
+
+fn deep_copy(value: Json) -> Json {
+  return match value {
+    Json.Null => Json.Null,
+    Json.Bool(b) => Json.Bool(b),
+    Json.Int(n) => Json.Int(n),
+    Json.Str(s) => Json.Str(s),
+    Json.Arr(items) => copy_arr(items),
+    Json.Obj(map) => copy_obj(map),
+  }
+}
+
+fn parse_index(token: String) -> Int {
+  if token == "0" {
+    return 0
+  }
+  if token.len == 0 {
+    return -1
+  }
+  if not "123456789".contains(token[0]) {
+    return -1
+  }
+  for i in 1..token.len {
+    if not "0123456789".contains(token[i]) {
+      return -1
+    }
+  }
+  let parsed = str.parse_int(token)
+  if parsed == null {
+    return -1
+  }
+  return parsed
+}
+
+fn parse_pointer(pointer: String, dash_allowed: Bool) -> PointerResult {
+  if pointer == "" {
+    let tokens: [String] = []
+    return PointerResult.Parsed { tokens: tokens }
+  }
+  if not pointer.starts_with("/") {
+    return PointerResult.BadPointer
+  }
+  let raw_tokens = pointer.slice(1, pointer.len).split("/")
+  let tokens: [String] = []
+  for i in 0..raw_tokens.len {
+    let raw = raw_tokens[i]
+    let decoded = ""
+    let j = 0
+    let bad = false
+    for _ in 0..raw.len + 1 {
+      if j >= raw.len or bad {
+        break
+      }
+      let ch = raw[j]
+      if ch == "~" {
+        if j + 1 >= raw.len {
+          bad = true
+          break
+        }
+        let next = raw[j + 1]
+        match next {
+          "0" => {
+            decoded = decoded + "~"
+            j = j + 2
+          },
+          "1" => {
+            decoded = decoded + "/"
+            j = j + 2
+          },
+          _ => {
+            bad = true
+            break
+          },
+        }
+      } else {
+        decoded = decoded + ch
+        j = j + 1
+      }
+    }
+    if bad {
+      return PointerResult.BadPointer
+    }
+    if decoded == "-" and not (dash_allowed and i == raw_tokens.len - 1) {
+      return PointerResult.BadPointer
+    }
+    tokens.push(decoded)
+  }
+  return PointerResult.Parsed { tokens: tokens }
+}
+
+fn rest_tokens(tokens: [String]) -> [String] {
+  let out: [String] = []
+  if tokens.len > 1 {
+    for i in 1..tokens.len {
+      out.push(tokens[i])
+    }
+  }
+  return out
+}
+
+fn get_child(node: Json, token: String) -> JsonResult {
+  match node {
+    Json.Arr(items) => {
+      if token == "-" {
+        return JsonResult.Failed("invalid pointer")
+      }
+      let idx = parse_index(token)
+      if idx < 0 {
+        return JsonResult.Failed("invalid pointer")
+      }
+      if idx >= items.len {
+        return JsonResult.Failed("not found")
+      }
+      return JsonResult.Found { value: items[idx] }
+    },
+    Json.Obj(map) => {
+      if not map.has(token) {
+        return JsonResult.Failed("not found")
+      }
+      let found = map.get(token)
+      if found == null {
+        return JsonResult.Failed("not found")
+      }
+      return JsonResult.Found { value: found }
+    },
+    _ => {
+      return JsonResult.Failed("not found")
+    },
+  }
+}
+
+fn get_at(root: Json, tokens: [String]) -> JsonResult {
+  let current = root
+  for i in 0..tokens.len {
+    let step = get_child(current, tokens[i])
+    match step {
+      JsonResult.Found { value: child } => {
+        current = child
+      },
+      JsonResult.Failed(msg) => {
+        return JsonResult.Failed(msg)
+      },
+    }
+  }
+  return JsonResult.Found { value: current }
+}
+
+fn add_at(node: Json, tokens: [String], value: Json) -> JsonResult {
+  if tokens.len == 0 {
+    return JsonResult.Found { value: deep_copy(value) }
+  }
+  let last = tokens.len == 1
+  match node {
+    Json.Obj(map) => {
+      let key = tokens[0]
+      if last {
+        map.set(key, deep_copy(value))
+        return JsonResult.Found { value: Json.Obj(map) }
+      }
+      let child = map.get(key)
+      if child == null {
+        return JsonResult.Failed("not found")
+      }
+      let updated = add_at(child, rest_tokens(tokens), value)
+      match updated {
+        JsonResult.Found { value: new_child } => {
+          map.set(key, new_child)
+          return JsonResult.Found { value: Json.Obj(map) }
+        },
+        JsonResult.Failed(msg) => {
+          return JsonResult.Failed(msg)
+        },
+      }
+    },
+    Json.Arr(items) => {
+      let token = tokens[0]
+      if last {
+        if token == "-" {
+          items.push(deep_copy(value))
+          return JsonResult.Found { value: Json.Arr(items) }
+        }
+        let idx = parse_index(token)
+        if idx < 0 {
+          return JsonResult.Failed("invalid pointer")
+        }
+        if idx > items.len {
+          return JsonResult.Failed("index out of range")
+        }
+        items.insert(idx, deep_copy(value))
+        return JsonResult.Found { value: Json.Arr(items) }
+      }
+      if token == "-" {
+        return JsonResult.Failed("invalid pointer")
+      }
+      let idx = parse_index(token)
+      if idx < 0 {
+        return JsonResult.Failed("invalid pointer")
+      }
+      if idx >= items.len {
+        return JsonResult.Failed("not found")
+      }
+      let updated = add_at(items[idx], rest_tokens(tokens), value)
+      match updated {
+        JsonResult.Found { value: new_child } => {
+          items[idx] = new_child
+          return JsonResult.Found { value: Json.Arr(items) }
+        },
+        JsonResult.Failed(msg) => {
+          return JsonResult.Failed(msg)
+        },
+      }
+    },
+    _ => {
+      return JsonResult.Failed("not found")
+    },
+  }
+}
+
+fn remove_at(node: Json, tokens: [String]) -> JsonResult {
+  if tokens.len == 0 {
+    return JsonResult.Failed("invalid operation")
+  }
+  let last = tokens.len == 1
+  match node {
+    Json.Obj(map) => {
+      let key = tokens[0]
+      if last {
+        if not map.has(key) {
+          return JsonResult.Failed("not found")
+        }
+        map.remove(key)
+        return JsonResult.Found { value: Json.Obj(map) }
+      }
+      let child = map.get(key)
+      if child == null {
+        return JsonResult.Failed("not found")
+      }
+      let updated = remove_at(child, rest_tokens(tokens))
+      match updated {
+        JsonResult.Found { value: new_child } => {
+          map.set(key, new_child)
+          return JsonResult.Found { value: Json.Obj(map) }
+        },
+        JsonResult.Failed(msg) => {
+          return JsonResult.Failed(msg)
+        },
+      }
+    },
+    Json.Arr(items) => {
+      let token = tokens[0]
+      if token == "-" {
+        return JsonResult.Failed("invalid pointer")
+      }
+      let idx = parse_index(token)
+      if idx < 0 {
+        return JsonResult.Failed("invalid pointer")
+      }
+      if last {
+        if idx >= items.len {
+          return JsonResult.Failed("not found")
+        }
+        items.remove(idx)
+        return JsonResult.Found { value: Json.Arr(items) }
+      }
+      if idx >= items.len {
+        return JsonResult.Failed("not found")
+      }
+      let updated = remove_at(items[idx], rest_tokens(tokens))
+      match updated {
+        JsonResult.Found { value: new_child } => {
+          items[idx] = new_child
+          return JsonResult.Found { value: Json.Arr(items) }
+        },
+        JsonResult.Failed(msg) => {
+          return JsonResult.Failed(msg)
+        },
+      }
+    },
+    _ => {
+      return JsonResult.Failed("not found")
+    },
+  }
+}
+
+fn replace_at(node: Json, tokens: [String], value: Json) -> JsonResult {
+  if tokens.len == 0 {
+    return JsonResult.Found { value: deep_copy(value) }
+  }
+  let last = tokens.len == 1
+  match node {
+    Json.Obj(map) => {
+      let key = tokens[0]
+      if last {
+        if not map.has(key) {
+          return JsonResult.Failed("not found")
+        }
+        map.set(key, deep_copy(value))
+        return JsonResult.Found { value: Json.Obj(map) }
+      }
+      let child = map.get(key)
+      if child == null {
+        return JsonResult.Failed("not found")
+      }
+      let updated = replace_at(child, rest_tokens(tokens), value)
+      match updated {
+        JsonResult.Found { value: new_child } => {
+          map.set(key, new_child)
+          return JsonResult.Found { value: Json.Obj(map) }
+        },
+        JsonResult.Failed(msg) => {
+          return JsonResult.Failed(msg)
+        },
+      }
+    },
+    Json.Arr(items) => {
+      let token = tokens[0]
+      if token == "-" {
+        return JsonResult.Failed("invalid pointer")
+      }
+      let idx = parse_index(token)
+      if idx < 0 {
+        return JsonResult.Failed("invalid pointer")
+      }
+      if last {
+        if idx >= items.len {
+          return JsonResult.Failed("not found")
+        }
+        items[idx] = deep_copy(value)
+        return JsonResult.Found { value: Json.Arr(items) }
+      }
+      if idx >= items.len {
+        return JsonResult.Failed("not found")
+      }
+      let updated = replace_at(items[idx], rest_tokens(tokens), value)
+      match updated {
+        JsonResult.Found { value: new_child } => {
+          items[idx] = new_child
+          return JsonResult.Found { value: Json.Arr(items) }
+        },
+        JsonResult.Failed(msg) => {
+          return JsonResult.Failed(msg)
+        },
+      }
+    },
+    _ => {
+      return JsonResult.Failed("not found")
+    },
+  }
+}
+
+fn is_proper_prefix(prefix: [String], tokens: [String]) -> Bool {
+  if prefix.len >= tokens.len {
+    return false
+  }
+  for i in 0..prefix.len {
+    if prefix[i] != tokens[i] {
+      return false
+    }
+  }
+  return true
+}
+
+fn doc_result(result: JsonResult) -> DocResult {
+  return match result {
+    JsonResult.Found { value: doc } => DocResult.Same { doc: doc },
+    JsonResult.Failed(msg) => DocResult.Fail(msg),
+  }
+}
+
+fn apply_one(working: Json, op: PatchOp) -> DocResult {
+  let name = op.op
+  if name != "add" and name != "remove" and name != "replace" and name != "copy" and name != "move" {
+    return DocResult.Fail("invalid operation")
+  }
+  let needs_value = name == "add" or name == "replace"
+  if needs_value and op.value == null {
+    return DocResult.Fail("invalid operation")
+  }
+  let needs_from = name == "copy" or name == "move"
+  if needs_from and op.from_path == null {
+    return DocResult.Fail("invalid operation")
+  }
+  let dash_allowed = name == "add" or name == "copy" or name == "move"
+  let path_tokens: [String] = []
+  match parse_pointer(op.path, dash_allowed) {
+    PointerResult.Parsed { tokens } => {
+      path_tokens = tokens
+    },
+    PointerResult.BadPointer => {
+      return DocResult.Fail("invalid pointer")
+    },
+  }
+  let from_tokens: [String] = []
+  if needs_from {
+    let from_text = op.from_path
+    if from_text == null {
+      return DocResult.Fail("invalid operation")
+    }
+    let parsed_from = parse_pointer(from_text, false)
+    match parsed_from {
+      PointerResult.Parsed { tokens } => {
+        from_tokens = tokens
+      },
+      PointerResult.BadPointer => {
+        return DocResult.Fail("invalid pointer")
+      },
+    }
+  }
+  if name == "move" and is_proper_prefix(from_tokens, path_tokens) {
+    return DocResult.Fail("move into child")
+  }
+  if name == "add" or name == "replace" {
+    let value = op.value
+    if value == null {
+      return DocResult.Fail("invalid operation")
+    }
+    if name == "add" {
+      return doc_result(add_at(working, path_tokens, value))
+    }
+    return doc_result(replace_at(working, path_tokens, value))
+  }
+  if name == "remove" {
+    return doc_result(remove_at(working, path_tokens))
+  }
+  if name == "copy" {
+    let source_step = get_at(working, from_tokens)
+    match source_step {
+      JsonResult.Found { value: source } => {
+        return doc_result(add_at(working, path_tokens, source))
+      },
+      JsonResult.Failed(msg) => {
+        return DocResult.Fail(msg)
+      },
+    }
+  }
+  let source_step = get_at(working, from_tokens)
+  match source_step {
+    JsonResult.Found { value: source } => {
+      let removed = remove_at(working, from_tokens)
+      match removed {
+        JsonResult.Found { value: after_remove } => {
+          return doc_result(add_at(after_remove, path_tokens, source))
+        },
+        JsonResult.Failed(msg) => {
+          return DocResult.Fail(msg)
+        },
+      }
+    },
+    JsonResult.Failed(msg) => {
+      return DocResult.Fail(msg)
+    },
+  }
+}
+
+fn apply_patch(doc: Json, ops: [PatchOp]) -> PatchResult {
+  let working = deep_copy(doc)
+  for i in 0..ops.len {
+    let step = apply_one(working, ops[i])
+    match step {
+      DocResult.Same { doc: updated } => {
+        working = updated
+      },
+      DocResult.Fail(msg) => {
+        return PatchResult.Err(msg)
+      },
+    }
+  }
+  return PatchResult.Ok { value: working }
+}

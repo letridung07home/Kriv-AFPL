@@ -1,0 +1,112 @@
+import { Position, Side, is_legal_move } from "../src/solution.kriv"
+
+fn pos(pieces: Map<String>) -> Position {
+  return Position { pieces: pieces }
+}
+
+test "validates pawn pushes and double pushes" {
+  expect is_legal_move(pos({ "e2": "wP" }), Side.White, "e2-e3")
+  expect is_legal_move(pos({ "e2": "wP" }), Side.White, "e2-e4")
+  expect not is_legal_move(pos({ "e2": "wP" }), Side.White, "e2-e5")
+  expect not is_legal_move(pos({ "e2": "wP" }), Side.White, "e2-e2")
+  expect not is_legal_move(pos({ "e2": "wP" }), Side.Black, "e2-e3")
+  expect is_legal_move(pos({ "d7": "bP" }), Side.Black, "d7-d5")
+  expect is_legal_move(pos({ "d7": "bP" }), Side.Black, "d7-d6")
+  expect not is_legal_move(pos({ "d7": "bP" }), Side.Black, "d7-d8")
+}
+
+test "blocks pawn pushes and double pushes" {
+  expect not is_legal_move(pos({ "e2": "wP", "e3": "bN" }), Side.White, "e2-e4")
+  expect not is_legal_move(pos({ "e2": "wP", "e4": "bN" }), Side.White, "e2-e4")
+  expect not is_legal_move(pos({ "e2": "wP", "e3": "bN" }), Side.White, "e2-e3")
+  expect is_legal_move(pos({ "e2": "wP", "e5": "bP" }), Side.White, "e2-e4")
+}
+
+test "handles pawn captures and diagonal restrictions" {
+  let pieces: Map<String> = { "e4": "wP", "d5": "bR", "e5": "bP" }
+  expect is_legal_move(pos(pieces), Side.White, "e4-d5")
+  expect not is_legal_move(pos(pieces), Side.White, "e4-f5")
+  expect not is_legal_move(pos(pieces), Side.White, "e4-e5")
+  expect not is_legal_move(pos(pieces), Side.White, "e4-d4")
+  expect not is_legal_move(pos({ "e4": "wP", "d5": "wN" }), Side.White, "e4-d5")
+  expect not is_legal_move(pos({ "e4": "wP", "d5": "bR" }), Side.Black, "e4-d5")
+}
+
+test "requires promotion on the last rank" {
+  expect not is_legal_move(pos({ "e7": "wP" }), Side.White, "e7-e8")
+  expect is_legal_move(pos({ "e7": "wP" }), Side.White, "e7-e8=Q")
+  expect is_legal_move(pos({ "e7": "wP" }), Side.White, "e7-e8=N")
+  expect not is_legal_move(pos({ "e7": "wP", "e8": "bR" }), Side.White, "e7-e8=Q")
+  expect is_legal_move(pos({ "a7": "wP", "b8": "bR" }), Side.White, "a7-b8=Q")
+  expect not is_legal_move(pos({ "a7": "wP", "b8": "bR" }), Side.White, "a7-b8")
+  expect not is_legal_move(pos({ "e2": "bP" }), Side.Black, "e2-e1")
+  expect is_legal_move(pos({ "e2": "bP" }), Side.Black, "e2-e1=R")
+  expect not is_legal_move(pos({ "a1": "wR" }), Side.White, "a1-a2=Q")
+}
+
+test "validates knight moves and jumps" {
+  let pieces: Map<String> = { "b1": "wN", "b2": "wP", "a3": "wP" }
+  expect is_legal_move(pos(pieces), Side.White, "b1-c3")
+  expect is_legal_move(pos(pieces), Side.White, "b1-d2")
+  expect not is_legal_move(pos(pieces), Side.White, "b1-a3")
+  expect not is_legal_move(pos(pieces), Side.White, "b1-b3")
+  expect is_legal_move(pos({ "b1": "wN", "c3": "bP" }), Side.White, "b1-c3")
+}
+
+test "validates bishop moves and blocked diagonals" {
+  expect is_legal_move(pos({ "c1": "wB" }), Side.White, "c1-h6")
+  expect is_legal_move(pos({ "c1": "wB" }), Side.White, "c1-b2")
+  expect not is_legal_move(pos({ "c1": "wB" }), Side.White, "c1-h5")
+  expect not is_legal_move(pos({ "c1": "wB", "d2": "wP" }), Side.White, "c1-e3")
+  expect is_legal_move(pos({ "c1": "wB", "d2": "wP" }), Side.White, "c1-b2")
+}
+
+test "validates rook moves and blocked lines" {
+  let pieces: Map<String> = { "a1": "wR", "a3": "bP" }
+  expect not is_legal_move(pos(pieces), Side.White, "a1-a4")
+  expect is_legal_move(pos(pieces), Side.White, "a1-a3")
+  expect is_legal_move(pos(pieces), Side.White, "a1-b1")
+  expect not is_legal_move(pos(pieces), Side.White, "a1-b2")
+  expect not is_legal_move(pos(pieces), Side.White, "a1-a1")
+}
+
+test "validates queen and king moves" {
+  let pieces: Map<String> = { "d4": "wQ", "d6": "wP", "e1": "wK", "e2": "wP", "f2": "bP" }
+  expect is_legal_move(pos(pieces), Side.White, "d4-h8")
+  expect is_legal_move(pos(pieces), Side.White, "d4-g7")
+  expect not is_legal_move(pos(pieces), Side.White, "d4-d7")
+  expect not is_legal_move(pos(pieces), Side.White, "d4-e6")
+  expect is_legal_move(pos(pieces), Side.White, "d4-e4")
+  expect is_legal_move(pos(pieces), Side.White, "e1-f1")
+  expect is_legal_move(pos(pieces), Side.White, "e1-f2")
+  expect not is_legal_move(pos(pieces), Side.White, "e1-e2")
+  expect not is_legal_move(pos(pieces), Side.White, "e1-e3")
+  expect is_legal_move(pos(pieces), Side.White, "e1-d2")
+}
+
+test "ignores check rules" {
+  let pieces: Map<String> = { "e1": "wK", "e2": "bR", "e3": "bR" }
+  expect is_legal_move(pos(pieces), Side.White, "e1-e2")
+  expect is_legal_move(pos({ "e1": "wK", "d2": "bQ" }), Side.White, "e1-d2")
+}
+
+test "rejects malformed moves and positions" {
+  let board = pos({ "e2": "wP" })
+  expect_fail is_legal_move(board, Side.White, ""), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e2e4"), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e9-e4"), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e2-e9"), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e2/e4"), "invalid move"
+  expect_fail is_legal_move(board, Side.White, " e2-e4"), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e2-e4 "), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e2-e4=x"), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e2-e4=K"), "invalid move"
+  expect_fail is_legal_move(board, Side.White, "e2-e4=Q=Q"), "invalid move"
+  expect_fail is_legal_move(pos({ "z9": "wP" }), Side.White, "e2-e4"), "invalid position"
+  expect_fail is_legal_move(pos({ "e2": "xP" }), Side.White, "e2-e4"), "invalid position"
+  expect_fail is_legal_move(pos({ "e2": "wZ" }), Side.White, "e2-e4"), "invalid position"
+  expect_fail is_legal_move(pos({ "e2": "P" }), Side.White, "e2-e4"), "invalid position"
+  expect_fail is_legal_move(pos({ "e2": "wPP" }), Side.White, "e2-e4"), "invalid position"
+  expect_fail is_legal_move(pos({ "e2": "" }), Side.White, "e2-e4"), "invalid position"
+  expect_fail is_legal_move(pos({ "e0": "wK" }), Side.White, "e2-e4"), "invalid position"
+}

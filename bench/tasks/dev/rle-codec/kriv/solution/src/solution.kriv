@@ -1,0 +1,73 @@
+fn is_allowed(ch: String) -> Bool {
+  return "abcdefghijklmnopqrstuvwxyz".contains(ch) or "ABCDEFGHIJKLMNOPQRSTUVWXYZ".contains(ch) or ch == " "
+}
+
+fn rle_encode(text: String) -> String {
+  let out = ""
+  let i = 0
+  let n = text.len
+  for _ in 0..n {
+    if i >= n {
+      break
+    }
+    let ch = text[i]
+    if not is_allowed(ch) {
+      fail "invalid input"
+    }
+    let j = i + 1
+    for _ in 0..n {
+      if j >= n or text[j] != ch {
+        break
+      }
+      j = j + 1
+    }
+    out = out + ch + str.from_int(j - i)
+    i = j
+  }
+  return out
+}
+
+fn rle_decode(encoded: String) -> String {
+  let out = ""
+  let i = 0
+  let n = encoded.len
+  for _ in 0..n {
+    if i >= n {
+      break
+    }
+    let ch = encoded[i]
+    if not is_allowed(ch) {
+      fail "invalid input"
+    }
+    i = i + 1
+    let start = i
+    for _ in 0..n {
+      if i >= n {
+        break
+      }
+      let c = encoded[i]
+      if c < "0" or c > "9" {
+        break
+      }
+      i = i + 1
+    }
+    if i == start {
+      fail "invalid input"
+    }
+    let digits = encoded.slice(start, i)
+    if digits[0] == "0" {
+      fail "invalid input"
+    }
+    let count = str.parse_int(digits)
+    if count == null {
+      fail "invalid input"
+    }
+    if count < 1 {
+      fail "invalid input"
+    }
+    for _ in 0..count {
+      out = out + ch
+    }
+  }
+  return out
+}
