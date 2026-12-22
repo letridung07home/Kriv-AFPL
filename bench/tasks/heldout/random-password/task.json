@@ -1,6 +1,0 @@
-{
-  "id": "random-password",
-  "title": "Generate a random password",
-  "difficulty": "medium",
-  "needs": ["random"]
-}

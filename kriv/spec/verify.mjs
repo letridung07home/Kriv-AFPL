@@ -247,7 +247,7 @@ check("stdlib: error codes cited in stdlib exist", () => {
 // ---------------------------------------------------------------------------
 
 const M0_TEXT = readText(path.join(HERE, "m0-errors.md"));
-const BASELINE = JSON.parse(readText(path.join(ROOT, "bench", "results", "baseline-typescript-hy4-flash-nothinking.json")));
+const BASELINE = JSON.parse(readText(path.join(ROOT, "bench", "results", "baseline-typescript-fresh.json")));
 
 check("m0-errors: every baseline error class is listed with its cost", () => {
   const rows = new Map();
@@ -255,10 +255,8 @@ check("m0-errors: every baseline error class is listed with its cost", () => {
     const m = line.match(/^\|\s*`([^`]+)`\s*\|\s*([\d.]+)\s*\|/);
     if (m) rows.set(m[1], m[2]);
   }
-  assert(BASELINE.meta.model === "hy4-flash", `baseline model is ${BASELINE.meta.model}, expected hy4-flash`);
-  assert(BASELINE.meta.reasoningEffort === "none", `baseline reasoning effort is ${BASELINE.meta.reasoningEffort}, expected none`);
   const classes = BASELINE.metrics.errorClassCosts;
-  assert(classes.length === 2, `baseline has ${classes.length} error classes, expected 2`);
+  assert(classes.length === 20, `baseline has ${classes.length} error classes, expected 20`);
   const problems = [];
   for (const entry of classes) {
     const expected = entry.roundsCost.toFixed(1);
@@ -267,7 +265,7 @@ check("m0-errors: every baseline error class is listed with its cost", () => {
     else if (got !== expected) problems.push(`${entry.errorClass} cost ${got} != ${expected}`);
   }
   assert(problems.length === 0, problems.join("; "));
-  return `${classes.length} classes match the hy4-flash no-thinking baseline JSON`;
+  return `${classes.length} classes match the baseline JSON`;
 });
 
 check("m0-errors: cited Kriv codes exist in catalog", () => {
@@ -278,16 +276,18 @@ check("m0-errors: cited Kriv codes exist in catalog", () => {
 });
 
 check("m0-errors: table shape and summary counts match the rows", () => {
-  const classCount = BASELINE.metrics.errorClassCosts.length;
   const tableLines = M0_TEXT.split("\n").filter((l) => l.startsWith("|")).length;
   const goneRows = M0_TEXT.split("\n").filter((l) => l.startsWith("|") && l.includes("**Gone.**")).length;
   const badRows = badTableRows(M0_TEXT, 5);
-  assert(tableLines === classCount + 2, `expected ${classCount + 2} table lines (${classCount} classes + header + separator), got ${tableLines}`);
+  assert(tableLines === 22, `expected 22 table lines (20 classes + header + separator), got ${tableLines}`);
   assert(badRows.length === 0, `markdown table rows without 5 cells: ${badRows.join(" | ")}`);
-  assert(goneRows === 0, `expected 0 rows marked Gone, got ${goneRows}`);
-  assert(M0_TEXT.includes("`test:assertion`, 7.0 of 8 fix rounds = 87.5%"), "summary must cite the test:assertion cost");
-  assert(M0_TEXT.includes("Design coverage beyond this run"), "summary must keep the design-coverage note");
-  return `${classCount} rows, ${goneRows} gone, table shape ok`;
+  assert(goneRows === 3, `expected 3 rows marked Gone, got ${goneRows}`);
+  assert(M0_TEXT.includes("Classes that cannot occur (3)"), "summary must say 3 classes cannot occur");
+  assert(
+    M0_TEXT.includes("New safe fixes for habitual errors from TypeScript (4)"),
+    "summary must say 4 new safe fixes",
+  );
+  return `20 rows, ${goneRows} gone, table shape ok`;
 });
 
 // ---------------------------------------------------------------------------

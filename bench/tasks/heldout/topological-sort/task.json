@@ -1,6 +1,0 @@
-{
-  "id": "topological-sort",
-  "title": "Lexicographically smallest topological sort",
-  "difficulty": "hard",
-  "needs": ["pure"]
-}

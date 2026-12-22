@@ -1,6 +1,0 @@
-{
-  "id": "caesar-cipher",
-  "title": "Caesar cipher shift",
-  "difficulty": "easy",
-  "needs": ["pure"]
-}

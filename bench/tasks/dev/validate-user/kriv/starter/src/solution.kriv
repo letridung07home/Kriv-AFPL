@@ -1,5 +1,0 @@
-type UserInput = { name: Json, email: Json, age: Json }
-
-fn validate_user(user: UserInput) -> [String] {
-  return []
-}

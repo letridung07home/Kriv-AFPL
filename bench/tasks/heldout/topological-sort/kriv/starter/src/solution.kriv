@@ -1,9 +1,0 @@
-type Edge = { from_node: Int, to_node: Int }
-
-fn topo_sort(n: Int, edges: [Edge]) -> [Int] | Null {
-  let out: [Int] = []
-  for i in 0..n {
-    out.push(i)
-  }
-  return out
-}

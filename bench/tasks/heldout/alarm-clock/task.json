@@ -1,6 +1,0 @@
-{
-  "id": "alarm-clock",
-  "title": "Alarm clock",
-  "difficulty": "medium",
-  "needs": ["time"]
-}

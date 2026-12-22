@@ -1,3 +1,0 @@
-fn render_template(template: String, values: Map<String>) -> String {
-  return template
-}

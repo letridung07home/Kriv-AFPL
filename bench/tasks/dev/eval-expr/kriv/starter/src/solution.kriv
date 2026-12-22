@@ -1,5 +1,0 @@
-type EvalResult = Ok { value: Int } | Err(String)
-
-fn eval_expr(input: String) -> EvalResult {
-  return EvalResult.Err("not implemented")
-}

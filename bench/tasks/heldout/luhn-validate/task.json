@@ -1,6 +1,0 @@
-{
-  "id": "luhn-validate",
-  "title": "Validate a card number with Luhn",
-  "difficulty": "medium",
-  "needs": ["pure"]
-}

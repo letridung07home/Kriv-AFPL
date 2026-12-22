@@ -1,3 +1,0 @@
-fn next_runs(expression: String, count: Int) -> [Int] {
-  return []
-}

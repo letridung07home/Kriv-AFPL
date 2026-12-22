@@ -1,3 +1,0 @@
-fn format_duration(total_seconds: Int) -> String {
-  return "0s"
-}

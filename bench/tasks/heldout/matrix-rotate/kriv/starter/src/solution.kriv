@@ -1,4 +1,0 @@
-fn rotate_right(matrix: [[Int]]) -> [[Int]] {
-  let out: [[Int]] = []
-  return out
-}

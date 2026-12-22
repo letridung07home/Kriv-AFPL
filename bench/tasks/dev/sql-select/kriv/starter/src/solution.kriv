@@ -1,3 +1,0 @@
-fn query(rows: [Map<Json>], sql: String) -> [Map<Json>] {
-  return []
-}

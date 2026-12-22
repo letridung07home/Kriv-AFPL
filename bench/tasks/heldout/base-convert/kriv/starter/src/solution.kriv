@@ -1,3 +1,0 @@
-fn convert_base(text: String, from_base: Int, to_base: Int) -> String {
-  return "0"
-}
