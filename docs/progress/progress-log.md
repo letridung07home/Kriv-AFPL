@@ -6,7 +6,7 @@ Newest entry first. One short entry per work block: goal, done, checks, decision
 
 - **Goal:** make the new CI workflows run on PR #19. Both failed at the checkout step because `actions/checkout@v4` could not fetch the PR merge ref.
 - **Done:** updated `.github/workflows/spec.yml` and `.github/workflows/ci.yml` to `actions/checkout@v7` and `actions/setup-node@v7`; checkout now uses the PR head repository and `ref: ${{ github.head_ref || github.ref }}`, so PR runs check out the PR branch and push runs check out `main`.
-- **Checks:** `node kriv/spec/verify.mjs` passed 22/22; `git diff --check` clean. The CI result for the new push is on PR #19.
+- **Checks:** `node kriv/spec/verify.mjs` passed 22/22; `git diff --check` clean. On PR #19, Spec checks and CI ("Full local check set") passed for commit `2a1fa14`.
 - **Decision:** keep the branch checkout for PR runs; the workflows test the pushed branch directly.
 - **Next:** unchanged: reassess E319 (`KRV-E345`) or inspect the remaining top classes; run the 25 dev tasks after each fix.
 
