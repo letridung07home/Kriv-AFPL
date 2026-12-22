@@ -4,14 +4,14 @@ Status: M4 complete (2026-12-22). Scope: raise fix coverage for the error classe
 
 ## Error classes from M0 and real runs
 
-The M0 table in [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md) maps all 20 classes from the hosted TypeScript baseline (`bench/results/baseline-typescript-fresh.json`) to Kriv classes. The exploratory baseline runs add two more TypeScript-only classes:
+The M0 table in [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md) maps all 20 classes from the hosted TypeScript baseline (`bench/results/baseline-typescript-fresh.json`) to Kriv classes. An earlier exploratory TypeScript run (removed from `bench/results/` on 2026-12-22; it stays in git history) adds two more TypeScript-only classes:
 
 | Real-run class | Runs | Kriv treatment | State |
 | --- | --- | --- | --- |
-| `TS7022` (implicit `any`) | hy4-flash-nonthinking (2 rounds) | **Gone.** Kriv has no `any` and no implicit type; `let` infers from the initializer and an unknown name is `KRV-E101`. | — |
-| `TS1294` (`erasableSyntaxOnly`) | hy4-flash-nonthinking (1 round) | **Gone.** Kriv has no enums, namespaces, or parameter properties. | — |
+| `TS7022` (implicit `any`) | earlier exploratory run (2 rounds) | **Gone.** Kriv has no `any` and no implicit type; `let` infers from the initializer and an unknown name is `KRV-E101`. | — |
+| `TS1294` (`erasableSyntaxOnly`) | earlier exploratory run (1 round) | **Gone.** Kriv has no enums, namespaces, or parameter properties. | — |
 
-Kriv bench task files still do not exist (M2/M3 debt), so there is no Kriv model run yet; M5 measures the first one. The Kriv classes below answer the M0 classes, one row per cause family:
+At M4, Kriv bench task files did not exist yet (M2/M3 debt), so there was no Kriv model run; M5 adds them and measures the first one. The Kriv classes below answer the M0 classes, one row per cause family:
 
 | M0 class (cost) | Kriv class | State after M4 |
 | --- | --- | --- |
@@ -69,6 +69,6 @@ The M1 rule for `KRV-E204` says one patch adds `needs { cap }` on every function
 
 ## Not done or limited
 
-- No Kriv model run exists yet (no Kriv bench task files), so the "real runs" data is the TypeScript baseline reports in `bench/results/` (the M0 fresh baseline and the exploratory Hy4 runs pair); M5 measures Kriv itself.
+- At M4, no Kriv model run existed yet (no Kriv bench task files), so the "real runs" data was the TypeScript reports in `bench/results/`: the M0 fresh baseline (`baseline-typescript-fresh`, kept) and the exploratory Hy4 runs pair (removed on 2026-12-22; it stays in git history). M5 adds the Kriv task files and measures Kriv itself.
 - `KRV-E324` (nullable value where a non-null value is needed) remains the largest expected Kriv compile class and has no safe patch; the fix is the author's null check or fallback.
 - Test failures and runtime failures remain no-fix by design.
