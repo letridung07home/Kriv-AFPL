@@ -1,0 +1,139 @@
+# Development templates
+
+Copy and fill these templates. Keep the headings and fields stable so the progress files stay easy to scan. Use plain text report paths until you add the real link. The benchmark run command is in [workflow.md](workflow.md#4-run-and-judge-the-dev-set).
+
+## Progress-log entry
+
+Add a new entry at the top of [progress-log.md](../progress/progress-log.md), under the intro line:
+
+```md
+## YYYY-MM-DD — <short title>
+
+- **Goal:** <one sentence>
+- **Done:** <files, code, tests, docs, and reports added or changed>
+- **Checks:** <commands and results>
+- **Dev run at the M5 setting:** <one-try, final pass, first draft, mean rounds, target class result, new failures and recoveries> (omit if no run)
+- **Decision:** <keep, reject, or docs-only; held-out status; caveats>
+- **Next:** <the next target or action>
+```
+
+## Fix experiment row
+
+Add a row to the fix table in [dev-results.md](../progress/dev-results.md). Put the full report path in the last cell.
+
+```md
+| YYYY-MM-DD | <short commit> | <class and scope> | <one-try %> (<n>/25) | <final pass %> (<n>/25) | <mean rounds> | <top classes with cost> | <keep or reject> | <report path; new failures and recoveries> |
+```
+
+After the table, add a short analysis:
+
+- Compare one-try, final pass, first draft, mean rounds, and fix success with the baseline.
+- List every new failure and every recovered task.
+- State the reference version difference and first-draft variance when they matter.
+- State the keep or reject decision and the reason.
+- If rejected, name the pushed `experiment/` branch and commit that hold the record.
+
+## Diagnostic experiment row
+
+Add a row to the diagnostic table in [dev-results.md](../progress/dev-results.md).
+
+```md
+| YYYY-MM-DD | <change and scope; say "no fix class"> | <one-try %> (<n>/25) | <final pass %> (<n>/25) | <first draft %> (<n>/25) | <mean rounds> | <fix success %> (<n>/<rounds>) | <top classes with cost> | <keep or reject> | <report path; cascade result, new failures, recoveries> |
+```
+
+After the table, add a short analysis:
+
+- Compare the target cascade count and cost with the baseline.
+- Say how often the new error appeared and whether it cleared after one edit.
+- List new failures and recovered tasks.
+- State the decision. A diagnostic is not a fix class; say whether held-out was skipped.
+
+## Benchmark naming
+
+Use a name that says what changed. Use the same name for the report and work directory, and put `dev` or `heldout` in the run ID.
+
+- Report and work directory: `<class-or-change>-hy4-flash-nothinking` (for example, `while-diagnostic-hy4-flash-nothinking`).
+- Dev run ID: `kriv-dev-<name>`.
+- Held-out run ID: `kriv-heldout-<name>`.
+
+Run held-out once after dev improves.
+
+## Patch-plan entry
+
+Use this shape when a target starts or changes in [patch-plan.md](../progress/patch-plan.md):
+
+```md
+## <N>. `<class or topic>`: <short scope> (<status>)
+
+Status: planned / in progress / kept / rejected.
+
+- **Problem:** <what the code does and what error it gets>
+- **Proposed class or error:** `<code>` (<provisional if needed>), state `fix` or `no-fix`, message.
+- **Patch or recovery:** <exact edit or recovery boundary>
+- **Scope limits:** <cases in scope and cases that stay out>
+- **Fixture:** <fixture path, for a fix only>
+- **Tests:** <positive, negative, and recovery cases>
+- **Dev run:** <metrics, result, caveats>
+- **Decision:** <keep, reject, or pending>
+```
+
+## Archived plan header
+
+Add this header at the top of an archived plan in [docs/archive/plans/](../archive/plans/README.md):
+
+```md
+# <Plan name (archived)>
+
+- **Status:** archived
+- **Archived:** YYYY-MM-DD
+- **Outcome:** <done / replaced / rejected>
+- **Replaced by:** <link to current plan, or "None">
+- **Original location:** `<path>`
+
+<Original plan text follows. Keep dates, decisions, and links in the history.>
+```
+
+## Commit message
+
+```text
+<Imperative title: what changed>
+
+<Why it changed and what result it gives.>
+
+🤖 Generated with Freebuff
+Co-Authored-By: Freebuff <noreply@freebuff.com>
+```
+
+## PR description
+
+```md
+## Summary
+
+<What changed and why.>
+
+- <Main code, spec, test, and doc changes>
+- <Count or file changes, if any>
+
+## Checks
+
+- `node kriv/spec/verify.mjs`: <result>
+- `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`: <result>
+- Release build and `git diff --check`: <result>
+
+## Dev run (only if a run was made)
+
+- <One-try, final pass, first draft, mean rounds, fix success>
+- <Target class result, new failures, recovered tasks>
+- <Caveats and decision>
+- Full results: <path in docs/progress/dev-results.md>
+
+## Notes
+
+- <Follow-up, held-out status, or related PRs left unchanged>
+```
+
+## Close-out text
+
+```text
+Merged into main. Updated docs/progress/README.md, dev-results.md, patch-plan.md, and progress-log.md. Next target: <next target or action>. Held-out: <not run / run once with result>.
+```

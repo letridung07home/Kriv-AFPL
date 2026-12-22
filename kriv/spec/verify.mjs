@@ -533,6 +533,13 @@ check("docs: relative markdown links resolve", () => {
     "docs/progress/dev-results.md",
     "docs/progress/patch-plan.md",
     "docs/progress/progress-log.md",
+    "docs/development/README.md",
+    "docs/development/workflow.md",
+    "docs/development/checklists.md",
+    "docs/development/templates.md",
+    ...listFilesRel(path.join(ROOT, "docs", "archive", "plans"))
+      .filter((rel) => rel.endsWith(".md"))
+      .map((rel) => `docs/archive/plans/${rel}`),
     "docs/core-plan.md",
     "docs/plan-visual.md",
     "kriv/spec/README.md",

@@ -98,5 +98,7 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | `bench/tasks/` | Dev and held-out task files for TypeScript and Kriv. |
 | `bench/results/` | Kept baseline reports and JSON. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs. |
-| `docs/` | Stage plans, decisions, M5 report, and this progress folder. |
+| `docs/` | Stage plans, decisions, M5 report, this progress folder, the development guide, and archived plans. |
+| `docs/development/` | Stable development workflow, checklists, and templates. |
+| `docs/archive/plans/` | Archived finished, replaced, or rejected plans and their index. |
 | `docs/progress/` | Current state, stable context, dev results, patch plan, and log. |
