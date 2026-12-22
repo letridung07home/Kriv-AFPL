@@ -1,4 +1,4 @@
-# TypeScript baseline on the held-out set (TypeScript, Hy4 Flash, no thinking)
+# Kriv M0 baseline report - heldout
 
 ## Run
 
@@ -12,23 +12,23 @@
 | Concurrency | 4 |
 | Fix patches | offered |
 | Fix-round limit | 4 (up to 5 checks per task) |
-| Started | 2026-12-22T16:40:01.784Z |
-| Collected | 2026-12-22T16:40:57.623Z |
+| Started | 2026-12-22T17:23:36.411Z |
+| Collected | 2026-12-22T17:24:37.360Z |
 
 ## Headline numbers
 
 | Metric | Value | Definition |
 | --- | --- | --- |
-| One-try rate | 96.0% (24/25) | Passed all tests with 0 or 1 fix rounds |
+| One-try rate | 100.0% (25/25) | Passed all tests with 0 or 1 fix rounds |
 | Final pass rate | 100.0% (25/25) | Final solution passes all tests |
 | Mean fix rounds | 0.12 | Mean applied fix rounds over all tasks |
 | Median fix rounds | 0.00 | Median applied fix rounds over all tasks |
 | Mean fix rounds (passed tasks) | 0.12 | Mean over tasks that passed |
-| Share solved at 0 rounds | 92.0% | Passed on the first draft |
-| Share at 2 or more rounds | 4.0% | Tasks that needed at least 2 fix rounds |
-| Fix success rate | 66.7% (2/3) | Applied fixes that removed the primary error class and added no new class |
-| Wall-clock per task | mean 5.3 s, median 5.0 s | Prepared workspace to last check (n=25) |
-| Check time per task | mean 1.50 s | Compile plus test time inside logged checks |
+| Share solved at 0 rounds | 88.0% | Passed on the first draft |
+| Share at 2 or more rounds | 0.0% | Tasks that needed at least 2 fix rounds |
+| Fix success rate | 100.0% (3/3) | Applied fixes that removed the primary error class and added no new class |
+| Wall-clock per task | mean 5.4 s, median 4.8 s | Prepared workspace to last check (n=25) |
+| Check time per task | mean 1.83 s | Compile plus test time inside logged checks |
 
 ## Rounds by cause
 
@@ -40,44 +40,44 @@ First draft results (before any fix round):
 
 | First draft cause | Tasks |
 | --- | ---: |
-| pass | 23 |
-| test-failure | 2 |
+| pass | 22 |
+| test-failure | 3 |
 
 ## Error classes that cost the most rounds
 
 | Error class | Cause | Rounds (shared cost) | Rounds (primary) | Failed-check occurrences | Tasks |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `test:assertion` | test-failure | 3.0 | 3 | 3 | 2 |
+| `test:assertion` | test-failure | 3.0 | 3 | 3 | 3 |
 
 ## Per-task results
 
 | Task | Needs | Final | Fix rounds | Round causes | First draft | Checks | Wall time (s) |
 | --- | --- | --- | ---: | --- | --- | ---: | ---: |
-| alarm-clock | time | PASS | 0 | - | PASS | 1 | 5.1 |
-| balanced-brackets | pure | PASS | 0 | - | PASS | 1 | 4.3 |
-| base-convert | pure | PASS | 0 | - | PASS | 1 | 5.3 |
-| business-days | pure | PASS | 0 | - | PASS | 1 | 7.0 |
-| business-hours | time | PASS | 2 | 1:test-failure; 2:test-failure | FAIL (test:assertion) | 3 | 14.7 |
-| caesar-cipher | pure | PASS | 0 | - | PASS | 1 | 3.2 |
-| countdown-timer | time | PASS | 0 | - | PASS | 1 | 4.6 |
-| deadline-queue | time | PASS | 0 | - | PASS | 1 | 4.0 |
-| duration-format | pure | PASS | 0 | - | PASS | 1 | 3.5 |
-| edit-distance | pure | PASS | 0 | - | PASS | 1 | 5.1 |
-| game-of-life | pure | PASS | 0 | - | PASS | 1 | 5.1 |
-| http-health-check | http | PASS | 0 | - | PASS | 1 | 4.3 |
-| http-list-items | http | PASS | 0 | - | PASS | 1 | 5.2 |
-| idle-sessions | time | PASS | 0 | - | PASS | 1 | 5.0 |
-| luhn-validate | pure | PASS | 0 | - | PASS | 1 | 4.5 |
-| matrix-rotate | pure | PASS | 0 | - | PASS | 1 | 3.4 |
-| notes-index | fs | PASS | 0 | - | PASS | 1 | 5.9 |
-| query-parse | pure | PASS | 0 | - | PASS | 1 | 6.0 |
+| alarm-clock | time | PASS | 0 | - | PASS | 1 | 5.3 |
+| balanced-brackets | pure | PASS | 0 | - | PASS | 1 | 4.1 |
+| base-convert | pure | PASS | 0 | - | PASS | 1 | 4.9 |
+| business-days | pure | PASS | 1 | 1:test-failure | FAIL (test:assertion) | 2 | 18.4 |
+| business-hours | time | PASS | 1 | 1:test-failure | FAIL (test:assertion) | 2 | 9.5 |
+| caesar-cipher | pure | PASS | 0 | - | PASS | 1 | 3.4 |
+| countdown-timer | time | PASS | 0 | - | PASS | 1 | 4.2 |
+| deadline-queue | time | PASS | 0 | - | PASS | 1 | 3.5 |
+| duration-format | pure | PASS | 0 | - | PASS | 1 | 3.3 |
+| edit-distance | pure | PASS | 0 | - | PASS | 1 | 3.3 |
+| game-of-life | pure | PASS | 0 | - | PASS | 1 | 4.8 |
+| http-health-check | http | PASS | 0 | - | PASS | 1 | 3.9 |
+| http-list-items | http | PASS | 0 | - | PASS | 1 | 4.2 |
+| idle-sessions | time | PASS | 0 | - | PASS | 1 | 4.8 |
+| luhn-validate | pure | PASS | 0 | - | PASS | 1 | 3.8 |
+| matrix-rotate | pure | PASS | 0 | - | PASS | 1 | 3.8 |
+| notes-index | fs | PASS | 0 | - | PASS | 1 | 3.8 |
+| query-parse | pure | PASS | 0 | - | PASS | 1 | 5.3 |
 | random-password | random | PASS | 0 | - | PASS | 1 | 5.2 |
-| template-render | pure | PASS | 0 | - | PASS | 1 | 4.5 |
-| token-bucket | time | PASS | 0 | - | PASS | 1 | 4.0 |
-| topological-sort | pure | PASS | 0 | - | PASS | 1 | 5.4 |
-| version-compare | pure | PASS | 1 | 1:test-failure | FAIL (test:assertion) | 2 | 7.8 |
-| word-count-file | fs | PASS | 0 | - | PASS | 1 | 4.7 |
-| word-wrap | pure | PASS | 0 | - | PASS | 1 | 3.4 |
+| template-render | pure | PASS | 0 | - | PASS | 1 | 5.1 |
+| token-bucket | time | PASS | 0 | - | PASS | 1 | 4.7 |
+| topological-sort | pure | PASS | 0 | - | PASS | 1 | 6.1 |
+| version-compare | pure | PASS | 1 | 1:test-failure | FAIL (test:assertion) | 2 | 8.2 |
+| word-count-file | fs | PASS | 0 | - | PASS | 1 | 5.4 |
+| word-wrap | pure | PASS | 0 | - | PASS | 1 | 4.8 |
 
 ## Definitions
 

@@ -99,7 +99,13 @@ test "allows exactly 100 pages" {
 }
 
 test "rejects a 101st page" {
-  fake.http("GET", start_url(), 200, "{\"items\":[{\"id\":\"p\",\"name\":\"Page\"}],\"next\":\"https://api.example.test/items?page=1\"}")
+  for i in 1..102 {
+    let next_part = "\"https://api.example.test/items?page=1\""
+    if i == 101 {
+      next_part = "null"
+    }
+    fake.http("GET", start_url(), 200, "{\"items\":[{\"id\":\"p" + str.from_int(i) + "\",\"name\":\"Page\"}],\"next\":" + next_part + "}")
+  }
   expect_fail fetch_all_items(start_url()), "too many pages"
   expect fake.requests().len == 100
 }

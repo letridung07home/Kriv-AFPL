@@ -1,6 +1,6 @@
 # M5 decisions: Kriv and TypeScript dev-set and held-out baselines at one fixed setting
 
-Status: **M5 in progress** (2026-12-22). The 25 dev tasks and the 25 held-out tasks have Kriv v0 task files. All baselines use one model and one fixed reasoning setting: `hy4-flash` via the project hosted endpoint with `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4, and 4 fix rounds. On the dev set, TypeScript leads Kriv: one-try rate 96.0% vs 56.0%, final pass 96.0% vs 92.0%. On the revised held-out set (run once after three added tests: two in `http-list-items`, one in `notes-index`), both languages reach 96.0% one-try (24/25); TypeScript has a higher final pass (100.0%, 25/25, vs 96.0%, 24/25), first draft pass (92.0% vs 80.0%) and fewer fix rounds (0.12 vs 0.24). The dev-set Kriv no-fix comparison is done: with the offered fix patches removed, Kriv keeps the same one-try rate (56.0%) and its final pass drops from 92.0% to 88.0%. Still open for M5: the final short report and the next-step choice from the data.
+Status: **M5 in progress** (2026-12-22). The 25 dev tasks and the 25 held-out tasks have Kriv v0 task files. All baselines use one model and one fixed reasoning setting: `hy4-flash` via the project hosted endpoint with `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4, and 4 fix rounds. On the dev set, TypeScript leads Kriv: one-try rate 96.0% vs 56.0%, final pass 96.0% vs 92.0%. On the final revised held-out set (one run per language after three added tests: two in `http-list-items`, one in `notes-index`), TypeScript reaches 100.0% one-try and final pass (25/25), Kriv reaches 88.0% one-try (22/25) and 96.0% final pass (24/25), and TypeScript has a higher first draft pass (88.0% vs 68.0%), fewer fix rounds (0.12 vs 0.56) and a higher fix success rate (100.0%, 3/3, vs 50.0%, 7/14). The dev-set Kriv no-fix comparison is done: with the offered fix patches removed, Kriv keeps the same one-try rate (56.0%) and its final pass drops from 92.0% to 88.0%. Still open for M5: the final short report and the next-step choice from the data.
 
 ## Outputs
 
@@ -17,8 +17,8 @@ Status: **M5 in progress** (2026-12-22). The 25 dev tasks and the 25 held-out ta
 | Kriv no-fix comparison report | [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md), `baseline-kriv-hy4-flash-nothinking-nofix.json` | One-try rate 56.0% (14/25), final pass 88.0% (22/25), mean fix rounds 1.60, fix success rate 45.0% (18/40) |
 | Held-out task files | `bench/tasks/heldout/<id>/` | 25 new tasks, 225 files (9 per task: TypeScript files plus `kriv/` spec, starter, tests and reference solution); 14 pure, 6 time, 2 http, 2 fs, 1 random; author-estimated difficulty: 3 easy, 17 medium, 5 hard; no title overlap with dev; test names and counts match in both languages |
 | Held-out validation | `node cli.ts validate --suite heldout` and `node cli.ts validate --suite heldout --lang kriv` | 25/25 TypeScript tasks valid; 25/25 Kriv tasks valid |
-| TypeScript held-out report | [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md), `baseline-typescript-heldout-hy4-flash-nothinking.json` | One-try rate 96.0% (24/25), final pass 100.0% (25/25), mean fix rounds 0.12, first draft pass 92.0% (23/25) |
-| Kriv held-out report | [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md), `baseline-kriv-heldout-hy4-flash-nothinking.json` | One-try rate 96.0% (24/25), final pass 96.0% (24/25), mean fix rounds 0.24, fix success rate 66.7% (4/6) |
+| TypeScript held-out report | [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md), `baseline-typescript-heldout-hy4-flash-nothinking.json` | One-try rate 100.0% (25/25), final pass 100.0% (25/25), mean fix rounds 0.12, first draft pass 88.0% (22/25) |
+| Kriv held-out report | [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md), `baseline-kriv-heldout-hy4-flash-nothinking.json` | One-try rate 88.0% (22/25), final pass 96.0% (24/25), mean fix rounds 0.56, fix success rate 50.0% (7/14) |
 
 ## Report set and reasoning setting
 
@@ -172,62 +172,65 @@ What the offered patches are worth on this dev set:
 
 ## Held-out set and runs
 
-The held-out set is 25 new tasks in `bench/tasks/heldout/<id>/`: 225 files, 9 per task (`task.json`, TypeScript spec, starter, tests and reference solution, plus `kriv/` spec, starter, tests and reference solution). Needs: pure 14, time 6, http 2, fs 2, random 1. Difficulty (author-estimated): easy 3, medium 17, hard 5. No task title overlaps with the dev set. Both validators pass: `node cli.ts validate --suite heldout` (25/25 TypeScript) and `node cli.ts validate --suite heldout --lang kriv` (25/25 Kriv). Test names and test counts match between TypeScript and Kriv in all 25 tasks (4 to 8 test blocks per task). Three tests were added to both languages (two in `http-list-items`, one in `notes-index`) and the first held-out run was replaced: the revised set was run once on 2026-12-22. 23 of the 25 `kriv/spec.md` files end with their own "Kriv translation notes" (`balanced-brackets` and `luhn-validate` have no language-specific changes and need none); the main groups:
+The held-out set is 25 new tasks in `bench/tasks/heldout/<id>/`: 225 files, 9 per task (`task.json`, TypeScript spec, starter, tests and reference solution, plus `kriv/` spec, starter, tests and reference solution). Needs: pure 14, time 6, http 2, fs 2, random 1. Difficulty (author-estimated): easy 3, medium 17, hard 5. No task title overlaps with the dev set. Both validators pass: `node cli.ts validate --suite heldout` (25/25 TypeScript) and `node cli.ts validate --suite heldout --lang kriv` (25/25 Kriv). Test names and test counts match between TypeScript and Kriv in all 25 tasks (4 to 8 test blocks per task). Three tests were added to both languages (two in `http-list-items`, one in `notes-index`); the `http-list-items` 101st-page test queues 101 responses, so an uncapped solution fails its assertion instead of timing out. Earlier held-out runs were replaced, and the kept reports are one run per language on the final set (2026-12-22). 23 of the 25 `kriv/spec.md` files end with their own "Kriv translation notes" (`balanced-brackets` and `luhn-validate` have no language-specific changes and need none); the main groups:
 
 - **Capabilities and fakes:** `Clock` tasks use `needs { time }`, `time.now_ms()` and `fake.clock(ms)`; `Http` tasks use `needs { http }`, `http.request` and `fake.http` / `fake.requests()`; `FileSystem` tasks use `needs { fs }`, relative paths and `fake.file`; `random-password` uses `needs { random }` with `fake.random([...])` and `fake.random_calls()`.
 - **No floats, `NaN` or `Infinity` in `Int`:** non-integer test cases are omitted in `base-convert`, `business-days`, `business-hours`, `countdown-timer`, `deadline-queue`, `duration-format`, `idle-sessions`, `random-password`, `token-bucket`, `topological-sort` and `word-wrap`. `version-compare` treats a part that does not fit signed 64-bit `Int` as `"invalid version"`.
 - **No regex or `Record`:** `business-days` checks the date format by length, `-` positions and digits; `query-parse` and `template-render` return or take `Map<String>`; `word-count-file` returns `Map<Int>` in sorted key order.
 - **Strings and identity:** `s[i]` returns a one-character `String` (`alarm-clock`, `caesar-cipher`, `edit-distance`, `word-wrap`); `game-of-life` and `matrix-rotate` identity checks become mutation checks; struct fields and parameters are snake_case where each spec shows it.
 - **File fakes:** `notes-index` and `word-count-file` use relative paths and check the written text with `fs.read_text` / `fs.exists` instead of a write log. The Kriv fake fs has `fake.missing_file(path)` to list a file whose `fs.read_text` returns `null` (added at M5: stdlib signatures 53 → 54, benchmark reference updated; the dev-set reports used the earlier 53-signature reference). The `notes-index` suites in both languages now test the listed unreadable file ("fails when a listed file cannot be read"), and the missing output folder test is "fails when the output folder is missing".
-- **HTTP cap tests:** `http-list-items` now has 8 tests in both languages: the original 6 plus "allows exactly 100 pages" (100 queued responses, the 100th with JSON `null` for `next`) and "rejects a 101st page" (a self-link response that repeats; exactly 100 requests, then `"too many pages"`).
+- **HTTP cap tests:** `http-list-items` now has 8 tests in both languages: the original 6 plus "allows exactly 100 pages" (100 queued responses, the 100th with JSON `null` for `next`) and "rejects a 101st page" (101 queued responses; the first 100 have a self-link `next` and the 101st has JSON `null`; exactly 100 requests, then `"too many pages"`). An uncapped solution reads response 101 and fails the assertion.
 
 Run `typescript-heldout-hy4-flash-nothinking` (revised held-out set): the 25 held-out tasks, TypeScript files, same protocol and tools as the dev-set TypeScript baseline, `hy4-flash` with `reasoning_effort=none` (thinking off), concurrency 4, 4 fix rounds. Report: [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md).
 
 | Measure | Result |
 | --- | ---: |
-| One-try rate (0 or 1 fix rounds) | 96.0% (24/25) |
+| One-try rate (0 or 1 fix rounds) | 100.0% (25/25) |
 | Final pass rate | 100.0% (25/25) |
-| Pass on the first draft (0 rounds) | 92.0% (23/25) |
+| Pass on the first draft (0 rounds) | 88.0% (22/25) |
 | Mean fix rounds | 0.12 |
 | Median fix rounds | 0.00 |
 | Mean fix rounds (passed tasks) | 0.12 |
-| Needed 2 or more rounds | 4.0% (1/25) |
+| Needed 2 or more rounds | 0.0% (0/25) |
 | Fix rounds applied | 3 |
-| Fix success rate | 66.7% (2/3) |
-| Wall-clock per task | mean 5.3 s, median 5.0 s |
-| Check time per task | mean 1.50 s |
+| Fix success rate | 100.0% (3/3) |
+| Wall-clock per task | mean 5.4 s, median 4.8 s |
+| Check time per task | mean 1.83 s |
 
-Rounds by cause: `test-failure` 3 (100.0%). First draft results: pass 23, `test-failure` 2. Error class: `test:assertion` (round cost 3.0, primary in 3 rounds, 3 occurrences in 2 tasks). Tasks with 2 rounds: business-hours (3 checks; round 1 did not clear the failure, round 2 fixed it). Task with 1 round: version-compare (fixed in round 1). The other 23 tasks passed their first check, including http-list-items and notes-index. No task failed. TypeScript reached the final-pass ceiling (25/25) but not the one-try ceiling: 24/25 tasks are one-try.
+Rounds by cause: `test-failure` 3 (100.0%). First draft results: pass 22, `test-failure` 3. Error class: `test:assertion` (round cost 3.0, primary in 3 rounds, 3 occurrences in 3 tasks). Tasks with 1 round (3, all fixed in round 1): business-days, business-hours and version-compare (each `test-failure`, `test:assertion`). The other 22 tasks passed their first check, including http-list-items and notes-index. No task failed. TypeScript reached both the final-pass ceiling (25/25) and the one-try ceiling (25/25).
 
 Run `kriv-heldout-hy4-flash-nothinking` (revised held-out set): the same 25 held-out tasks with the Kriv v0 files, the 54-signature benchmark reference, same protocol and tools as the dev-set Kriv baseline, `fix` patches offered, `hy4-flash` with `reasoning_effort=none`, concurrency 4, 4 fix rounds. Report: [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md).
 
 | Measure | Result |
 | --- | ---: |
-| One-try rate (0 or 1 fix rounds) | 96.0% (24/25) |
+| One-try rate (0 or 1 fix rounds) | 88.0% (22/25) |
 | Final pass rate | 96.0% (24/25) |
-| Pass on the first draft (0 rounds) | 80.0% (20/25) |
-| Mean fix rounds | 0.24 |
+| Pass on the first draft (0 rounds) | 68.0% (17/25) |
+| Mean fix rounds | 0.56 |
 | Median fix rounds | 0.00 |
-| Mean fix rounds (passed tasks) | 0.17 |
-| Needed 2 or more rounds | 4.0% (1/25) |
-| Fix rounds applied | 6 |
-| Fix success rate | 66.7% (4/6) |
-| Wall-clock per task | mean 9.1 s, median 4.9 s |
-| Check time per task | mean 0.27 s |
+| Mean fix rounds (passed tasks) | 0.46 |
+| Needed 2 or more rounds | 12.0% (3/25) |
+| Fix rounds applied | 14 |
+| Fix success rate | 50.0% (7/14) |
+| Wall-clock per task | mean 6.8 s, median 3.4 s |
+| Check time per task | mean 0.29 s |
 
-Rounds by cause: `compile-error-no-fix` 3 (50.0%), `test-failure` 3 (50.0%); `compile-error-with-fix` 0, `runtime-error` 0. First draft results: pass 20, `compile-error-no-fix` 3, `test-failure` 2.
+Rounds by cause: `compile-error-no-fix` 9 (64.3%), `test-failure` 5 (35.7%); `compile-error-with-fix` 0, `runtime-error` 0. First draft results: pass 17, `compile-error-no-fix` 6, `test-failure` 2.
 
 | Error class | Cause | Rounds (shared cost) | Rounds (primary) | Occurrences | Tasks |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `KRV-T001` | test-failure | 2.0 | 2 | 5 | 2 |
+| `KRV-T001` | test-failure | 5.0 | 5 | 7 | 4 |
+| `KRV-E101` | compile-error-no-fix | 1.9 | 0 | 5 | 3 |
+| `KRV-E315` | compile-error-no-fix | 1.2 | 2 | 3 | 1 |
+| `KRV-E317` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
+| `KRV-E319` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
+| `KRV-E322` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
 | `KRV-E324` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
-| `KRV-T002` | test-failure | 1.0 | 1 | 1 | 1 |
-| `KRV-E007` | compile-error-no-fix | 0.6 | 2 | 2 | 2 |
-| `KRV-E101` | compile-error-no-fix | 0.6 | 0 | 2 | 2 |
-| `KRV-E303` | compile-error-no-fix | 0.6 | 0 | 2 | 2 |
-| `KRV-E319` | compile-error-no-fix | 0.3 | 0 | 1 | 1 |
+| `KRV-E007` | compile-error-no-fix | 0.9 | 3 | 3 | 3 |
+| `KRV-E303` | compile-error-no-fix | 0.9 | 0 | 3 | 3 |
+| `KRV-E313` | compile-error-no-fix | 0.2 | 0 | 1 | 1 |
 
-Tasks with 1 round (4, all fixed in round 1): business-hours (`test-failure`, `KRV-T001`), matrix-rotate (`test-failure`, `KRV-T002`), query-parse (`compile-error-no-fix`, `KRV-E007` with `KRV-E101` and `KRV-E303`), word-count-file (`compile-error-no-fix`, `KRV-E324`). One task failed at the limit: business-days (2 rounds, 5 checks; round 1 `compile-error-no-fix` with `KRV-E007`, `KRV-E319`, `KRV-E101`, `KRV-E303`; round 2 `test-failure` with `KRV-T001`; final check `test-failure`). The other 20 tasks passed their first check, including http-list-items and notes-index. No round was `compile-error-with-fix`: every compile error had `state: no-fix`.
+Tasks with 1 round (5, all fixed in round 1): business-hours (`test-failure`, `KRV-T001`), deadline-queue (`test-failure`, `KRV-T001`), query-parse (`compile-error-no-fix`, `KRV-E007` with `KRV-E101` and `KRV-E303`), template-render (`compile-error-no-fix`, `KRV-E322`), word-count-file (`compile-error-no-fix`, `KRV-E324`). Tasks with 2 or more rounds: base-convert (2 rounds, 3 checks; round 1 `compile-error-no-fix` with `KRV-E317`; round 2 `test-failure` with `KRV-T001`, fixed in round 2); http-list-items (4 rounds, 5 checks; round 1 `compile-error-no-fix` with `KRV-E007`, `KRV-E315`, `KRV-E101`, `KRV-E313`, `KRV-E303`; round 2 `KRV-E319`; rounds 3 and 4 `KRV-E315` with `KRV-E101`; fixed in round 4, when all 8 tests passed). One task failed at the limit: business-days (3 rounds, 5 checks; round 1 `compile-error-no-fix` with `KRV-E007`, `KRV-E101`, `KRV-E303`; rounds 2 and 3 `test-failure` with `KRV-T001`; final check `test-failure`). The other 17 tasks passed their first check, including notes-index. No round was `compile-error-with-fix`: every compile error had `state: no-fix`.
 
 ### Held-out comparison
 
@@ -235,29 +238,29 @@ Both held-out runs use the same setting and protocol as the dev-set comparison; 
 
 | Measure | TypeScript (hy4-flash, no thinking) | Kriv v0 (hy4-flash, no thinking) |
 | --- | ---: | ---: |
-| One-try rate (0 or 1 fix rounds) | 96.0% (24/25) | 96.0% (24/25) |
+| One-try rate (0 or 1 fix rounds) | 100.0% (25/25) | 88.0% (22/25) |
 | Final pass rate | 100.0% (25/25) | 96.0% (24/25) |
-| Pass on the first draft (0 rounds) | 92.0% (23/25) | 80.0% (20/25) |
-| Mean fix rounds | 0.12 | 0.24 |
+| Pass on the first draft (0 rounds) | 88.0% (22/25) | 68.0% (17/25) |
+| Mean fix rounds | 0.12 | 0.56 |
 | Median fix rounds | 0.00 | 0.00 |
-| Needed 2 or more rounds | 4.0% (1/25) | 4.0% (1/25) |
-| Fix rounds applied | 3 | 6 |
-| Fix success rate | 66.7% (2/3) | 66.7% (4/6) |
-| Wall-clock per task | mean 5.3 s, median 5.0 s | mean 9.1 s, median 4.9 s |
-| Check time per task | mean 1.50 s | mean 0.27 s |
+| Needed 2 or more rounds | 0.0% (0/25) | 12.0% (3/25) |
+| Fix rounds applied | 3 | 14 |
+| Fix success rate | 100.0% (3/3) | 50.0% (7/14) |
+| Wall-clock per task | mean 5.4 s, median 4.8 s | mean 6.8 s, median 3.4 s |
+| Check time per task | mean 1.83 s | mean 0.29 s |
 
-- **TypeScript leads on first draft, mean fix rounds and final pass; one-try is tied.** On the revised held-out set, TypeScript and Kriv both pass 24/25 tasks on one try (one task each needed 2 rounds). TypeScript has the higher first-draft pass (92.0% vs 80.0%, 12 points vs 40 on dev), fewer fix rounds (0.12 vs 0.24; 3 vs 6), and a higher final pass (100.0% vs 96.0%). Fix success is equal (66.7% each).
-- **The gap is smaller than on dev.** On dev TypeScript leads one-try 96.0% vs 56.0% (40 points); on the revised held-out set one-try is equal at 96.0%. Kriv's held-out rates are higher than its dev rates (first draft 80.0% vs 40.0%, mean rounds 0.24 vs 1.36, final pass 96.0% vs 92.0%). TypeScript's held-out rates are also higher than its dev rates (first draft 92.0% vs 80.0%, mean rounds 0.12 vs 0.32, final pass 100.0% vs 96.0%), while its one-try rate is the same (96.0%, 24/25). The dev and held-out task sets differ, so these are rate differences across sets, not gains within a set.
-- **TypeScript reached the final-pass ceiling, not the one-try ceiling.** All 25 TypeScript tasks pass at the end, and 24/25 are one-try. The set still cannot show how much TypeScript would improve on harder tasks: business-hours needed 2 rounds.
-- **One failed task.** Kriv's only failure is business-days (2 rounds, 5 checks, final `test-failure`); TypeScript passed it on the first draft. The three added tests (the two `http-list-items` 100-page cap tests and the `notes-index` missing-read test) passed their first check in both runs.
+- **TypeScript leads on every pass-rate and fix measure.** On the final revised held-out set, TypeScript passes 25/25 tasks on one try (100.0%) and Kriv passes 22/25 (88.0%). TypeScript has the higher first-draft pass (88.0% vs 68.0%, 20 points vs 40 on dev), fewer fix rounds (0.12 vs 0.56; 3 vs 14), a higher final pass (100.0% vs 96.0%) and a higher fix success rate (100.0%, 3/3, vs 50.0%, 7/14).
+- **The one-try and first-draft gaps are smaller than on dev.** On dev TypeScript leads one-try 96.0% vs 56.0% (40 points) and first draft 80.0% vs 40.0% (40 points); on the final revised held-out set the one-try gap is 12 points (100.0% vs 88.0%) and the first-draft gap is 20 points (88.0% vs 68.0%). The final-pass gap is 4 points on both sets. Kriv's held-out pass and round measures are better than its dev measures (one-try 88.0% vs 56.0%, first draft 68.0% vs 40.0%, mean rounds 0.56 vs 1.36, final pass 96.0% vs 92.0%). TypeScript's held-out pass and round measures are also better than its dev measures (one-try 100.0% vs 96.0%, first draft 88.0% vs 80.0%, mean rounds 0.12 vs 0.32, final pass 100.0% vs 96.0%). The dev and held-out task sets differ, so these are differences across sets, not gains within a set.
+- **TypeScript reached both the final-pass and one-try ceilings.** All 25 TypeScript tasks pass at the end, and all 25 are one-try (22 on the first draft, 3 after one successful fix round). The set cannot show how much TypeScript would improve on harder tasks: it never needed more than 1 fix round.
+- **One failed task.** Kriv's only failure is business-days (3 rounds, 5 checks, final `test-failure`); TypeScript passed it after 1 round. TypeScript passed all three added tests (the two `http-list-items` 100-page cap tests and the `notes-index` missing-read test) on the first check. Kriv passed the `notes-index` missing-read test on the first check; `http-list-items` passed all 8 tests, including both cap tests, on its final check after 4 compile-error rounds.
 - **No fix-class rounds.** Every Kriv compile error on held-out had no safe fix (`state: no-fix`), so the offered patches were not exercised here. The held-out set was not run in no-fix mode.
-- **Single runs.** One run per language on the revised set; the first held-out run (before the added tests) was replaced. Differences of 1 or 2 tasks are within run variance. Both held-out manifests record `suite: heldout`, `reasoningEffort: none`, `concurrency: 4`, `noFix: false`, and neither run has protocol notes.
+- **Single runs.** One run per language on the final revised set; earlier held-out runs (before the added tests and before the 101st-page test change) were replaced. Differences of 1 or 2 tasks are within run variance. Both held-out manifests record `suite: heldout`, `reasoningEffort: none`, `concurrency: 4`, `noFix: false`, and neither run has protocol notes.
 
 ### Limits of this held-out set
 
-- **Test coverage was revised before this run.** The two earlier test gaps are closed: both suites now test the `http-list-items` 100-page cap (exact 100 pages and a 101st page) and the `notes-index` listed-file missing-read path. The Kriv suite uses the new `fake.missing_file` helper. Test suites have 4 to 8 test blocks per task. The first held-out run (before these tests) is not kept; this report is the revised set run.
+- **Test coverage was revised before this run.** The two earlier test gaps are closed: both suites test the `http-list-items` 100-page cap (exact 100 pages and a 101st page) and the `notes-index` listed-file missing-read path. The 101st-page test queues 101 responses, with `next: null` on the 101st, so an uncapped solution fails the assertion instead of timing out. The Kriv suite uses the `fake.missing_file` helper. Test suites have 4 to 8 test blocks per task. Earlier held-out runs (before the added tests and before the 101st-page test change) are not kept; these reports are from the final revised set.
 - **No-fix mode is dev-only.** The held-out set was not run with `--no-fix`. With 0 fix-class rounds in the held-out Kriv run, that comparison would not test the offered patches directly.
-- **Difficulty labels are author estimates, not measured.** The 25 labels (3 easy, 17 medium, 5 hard) did not predict model difficulty: 23 tasks passed the TypeScript first draft and all 25 passed at the end.
+- **Difficulty labels are author estimates, not measured.** The 25 labels (3 easy, 17 medium, 5 hard) did not predict model difficulty: 22 tasks passed the TypeScript first draft and all 25 passed at the end.
 
 ## Task translation decisions (dev set)
 
@@ -285,4 +288,4 @@ The mapping in [m1-decisions.md](m1-decisions.md) section 7 is applied to all 25
 ## Still open for M5
 
 - The final short report and the next-step choice from the data (more fixes, faster builds, or more language).
-- TypeScript reached the final-pass ceiling (25/25) with 24/25 one-try on the revised held-out set, and one-try is tied with Kriv (96.0% each). A harder held-out set or a second model is needed to see a wider gap. A repeat run or a larger sample with fix-class rounds is needed to separate the fix-patch effect from run-to-run variance; the no-fix comparison stays dev-only.
+- TypeScript reached both the final-pass and one-try ceilings (25/25) on the final revised held-out set; Kriv passed 22/25 on one try (88.0%) and 24/25 at the end (96.0%). A harder held-out set or a second model is needed to see a wider gap or where TypeScript needs fix rounds. A repeat run or a larger sample with fix-class rounds is needed to separate the fix-patch effect from run-to-run variance; the no-fix comparison stays dev-only.
