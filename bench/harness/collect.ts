@@ -124,6 +124,8 @@ export async function collectRun(
     language: metaLanguage,
     agent: manifest.agent,
     model: manifest.model,
+    reasoningEffort: manifest.reasoningEffort,
+    concurrency: manifest.concurrency,
     maxFixRounds: manifest.maxFixRounds,
     createdAt: manifest.createdAt,
     collectedAt: new Date().toISOString(),

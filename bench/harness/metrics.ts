@@ -73,6 +73,8 @@ export interface ReportMeta {
   language?: Language;
   agent: string;
   model?: string;
+  reasoningEffort?: string | null;
+  concurrency?: number;
   maxFixRounds: number;
   createdAt: string;
   collectedAt: string;
@@ -263,6 +265,14 @@ export function renderMarkdown(summary: BenchSummary): string {
     } |`,
   );
   lines.push(`| Agent | ${tableCell(meta.agent)}${meta.model ? ` (${tableCell(meta.model)})` : ""} |`);
+  const reasoning =
+    meta.reasoningEffort === undefined
+      ? "n/a"
+      : meta.reasoningEffort === null || meta.reasoningEffort === ""
+        ? "unset (provider default)"
+        : meta.reasoningEffort;
+  lines.push(`| Reasoning effort | ${tableCell(reasoning)} |`);
+  lines.push(`| Concurrency | ${meta.concurrency ?? "n/a"} |`);
   lines.push(`| Fix-round limit | ${meta.maxFixRounds} (up to ${meta.maxFixRounds + 1} checks per task) |`);
   lines.push(`| Started | ${meta.createdAt} |`);
   lines.push(`| Collected | ${meta.collectedAt} |`);

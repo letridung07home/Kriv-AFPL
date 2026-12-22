@@ -386,6 +386,44 @@ ${reference}
   };
 }
 
+export interface ManifestExpectations {
+  runId: string;
+  suite: string;
+  language: Language;
+  model: string;
+  reasoningEffort: string | null;
+  concurrency: number;
+  maxFixRounds: number;
+}
+
+export function manifestMismatches(prior: Manifest, current: ManifestExpectations): string[] {
+  const mismatches: string[] = [];
+  if (prior.runId !== current.runId) {
+    mismatches.push(`runId ${prior.runId} != ${current.runId}`);
+  }
+  if (prior.suite !== current.suite) {
+    mismatches.push(`suite ${prior.suite} != ${current.suite}`);
+  }
+  if ((prior.language ?? "typescript") !== current.language) {
+    mismatches.push(`language ${prior.language ?? "typescript"} != ${current.language}`);
+  }
+  if ((prior.model ?? "") !== current.model) {
+    mismatches.push(`model ${prior.model ?? "(none)"} != ${current.model}`);
+  }
+  if (prior.maxFixRounds !== current.maxFixRounds) {
+    mismatches.push(`maxFixRounds ${prior.maxFixRounds} != ${current.maxFixRounds}`);
+  }
+  if ((prior.reasoningEffort ?? null) !== current.reasoningEffort) {
+    mismatches.push(
+      `reasoningEffort ${prior.reasoningEffort ?? "(unset)"} != ${current.reasoningEffort ?? "(unset)"}`,
+    );
+  }
+  if (prior.concurrency !== undefined && prior.concurrency !== current.concurrency) {
+    mismatches.push(`concurrency ${prior.concurrency} != ${current.concurrency}`);
+  }
+  return mismatches;
+}
+
 export interface OpenAiSuiteOptions {
   suite: string;
   language?: Language;
@@ -405,6 +443,9 @@ export async function runOpenAiSuite(
 ): Promise<BenchSummary> {
   const config = loadOpenAiConfig();
   const language: Language = options.language ?? "typescript";
+  const requestedWorkers =
+    Number.isInteger(options.concurrency) && (options.concurrency ?? 1) > 0 ? options.concurrency! : 1;
+  const reasoningEffort = config.reasoningEffort ?? null;
   const manifestPath = path.join(options.workDir, "manifest.json");
   mkdirSync(options.workDir, { recursive: true });
   const priorTasks = new Map<string, ManifestTask>();
@@ -419,22 +460,15 @@ export async function runOpenAiSuite(
     }
   }
   if (priorManifest) {
-    const mismatches: string[] = [];
-    if (priorManifest.runId !== options.runId) {
-      mismatches.push(`runId ${priorManifest.runId} != ${options.runId}`);
-    }
-    if (priorManifest.suite !== options.suite) {
-      mismatches.push(`suite ${priorManifest.suite} != ${options.suite}`);
-    }
-    if ((priorManifest.language ?? "typescript") !== language) {
-      mismatches.push(`language ${priorManifest.language ?? "typescript"} != ${language}`);
-    }
-    if ((priorManifest.model ?? "") !== config.model) {
-      mismatches.push(`model ${priorManifest.model ?? "(none)"} != ${config.model}`);
-    }
-    if (priorManifest.maxFixRounds !== options.maxFixRounds) {
-      mismatches.push(`maxFixRounds ${priorManifest.maxFixRounds} != ${options.maxFixRounds}`);
-    }
+    const mismatches = manifestMismatches(priorManifest, {
+      runId: options.runId,
+      suite: options.suite,
+      language,
+      model: config.model,
+      reasoningEffort,
+      concurrency: requestedWorkers,
+      maxFixRounds: options.maxFixRounds,
+    });
     if (mismatches.length > 0) {
       throw new Error(
         `Work dir ${options.workDir} holds a different run (${mismatches.join("; ")}). Use a new --work-dir to start a new baseline, or repeat the same settings to resume.`,
@@ -448,6 +482,8 @@ export async function runOpenAiSuite(
     language,
     agent: "openai-compatible",
     model: config.model,
+    reasoningEffort,
+    concurrency: requestedWorkers,
     maxFixRounds: options.maxFixRounds,
     createdAt: priorManifest?.createdAt ?? new Date().toISOString(),
     notes:
@@ -456,8 +492,6 @@ export async function runOpenAiSuite(
   };
   const maxChecks = options.maxFixRounds + 1;
   const queue = [...tasks];
-  const requestedWorkers =
-    Number.isInteger(options.concurrency) && (options.concurrency ?? 1) > 0 ? options.concurrency! : 1;
   const workerCount = Math.max(1, Math.min(requestedWorkers, queue.length || 1));
   let failure: unknown = null;
 
