@@ -1,0 +1,742 @@
+use std::collections::HashSet;
+
+use crate::ast::*;
+use crate::diagnostics::{make_edit, make_error, with_fix};
+use super::context::Checker;
+use super::model::*;
+use super::types::{emit_e103, fits, is_nullable, type_id_of};
+pub(super) struct AddCandidate {
+    span: Span,
+    found: String,
+    needed: String,
+}
+
+fn distinct_types(tys: &[Type]) -> Vec<Type> {
+    let mut out: Vec<Type> = Vec::new();
+    for t in tys {
+        if t.is_error() {
+            continue;
+        }
+        if !out.contains(t) {
+            out.push(t.clone());
+        }
+    }
+    out
+}
+
+fn eq_compatible(a: &Type, b: &Type) -> bool {
+    if a == b {
+        return true;
+    }
+    matches!((a, b), (Type::Null, Type::Nullable(_)) | (Type::Nullable(_), Type::Null))
+}
+
+fn unwrap_expected(t: &Type) -> &Type {
+    match t {
+        Type::Nullable(inner) => inner,
+        other => other,
+    }
+}
+
+pub fn is_namespace(name: &str) -> bool {
+    matches!(name, "console" | "fs" | "http" | "json" | "net" | "random" | "str" | "time" | "fake")
+}
+
+impl<'a> Checker<'a> {
+    pub(super) fn check_expr(&mut self, e: &mut Expr, expected: Option<&Type>) -> Type {
+        let ty = self.check_expr_inner(e, expected);
+        e.ty = ty.clone();
+        ty
+    }
+
+    fn check_expr_inner(&mut self, e: &mut Expr, expected: Option<&Type>) -> Type {
+        let span = e.span.clone();
+        if matches!(e.kind, ExprKind::Field { .. }) {
+            let kind = std::mem::replace(&mut e.kind, ExprKind::Error);
+            if let ExprKind::Field { mut base, name, member_span } = kind {
+                let ty = self.check_field_expr(e, &mut base, &name, &member_span);
+                e.kind = ExprKind::Field { base, name, member_span };
+                return ty;
+            }
+        }
+        if matches!(e.kind, ExprKind::Call { .. }) {
+            let kind = std::mem::replace(&mut e.kind, ExprKind::Error);
+            if let ExprKind::Call { mut callee, mut args } = kind {
+                let ty = self.check_call_expr(e, &mut callee, &mut args);
+                e.kind = ExprKind::Call { callee, args };
+                return ty;
+            }
+        }
+        let ty = match &mut e.kind {
+            ExprKind::Error => Type::Error,
+            ExprKind::Int(_) => Type::Int,
+            ExprKind::IntBad => Type::Error,
+            ExprKind::Str(_) => Type::String,
+            ExprKind::Bool(_) => Type::Bool,
+            ExprKind::Null => Type::Null,
+            ExprKind::Paren(inner) => self.check_expr(inner, expected),
+            ExprKind::List(items) => {
+                let exp_elem: Option<Type> = match expected.map(unwrap_expected) {
+                    Some(Type::List(t)) => Some((**t).clone()),
+                    _ => None,
+                };
+                if items.is_empty() {
+                    if let Some(t) = exp_elem {
+                        return Type::List(Box::new(t));
+                    }
+                    let err = make_error(
+                        self.sources,
+                        "KRV-E328",
+                        &span,
+                        "[]",
+                        "type annotation on this binding",
+                        &[],
+                    );
+                    self.errors.push(err);
+                    return Type::List(Box::new(Type::Error));
+                }
+                let mut tys = Vec::new();
+                for it in items.iter_mut() {
+                    let t = self.check_expr(it, exp_elem.as_ref());
+                    tys.push(t);
+                }
+                if let Some(t) = &exp_elem {
+                    if tys.iter().all(|x| fits(x, t)) {
+                        return Type::List(Box::new(t.clone()));
+                    }
+                    let distinct = distinct_types(&tys);
+                    if distinct.len() >= 2 {
+                        let first = self.type_name(&distinct[0]);
+                        let second = self.type_name(&distinct[1]);
+                        let src = self.src(&span);
+                        let err = make_error(
+                            self.sources,
+                            "KRV-E336",
+                            &span,
+                            &src,
+                            "elements of one type",
+                            &[("kind", "list"), ("first", &first), ("second", &second)],
+                        );
+                        self.errors.push(err);
+                        return Type::List(Box::new(t.clone()));
+                    }
+                    return Type::List(Box::new(tys.into_iter().next().unwrap_or(Type::Error)));
+                }
+                let distinct = distinct_types(&tys);
+                if distinct.len() >= 2 {
+                    let first = self.type_name(&distinct[0]);
+                    let second = self.type_name(&distinct[1]);
+                    let src = self.src(&span);
+                    let err = make_error(
+                        self.sources,
+                        "KRV-E336",
+                        &span,
+                        &src,
+                        "elements of one type",
+                        &[("kind", "list"), ("first", &first), ("second", &second)],
+                    );
+                    self.errors.push(err);
+                }
+                Type::List(Box::new(distinct.into_iter().next().unwrap_or(Type::Error)))
+            }
+            ExprKind::Map(entries) => {
+                let exp_val: Option<Type> = match expected.map(unwrap_expected) {
+                    Some(Type::Map(v)) => Some((**v).clone()),
+                    _ => None,
+                };
+                let mut seen: HashSet<String> = HashSet::new();
+                for (k, kspan, _) in entries.iter() {
+                    if !seen.insert(k.clone()) {
+                        let err = make_error(
+                            self.sources,
+                            "KRV-E329",
+                            kspan,
+                            k,
+                            "unique keys",
+                            &[("key", k)],
+                        );
+                        self.errors.push(err);
+                    }
+                }
+                if entries.is_empty() {
+                    if let Some(t) = exp_val {
+                        return Type::Map(Box::new(t));
+                    }
+                    let err = make_error(
+                        self.sources,
+                        "KRV-E328",
+                        &span,
+                        "{}",
+                        "type annotation on this binding",
+                        &[],
+                    );
+                    self.errors.push(err);
+                    return Type::Map(Box::new(Type::Error));
+                }
+                let mut tys = Vec::new();
+                for (_, _, val) in entries.iter_mut() {
+                    let t = self.check_expr(val, exp_val.as_ref());
+                    tys.push(t);
+                }
+                if let Some(t) = &exp_val {
+                    if tys.iter().all(|x| fits(x, t)) {
+                        return Type::Map(Box::new(t.clone()));
+                    }
+                    let distinct = distinct_types(&tys);
+                    if distinct.len() >= 2 {
+                        let first = self.type_name(&distinct[0]);
+                        let second = self.type_name(&distinct[1]);
+                        let src = self.src(&span);
+                        let err = make_error(
+                            self.sources,
+                            "KRV-E336",
+                            &span,
+                            &src,
+                            "values of one type",
+                            &[("kind", "map"), ("first", &first), ("second", &second)],
+                        );
+                        self.errors.push(err);
+                        return Type::Map(Box::new(t.clone()));
+                    }
+                    return Type::Map(Box::new(tys.into_iter().next().unwrap_or(Type::Error)));
+                }
+                let distinct = distinct_types(&tys);
+                if distinct.len() >= 2 {
+                    let first = self.type_name(&distinct[0]);
+                    let second = self.type_name(&distinct[1]);
+                    let src = self.src(&span);
+                    let err = make_error(
+                        self.sources,
+                        "KRV-E336",
+                        &span,
+                        &src,
+                        "values of one type",
+                        &[("kind", "map"), ("first", &first), ("second", &second)],
+                    );
+                    self.errors.push(err);
+                }
+                Type::Map(Box::new(distinct.into_iter().next().unwrap_or(Type::Error)))
+            }
+            ExprKind::Name(name) => {
+                if let Some((b, ty)) = self.lookup_local(name) {
+                    e.res = Res::Local(b);
+                    return ty;
+                }
+                let name_c = name.clone();
+                let info = &self.infos[self.module];
+                if let Some(item) = info.top.get(&name_c).cloned() {
+                    if matches!(item, TopItem::Type(_)) {
+                        e.res = Res::TypeName(name_c.clone());
+                        let src = self.src(&span);
+                        let err = make_error(self.sources, "KRV-E330", &span, &src, "function name or constructor", &[("found", &src)]);
+                        self.errors.push(err);
+                        return Type::Error;
+                    }
+                    e.res = Res::Error;
+                    let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
+                    self.errors.push(err);
+                    return Type::Error;
+                }
+                if let Some((_, item)) = info.import_scope.get(&name_c).cloned() {
+                    if matches!(item, TopItem::Type(_)) {
+                        let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
+                        self.errors.push(err);
+                        return Type::Error;
+                    }
+                    let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
+                    self.errors.push(err);
+                    return Type::Error;
+                }
+                if matches!(name_c.as_str(), "min" | "max") || is_namespace(&name_c) {
+                    e.res = Res::Namespace(name_c.clone());
+                    let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
+                    self.errors.push(err);
+                    return Type::Error;
+                }
+                if let Some(imp) = self.find_import_with_item(&name_c, false).or_else(|| self.find_import_with_item(&name_c, true)) {
+                    emit_e103(self.sources, &self.infos[self.module], imp, &name_c, self.errors);
+                } else {
+                    self.err_e101(&span, &name_c);
+                }
+                e.res = Res::Error;
+                Type::Error
+            }
+            ExprKind::Unary { op, expr } => {
+                match op {
+                    UnOp::Neg => {
+                        let t = self.check_expr(expr, Some(&Type::Int));
+                        if t.is_error() {
+                            return Type::Int;
+                        }
+                        if is_nullable(&t) {
+                            let found_src = self.src(&expr.span);
+                            let needed = "Int".to_string();
+                            let err = make_error(self.sources, "KRV-E324", &expr.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+                            self.errors.push(err);
+                            return Type::Int;
+                        }
+                        if !matches!(t, Type::Int) {
+                            let fd = self.type_name(&t);
+                            let err = make_error(self.sources, "KRV-E317", &span, &fd, "Int", &[("op", "-"), ("found", &fd)]);
+                            self.errors.push(err);
+                        }
+                        Type::Int
+                    }
+                    UnOp::Not => {
+                        self.check_not_operand(expr);
+                        Type::Bool
+                    }
+                }
+            }
+            ExprKind::Binary { op, .. } => {
+                match op {
+                    BinOp::And | BinOp::Or => {
+                        self.check_cond_expr(e);
+                        return Type::Bool;
+                    }
+                    BinOp::Add => {
+                        let (t, cand) = self.check_add_node(e);
+                        if let Some(c) = cand {
+                            let err = make_error(self.sources, "KRV-E318", &c.span, &c.found, &c.needed, &[]);
+                            let edit = make_edit(self.sources, c.span.file, c.span.start, c.span.end, &c.needed);
+                            self.errors.push(with_fix(err, vec![edit]));
+                        }
+                        return t;
+                    }
+                    _ => {
+                        return self.check_binary_other(e);
+                    }
+                }
+            }
+            ExprKind::Index { base, index } => {
+                let bt = self.check_expr(base, None);
+                let it = self.check_expr(index, Some(&Type::Int));
+                if !matches!(it, Type::Int | Type::Error) {
+                    let fd = self.type_name(&it);
+                    let err = make_error(self.sources, "KRV-E320", &index.span, &fd, "Int", &[("found", &fd)]);
+                    self.errors.push(err);
+                }
+                if bt.is_error() {
+                    e.res = Res::Error;
+                    return Type::Error;
+                }
+                if let Type::Nullable(inner) = &bt {
+                    let found_src = self.src(&base.span);
+                    let needed = self.type_name(inner);
+                    let err = make_error(self.sources, "KRV-E324", &base.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+                    self.errors.push(err);
+                    e.res = Res::Error;
+                    return Type::Error;
+                }
+                match bt {
+                    Type::List(elem) => {
+                        e.res = Res::ListGet;
+                        return (*elem).clone();
+                    }
+                    Type::String => {
+                        e.res = Res::StrIndex;
+                        return Type::String;
+                    }
+                    other => {
+                        let fd = self.type_name(&other);
+                        let err = make_error(self.sources, "KRV-E321", &base.span, &fd, "[T] or String", &[("found", &fd)]);
+                        self.errors.push(err);
+                        e.res = Res::Error;
+                        return Type::Error;
+                    }
+                }
+            }
+            ExprKind::Field { .. } => Type::Error,
+            ExprKind::Call { .. } => Type::Error,
+            ExprKind::StructLit { name, name_span, fields } => {
+                let name_c = name.clone();
+                let found_ty = self.type_lookup(&name_c);
+                let Some(found_ty) = found_ty else {
+                    if let Some(imp) = self.find_import_with_item(&name_c, true) {
+                        emit_e103(self.sources, &self.infos[self.module], imp, &name_c, self.errors);
+                    } else {
+                        let err = make_error(self.sources, "KRV-E110", name_span, &name_c, "declared type", &[("type", &name_c)]);
+                        self.errors.push(err);
+                    }
+                    for (_, _, v) in fields.iter_mut() {
+                        self.check_expr(v, None);
+                    }
+                    e.res = Res::Error;
+                    return Type::Error;
+                };
+                let tid = match &found_ty {
+                    Type::Struct(id) => Some(*id),
+                    Type::HttpRequest => Some(HTTP_REQUEST_ID),
+                    Type::HttpResponse => Some(HTTP_RESPONSE_ID),
+                    _ => None,
+                };
+                let Some(tid) = tid else {
+                    let err = make_error(self.sources, "KRV-E334", name_span, &name_c, "struct type", &[("name", &name_c)]);
+                    self.errors.push(err);
+                    for (_, _, v) in fields.iter_mut() {
+                        self.check_expr(v, None);
+                    }
+                    e.res = Res::Error;
+                    return Type::Error;
+                };
+                let declared = self.type_defs[tid as usize].fields.clone();
+                let tname = self.type_defs[tid as usize].name.clone();
+                let order = self.check_lit_fields(&tname, &declared, fields, &span);
+                e.res = Res::StructLit { type_id: tid, order };
+                return found_ty;
+            }
+            ExprKind::VariantLit { ty, ty_span, variant, variant_span, payload } => {
+                let ty_c = ty.clone();
+                let variant_c = variant.clone();
+                let found_ty = self.type_lookup(&ty_c);
+                let Some(found_ty) = found_ty else {
+                    if let Some(imp) = self.find_import_with_item(&ty_c, true) {
+                        emit_e103(self.sources, &self.infos[self.module], imp, &ty_c, self.errors);
+                    } else {
+                        let err = make_error(self.sources, "KRV-E110", ty_span, &ty_c, "declared type", &[("type", &ty_c)]);
+                        self.errors.push(err);
+                    }
+                    if let VariantLitKind::Named(fs) = &mut payload.kind {
+                        for (_, _, v) in fs.iter_mut() {
+                            self.check_expr(v, None);
+                        }
+                    } else if let VariantLitKind::Tuple(es) = &mut payload.kind {
+                        for v in es.iter_mut() {
+                            self.check_expr(v, None);
+                        }
+                    }
+                    e.res = Res::Error;
+                    return Type::Error;
+                };
+                let tid = match &found_ty {
+                    Type::Union(id) => Some(*id),
+                    Type::Json => Some(JSON_TYPE_ID),
+                    _ => None,
+                };
+                let Some(tid) = tid else {
+                    let err = make_error(self.sources, "KRV-E312", variant_span, &variant_c, "declared variant with the right payload form", &[("variant", &variant_c), ("type", &ty_c)]);
+                    self.errors.push(err);
+                    if let VariantLitKind::Named(fs) = &mut payload.kind {
+                        for (_, _, v) in fs.iter_mut() {
+                            self.check_expr(v, None);
+                        }
+                    }
+                    e.res = Res::Error;
+                    return Type::Error;
+                };
+                let def = self.type_defs[tid as usize].clone();
+                let Some((vidx, vi)) = def.variant(&variant_c) else {
+                    let err = make_error(self.sources, "KRV-E312", variant_span, &variant_c, "declared variant with the right payload form", &[("variant", &variant_c), ("type", &def.name)]);
+                    self.errors.push(err);
+                    if let VariantLitKind::Named(fs) = &mut payload.kind {
+                        for (_, _, v) in fs.iter_mut() {
+                            self.check_expr(v, None);
+                        }
+                    }
+                    e.res = Res::Error;
+                    return Type::Error;
+                };
+                let vi = vi.clone();
+                if vi.payload != 2 {
+                    let err = make_error(self.sources, "KRV-E312", variant_span, &variant_c, "declared variant with the right payload form", &[("variant", &variant_c), ("type", &def.name)]);
+                    self.errors.push(err);
+                }
+                let tname = format!("{}.{}", def.name, vi.name);
+                let order = match &mut payload.kind {
+                    VariantLitKind::Named(fs) => self.check_lit_fields(&tname, &vi.fields, fs, &span),
+                    VariantLitKind::Tuple(es) => {
+                        for v in es.iter_mut() {
+                            self.check_expr(v, None);
+                        }
+                        Vec::new()
+                    }
+                    VariantLitKind::Unit => Vec::new(),
+                };
+                e.res = Res::VariantLit { type_id: tid, variant: vidx as i32, order };
+                return found_ty;
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                return self.check_match(&span, scrutinee, arms, true, expected);
+            }
+        };
+        ty
+    }
+
+    fn check_lit_fields(
+        &mut self,
+        tname: &str,
+        declared: &[(String, Type)],
+        fields: &mut Vec<(String, Span, Expr)>,
+        lit_span: &Span,
+    ) -> Vec<usize> {
+        let mut order: Vec<Option<usize>> = vec![None; declared.len()];
+        let mut seen: HashSet<String> = HashSet::new();
+        for (i, (fname, fspan, val)) in fields.iter_mut().enumerate() {
+            if let Some(pos) = declared.iter().position(|(n, _)| n == fname) {
+                if !seen.insert(fname.clone()) {
+                    let err = make_error(self.sources, "KRV-E311", fspan, fname, "one field", &[("field", fname.as_str()), ("type", tname)]);
+                    self.errors.push(err);
+                } else {
+                    order[pos] = Some(i);
+                }
+                let fty = declared[pos].1.clone();
+                let vt = self.check_expr(val, Some(&fty));
+                if !fits(&vt, &fty) && !vt.is_error() && !fty.is_error() {
+                    if is_nullable(&vt) && !is_nullable(&fty) {
+                        let found_src = self.src(&val.span);
+                        let nd = self.type_name(&fty);
+                        let err = make_error(self.sources, "KRV-E324", &val.span, &found_src, &nd, &[("found", &found_src), ("needed", &nd)]);
+                        self.errors.push(err);
+                    } else {
+                        let fd = self.type_name(&vt);
+                        let nd = self.type_name(&fty);
+                        let err = make_error(self.sources, "KRV-E301", &val.span, &fd, &nd, &[("name", fname.as_str()), ("needed", &nd), ("found", &fd)]);
+                        self.errors.push(err);
+                    }
+                }
+            } else {
+                let err = make_error(self.sources, "KRV-E309", fspan, fname, "existing field", &[("type", tname), ("field", fname)]);
+                self.errors.push(err);
+                self.check_expr(val, None);
+            }
+        }
+        for (pos, (fname, _)) in declared.iter().enumerate() {
+            if order[pos].is_none() {
+                let src = self.src(lit_span);
+                let trimmed = src.trim_end();
+                let needed = if let Some(brace) = trimmed.rfind('}') {
+                    let head = trimmed[..brace].trim_end();
+                    if head.ends_with('{') {
+                        format!("{} {}: value }}", head, fname)
+                    } else {
+                        format!("{}, {}: value }}", head, fname)
+                    }
+                } else {
+                    format!("{}", fname)
+                };
+                let err = make_error(self.sources, "KRV-E310", lit_span, &src, &needed, &[("field", fname.as_str()), ("type", tname)]);
+                self.errors.push(err);
+            }
+        }
+        order.into_iter().map(|o| o.unwrap_or(0)).collect()
+    }
+
+    fn check_add_node(&mut self, e: &mut Expr) -> (Type, Option<AddCandidate>) {
+        let (t, c) = self.check_add_node_inner(e);
+        e.ty = t.clone();
+        (t, c)
+    }
+
+    fn check_add_node_inner(&mut self, e: &mut Expr) -> (Type, Option<AddCandidate>) {
+        let (op, left, right) = match &mut e.kind {
+            ExprKind::Binary { op, left, right } => (*op, left, right),
+            _ => return (Type::Error, None),
+        };
+        let _ = op;
+        let (lt, lcand) = if matches!(left.kind, ExprKind::Binary { op: BinOp::Add, .. }) {
+            self.check_add_node(left)
+        } else {
+            let t = self.check_expr(left, None);
+            (t, None)
+        };
+        let rt = self.check_expr(right, None);
+        if lt.is_error() || rt.is_error() {
+            let res = if matches!(lt, Type::String) || matches!(rt, Type::String) { Type::String } else { Type::Int };
+            return (res, lcand);
+        }
+        if is_nullable(&lt) || is_nullable(&rt) {
+            let (bad, badty) = if is_nullable(&lt) { (&left.span, &lt) } else { (&right.span, &rt) };
+            let inner = unwrap_nullable(badty).unwrap();
+            let found_src = self.src(bad);
+            let needed = self.type_name(inner);
+            let err = make_error(self.sources, "KRV-E324", bad, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+            self.errors.push(err);
+            let _ = &lt;
+            return (Type::Error, lcand);
+        }
+        match (&lt, &rt) {
+            (Type::Int, Type::Int) => (Type::Int, lcand),
+            (Type::String, Type::String) => (Type::String, lcand),
+            (Type::String, Type::Int) | (Type::Int, Type::String) => {
+                let ltext = self.src(&left.span);
+                let rtext = self.src(&right.span);
+                let found = self.src(&e.span);
+                let needed = if matches!(lt, Type::String) {
+                    format!("{} + str.from_int({})", ltext, rtext)
+                } else {
+                    format!("str.from_int({}) + {}", ltext, rtext)
+                };
+                (Type::String, Some(AddCandidate { span: e.span.clone(), found, needed }))
+            }
+            (a, b) if matches!(a, Type::Int | Type::String) && matches!(b, Type::Int | Type::String) => (Type::Int, lcand),
+            (a, b) => {
+                let found = if matches!(a, Type::Int | Type::String) { self.type_name(b) } else { self.type_name(a) };
+                let err = make_error(self.sources, "KRV-E317", &e.span, &found, "two Ints or two Strings", &[("op", "+"), ("found", &found)]);
+                self.errors.push(err);
+                (Type::Error, lcand)
+            }
+        }
+    }
+
+    fn check_binary_other(&mut self, e: &mut Expr) -> Type {
+        let span = e.span.clone();
+        let (op, left, right) = match &mut e.kind {
+            ExprKind::Binary { op, left, right } => (*op, left, right),
+            _ => return Type::Error,
+        };
+        let lt = self.check_expr(left, None);
+        let rt = self.check_expr(right, None);
+        match op {
+            BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod => {
+                for (operand, t) in [(&*left, &lt), (&*right, &rt)] {
+                    if t.is_error() {
+                        continue;
+                    }
+                    if is_nullable(t) {
+                        let inner = unwrap_nullable(t).unwrap();
+                        let found_src = self.src(&operand.span);
+                        let needed = self.type_name(inner);
+                        let err = make_error(self.sources, "KRV-E324", &operand.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+                        self.errors.push(err);
+                    } else if !matches!(t, Type::Int) {
+                        let fd = self.type_name(t);
+                        let err = make_error(self.sources, "KRV-E317", &span, &fd, "two Ints", &[("op", op.text()), ("found", &fd)]);
+                        self.errors.push(err);
+                    }
+                }
+                Type::Int
+            }
+            BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                if lt.is_error() || rt.is_error() {
+                    return Type::Bool;
+                }
+                if is_nullable(&lt) {
+                    let inner = unwrap_nullable(&lt).unwrap();
+                    let found_src = self.src(&left.span);
+                    let needed = self.type_name(inner);
+                    let err = make_error(self.sources, "KRV-E324", &left.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+                    self.errors.push(err);
+                    return Type::Bool;
+                }
+                if is_nullable(&rt) {
+                    let inner = unwrap_nullable(&rt).unwrap();
+                    let found_src = self.src(&right.span);
+                    let needed = self.type_name(inner);
+                    let err = make_error(self.sources, "KRV-E324", &right.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+                    self.errors.push(err);
+                    return Type::Bool;
+                }
+                let ok = matches!((&lt, &rt), (Type::Int, Type::Int) | (Type::String, Type::String));
+                if !ok {
+                    let bad = if matches!(lt, Type::Int | Type::String) { &rt } else { &lt };
+                    let fd = self.type_name(bad);
+                    let err = make_error(self.sources, "KRV-E317", &span, &fd, "two Ints or two Strings", &[("op", op.text()), ("found", &fd)]);
+                    self.errors.push(err);
+                }
+                Type::Bool
+            }
+            BinOp::Eq | BinOp::Ne => {
+                if !lt.is_error() && !rt.is_error() && !eq_compatible(&lt, &rt) {
+                    let ld = self.type_name(&lt);
+                    let rd = self.type_name(&rt);
+                    let err = make_error(self.sources, "KRV-E319", &span, &ld, &rd, &[("left", &ld), ("right", &rd)]);
+                    self.errors.push(err);
+                }
+                Type::Bool
+            }
+            _ => Type::Error,
+        }
+    }
+
+    fn check_field_expr(&mut self, e: &mut Expr, base: &mut Expr, name: &str, member_span: &Span) -> Type {
+        let span = e.span.clone();
+        if let ExprKind::Name(bname) = &base.kind {
+            let bname_c = bname.clone();
+            if self.lookup_local(&bname_c).is_none() {
+                if let Some(t) = self.type_lookup(&bname_c) {
+                    if let Some(id) = type_id_of(&t) {
+                        if self.type_defs[id as usize].kind == TypeKind::Union {
+                            if let Some((vidx, vi)) = self.type_defs[id as usize].variant(name) {
+                                if vi.payload == 0 {
+                                    e.res = Res::VariantUnit(id, vidx as i32);
+                                    return t;
+                                }
+                            }
+                            let nc = name.to_string();
+                            let err = make_error(self.sources, "KRV-E312", member_span, &nc, "declared variant with the right payload form", &[("variant", &nc), ("type", &bname_c)]);
+                            self.errors.push(err);
+                            e.res = Res::Error;
+                            return Type::Error;
+                        }
+                    }
+                    let found = format!(".{}", name);
+                    let err = make_error(self.sources, "KRV-E307", member_span, &found, "existing field or method", &[("type", &bname_c), ("name", name)]);
+                    self.errors.push(err);
+                    e.res = Res::Error;
+                    return Type::Error;
+                }
+                if is_namespace(&bname_c) {
+                    let src = self.src(&span);
+                    let err = make_error(self.sources, "KRV-E330", &span, &src, "function name or constructor", &[("found", &src)]);
+                    self.errors.push(err);
+                    e.res = Res::Error;
+                    return Type::Error;
+                }
+            }
+        }
+        let bt = self.check_expr(base, None);
+        if bt.is_error() {
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        if let Type::Nullable(inner) = &bt {
+            let found_src = self.src(&base.span);
+            let needed = self.type_name(inner);
+            let err = make_error(self.sources, "KRV-E324", &base.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+            self.errors.push(err);
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        if matches!(bt, Type::String | Type::List(_) | Type::Map(_)) {
+            if name == "len" {
+                e.res = Res::Method("len".to_string());
+                return Type::Int;
+            }
+            if name == "length" {
+                let err = make_error(self.sources, "KRV-E308", member_span, ".length", ".len", &[]);
+                let edit = make_edit(self.sources, member_span.file, member_span.start, member_span.end, ".len");
+                self.errors.push(with_fix(err, vec![edit]));
+                e.res = Res::Error;
+                return Type::Int;
+            }
+            let td = self.type_name(&bt);
+            let found = format!(".{}", name);
+            let err = make_error(self.sources, "KRV-E307", member_span, &found, "existing field or method", &[("type", &td), ("name", name)]);
+            self.errors.push(err);
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        if let Some(id) = type_id_of(&bt) {
+            let def = self.type_defs[id as usize].clone();
+            if def.kind == TypeKind::Struct {
+                if let Some(idx) = def.fields.iter().position(|(f, _)| f == name) {
+                    let fty = def.fields[idx].1.clone();
+                    e.res = Res::FieldGet(idx as i32, false);
+                    return fty;
+                }
+            }
+            let td = self.type_name(&bt);
+            let found = format!(".{}", name);
+            let err = make_error(self.sources, "KRV-E307", member_span, &found, "existing field or method", &[("type", &td), ("name", name)]);
+            self.errors.push(err);
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        let td = self.type_name(&bt);
+        let found = format!(".{}", name);
+        let err = make_error(self.sources, "KRV-E307", member_span, &found, "existing field or method", &[("type", &td), ("name", name)]);
+        self.errors.push(err);
+        e.res = Res::Error;
+        Type::Error
+    }
+}
