@@ -1,0 +1,84 @@
+import { RunResult, run_program } from "../src/solution.kriv"
+
+fn ok_result(output: [String], vars: Map<Int>) -> RunResult {
+  return RunResult.Ok { output: output, vars: vars }
+}
+
+fn err_result(error: String, line: Int, output: [String], vars: Map<Int>) -> RunResult {
+  return RunResult.Err { error: error, line: line, output: output, vars: vars }
+}
+
+test "runs a program with declarations, assignment, and prints" {
+  let source = "let a = 2\nlet b = a * 3 + 1\nprint b\na = (0 - 7) / 2\nprint a"
+  expect run_program(source) == ok_result(["7", "-3"], { "a": -3, "b": 7 })
+}
+
+test "evaluates precedence, unary minus, and parentheses" {
+  let source = "print 1 + 2 * 3\nprint 10 - 2 - 3\nprint 8 / 4 / 2\nprint -2 * 3\nprint 2 * -3\nprint -(-5)\nprint -(2 + 3)\nprint 7 / 2\nprint (0 - 8) / 3"
+  expect run_program(source) == ok_result(["7", "5", "1", "-6", "-6", "5", "-5", "3", "-2"], {})
+}
+
+test "ignores comments and blank lines but counts them in line numbers" {
+  let ok_source = "# header\n\nlet x = 1 # inline\n   # another\nprint x"
+  expect run_program(ok_source) == ok_result(["1"], { "x": 1 })
+  let bad_source = "let x = 1\n# comment\n\nprint missing"
+  expect run_program(bad_source) == err_result("unknown variable", 4, [], { "x": 1 })
+}
+
+test "keeps state before a failing statement" {
+  let source = "print 1\nlet a = 10\nprint a\nlet b = a / (a - 10)\nprint b"
+  expect run_program(source) == err_result("division by zero", 4, ["1", "10"], { "a": 10 })
+  let assign = "let a = 10\nprint a\na = a / 0\nprint a"
+  expect run_program(assign) == err_result("division by zero", 3, ["10"], { "a": 10 })
+}
+
+test "rejects duplicate declarations" {
+  let source = "let x = 1\nprint x\nlet x = 2\nprint x"
+  expect run_program(source) == err_result("duplicate variable", 3, ["1"], { "x": 1 })
+}
+
+test "rejects unknown names" {
+  expect run_program("print y") == err_result("unknown variable", 1, [], {})
+  expect run_program("y = 1") == err_result("unknown variable", 1, [], {})
+  expect run_program("let a = 1\nprint a + b") == err_result("unknown variable", 2, [], { "a": 1 })
+}
+
+test "rejects syntax errors" {
+  expect run_program("let = 1") == err_result("syntax", 1, [], {})
+  expect run_program("let x =") == err_result("syntax", 1, [], {})
+  expect run_program("let x 1") == err_result("syntax", 1, [], {})
+  expect run_program("x") == err_result("syntax", 1, [], {})
+  expect run_program("print") == err_result("syntax", 1, [], {})
+  expect run_program("print 1 2") == err_result("syntax", 1, [], {})
+  expect run_program("let print = 1") == err_result("syntax", 1, [], {})
+  expect run_program("let let = 1") == err_result("syntax", 1, [], {})
+  expect run_program("let x = print + 1") == err_result("syntax", 1, [], {})
+  expect run_program("let x = 1.5") == err_result("syntax", 1, [], {})
+  expect run_program("print 1.5") == err_result("syntax", 1, [], {})
+  expect run_program("print 2(3)") == err_result("syntax", 1, [], {})
+  expect run_program("let 1x = 2") == err_result("syntax", 1, [], {})
+  expect run_program("let x = (1 + 2") == err_result("syntax", 1, [], {})
+  expect run_program("let x = 1)") == err_result("syntax", 1, [], {})
+  expect run_program("print 1 / / 2") == err_result("syntax", 1, [], {})
+  expect run_program("print 5 & 3") == err_result("syntax", 1, [], {})
+  expect run_program("Let x = 1") == err_result("syntax", 1, [], {})
+  expect run_program("PRINT 1") == err_result("syntax", 1, [], {})
+  expect run_program("x = ") == err_result("syntax", 1, [], {})
+  let multi = "let a = 1\nprint a\nprint 2 3"
+  expect run_program(multi) == err_result("syntax", 3, ["1"], { "a": 1 })
+}
+
+test "supports underscores, digits, and names starting with a keyword" {
+  let source = "let _a1 = 2\nlet printx = 3\nprint _a1 + printx"
+  expect run_program(source) == ok_result(["5"], { "_a1": 2, "printx": 3 })
+}
+
+test "allows tight spacing around equals and operators" {
+  let source = "let x=1+2\nx=x*2\nprint x"
+  expect run_program(source) == ok_result(["6"], { "x": 6 })
+}
+
+test "accepts empty programs" {
+  expect run_program("") == ok_result([], {})
+  expect run_program("# only a comment\n\n   \n") == ok_result([], {})
+}

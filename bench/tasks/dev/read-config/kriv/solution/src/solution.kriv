@@ -1,0 +1,68 @@
+type Config = { host: String, port: Int, debug: Bool }
+
+fn read_config(path: String) -> Config needs { fs } {
+  let text = fs.read_text(path)
+  if text == null {
+    return Config { host: "localhost", port: 8080, debug: false }
+  }
+  let parsed = json.parse(text)
+  if parsed == null {
+    fail "invalid config"
+  }
+  let host = "localhost"
+  let port = 8080
+  let debug = false
+  match parsed {
+    Json.Obj(obj) => {
+      if obj.has("host") {
+        let value = obj.get("host")
+        if value == null {
+          fail "invalid config"
+        }
+        match value {
+          Json.Str(host_text) => {
+            host = host_text
+          },
+          _ => {
+            fail "invalid config"
+          },
+        }
+      }
+      if obj.has("port") {
+        let value = obj.get("port")
+        if value == null {
+          fail "invalid config"
+        }
+        match value {
+          Json.Int(port_value) => {
+            if port_value < 1 or port_value > 65535 {
+              fail "invalid config"
+            }
+            port = port_value
+          },
+          _ => {
+            fail "invalid config"
+          },
+        }
+      }
+      if obj.has("debug") {
+        let value = obj.get("debug")
+        if value == null {
+          fail "invalid config"
+        }
+        match value {
+          Json.Bool(flag) => {
+            debug = flag
+          },
+          _ => {
+            fail "invalid config"
+          },
+        }
+      }
+    },
+    _ => {
+      fail "invalid config"
+    },
+  }
+  return Config { host: host, port: port, debug: debug }
+}

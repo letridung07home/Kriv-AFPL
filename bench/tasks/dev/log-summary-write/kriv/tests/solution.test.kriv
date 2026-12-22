@@ -1,0 +1,83 @@
+import { summarize_log } from "../src/solution.kriv"
+
+fn log_path() -> String {
+  return "logs/access.log"
+}
+
+fn out_path() -> String {
+  return "logs/summary.json"
+}
+
+test "counts levels and writes the exact summary text" {
+  fake.file(log_path(), "INFO started\nWARN slow request\nINFO done\n")
+  let summary = summarize_log(log_path(), out_path())
+  let expected: Map<Int> = { "INFO": 2, "WARN": 1, "ERROR": 0 }
+  expect summary == expected
+  expect summary.keys() == ["INFO", "WARN", "ERROR"]
+  expect fs.exists(out_path())
+  let written = fs.read_text(out_path())
+  if written == null {
+    fail "expected the summary file to exist"
+  }
+  expect written == "{\n  \"INFO\": 2,\n  \"WARN\": 1,\n  \"ERROR\": 0\n}\n"
+}
+
+test "counts ERROR lines and ignores blank lines" {
+  fake.file(log_path(), "\nERROR boom\n   \nERROR again\n\t\nINFO ok\n")
+  let summary = summarize_log(log_path(), out_path())
+  let expected: Map<Int> = { "INFO": 1, "WARN": 0, "ERROR": 2 }
+  expect summary == expected
+  let written = fs.read_text(out_path())
+  if written == null {
+    fail "expected the summary file to exist"
+  }
+  expect written == "{\n  \"INFO\": 1,\n  \"WARN\": 0,\n  \"ERROR\": 2\n}\n"
+}
+
+test "accepts tabs and extra spaces after the level" {
+  fake.file(log_path(), "INFO\tdone\nWARN    slow request\n")
+  let summary = summarize_log(log_path(), out_path())
+  let expected: Map<Int> = { "INFO": 1, "WARN": 1, "ERROR": 0 }
+  expect summary == expected
+}
+
+test "handles an empty log" {
+  fake.file(log_path(), "")
+  let summary = summarize_log(log_path(), out_path())
+  let expected: Map<Int> = { "INFO": 0, "WARN": 0, "ERROR": 0 }
+  expect summary == expected
+  let written = fs.read_text(out_path())
+  if written == null {
+    fail "expected the summary file to exist"
+  }
+  expect written == "{\n  \"INFO\": 0,\n  \"WARN\": 0,\n  \"ERROR\": 0\n}\n"
+}
+
+test "rejects a missing log without writing" {
+  expect_fail summarize_log(log_path(), out_path()), "log not found"
+  expect fs.exists(out_path()) == false
+}
+
+test "rejects invalid lines without writing" {
+  fake.file(log_path(), "DEBUG hi\n")
+  expect_fail summarize_log(log_path(), out_path()), "invalid log line"
+  expect fs.exists(out_path()) == false
+  fake.file(log_path(), "info hi\n")
+  expect_fail summarize_log(log_path(), out_path()), "invalid log line"
+  expect fs.exists(out_path()) == false
+  fake.file(log_path(), "INFO\n")
+  expect_fail summarize_log(log_path(), out_path()), "invalid log line"
+  expect fs.exists(out_path()) == false
+  fake.file(log_path(), "INFO   \n")
+  expect_fail summarize_log(log_path(), out_path()), "invalid log line"
+  expect fs.exists(out_path()) == false
+  fake.file(log_path(), " INFO hi\n")
+  expect_fail summarize_log(log_path(), out_path()), "invalid log line"
+  expect fs.exists(out_path()) == false
+  fake.file(log_path(), "WARN\t\n")
+  expect_fail summarize_log(log_path(), out_path()), "invalid log line"
+  expect fs.exists(out_path()) == false
+  fake.file(log_path(), "ERROR boom\nINFO\n")
+  expect_fail summarize_log(log_path(), out_path()), "invalid log line"
+  expect fs.exists(out_path()) == false
+}

@@ -1,0 +1,5 @@
+type Edge = { source: String, target: String }
+
+fn shortest_path(edges: [Edge], start: String, goal: String) -> Int {
+  return -1
+}

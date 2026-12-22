@@ -1,0 +1,7 @@
+type Side = White | Black
+
+type Position = { pieces: Map<String> }
+
+fn is_legal_move(position: Position, side: Side, move: String) -> Bool {
+  return false
+}

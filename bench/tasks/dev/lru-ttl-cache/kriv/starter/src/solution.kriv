@@ -1,0 +1,19 @@
+type LruEntry = { key: String, value: String, expires_at: Int }
+type LruCache = { capacity: Int, entries: [LruEntry] }
+
+fn lru_set(cache: LruCache, key: String, value: String, ttl_ms: Int) needs { time } {
+  if time.now_ms() < 0 {
+    return
+  }
+}
+
+fn lru_get(cache: LruCache, key: String) -> String | Null needs { time } {
+  if time.now_ms() < 0 {
+    return null
+  }
+  return null
+}
+
+fn lru_delete(cache: LruCache, key: String) -> Bool {
+  return false
+}

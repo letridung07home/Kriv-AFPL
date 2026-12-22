@@ -2,7 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyzeRun } from "./rounds.ts";
 import type { RoundRecord } from "./rounds.ts";
-import { classifyFailureCause, failureFromEvent, parseTscOutput } from "./classify.ts";
+import {
+  classifyFailureCause,
+  failuresFromKrivReport,
+  failureFromEvent,
+  parseKrivCompileErrors,
+  parseKrivTestReport,
+  parseTscOutput,
+} from "./classify.ts";
 import { computeMetrics, renderMarkdown, type TaskReport } from "./metrics.ts";
 import { normalizeBaseUrl } from "./agent-openai.ts";
 import type { Cause, CheckLogEntry } from "./types.ts";
@@ -374,6 +381,130 @@ test("renderMarkdown hides error classes that cost no rounds", () => {
   );
   assert.match(section, /test:assertion/);
   assert.doesNotMatch(section, /TS2345/);
+});
+
+test("parseKrivCompileErrors maps state, message, and fix edits", () => {
+  const output = JSON.stringify([
+    {
+      code: "KRV-E301",
+      file: "src/solution.kriv",
+      line: 4,
+      column: 19,
+      state: "no-fix",
+      message: "s has type String, found Int",
+      found: "Int",
+      needed: "String",
+    },
+    {
+      code: "KRV-E205",
+      file: "src/solution.kriv",
+      line: 3,
+      column: 31,
+      state: "fix",
+      message: "add lists time, but nothing in it needs time.",
+      fix: [{ file: "src/solution.kriv", line: 3, column: 30, old: " needs { time }", new: "" }],
+    },
+    {
+      code: "KRV-E318",
+      file: "src/solution.kriv",
+      line: 8,
+      column: 12,
+      state: "fix",
+      message: "+ joins Strings or adds Ints, not String and Int.",
+      fix: [
+        { file: "src/solution.kriv", line: 8, column: 12, old: "a + b", new: "a + str.from_int(b)" },
+      ],
+    },
+  ]);
+  const errors = parseKrivCompileErrors(output);
+  assert.equal(errors.length, 3);
+  assert.equal(errors[0].fixState, "no-fix");
+  assert.equal(errors[0].fix, undefined);
+  assert.equal(errors[1].fixState, "fix");
+  assert.equal(errors[1].fix, 'delete " needs { time }" at src/solution.kriv:3:30');
+  assert.equal(
+    errors[2].fix,
+    'replace "a + b" with "a + str.from_int(b)" at src/solution.kriv:8:12',
+  );
+  assert.deepEqual(parseKrivCompileErrors("[]"), []);
+  assert.deepEqual(parseKrivCompileErrors("not json"), []);
+});
+
+test("failuresFromKrivReport maps test codes to assertion and runtime classes", () => {
+  const report = parseKrivTestReport(
+    JSON.stringify({
+      ok: false,
+      tests: [
+        { name: "passes", file: "tests/solution.test.kriv", line: 2, status: "pass" },
+        {
+          name: "adds",
+          file: "tests/solution.test.kriv",
+          line: 5,
+          status: "fail",
+          failures: [
+            {
+              code: "KRV-T001",
+              message: "assertion failed",
+              line: 6,
+              expected: "5",
+              actual: "-1",
+              path: "[1]",
+            },
+          ],
+        },
+        {
+          name: "boom",
+          file: "tests/solution.test.kriv",
+          line: 9,
+          status: "fail",
+          failures: [
+            {
+              code: "KRV-T004",
+              message: "unexpected runtime failure",
+              line: 10,
+              actual: "KRV-R002: division by zero",
+              detail: "KRV-R002 division by zero; stack: boom",
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  assert.ok(report);
+  const failures = failuresFromKrivReport(report);
+  assert.equal(failures.length, 2);
+  assert.equal(failures[0].kind, "assertion");
+  assert.equal(failures[0].errorClass, "KRV-T001");
+  assert.equal(failures[0].expected, "5");
+  assert.equal(failures[0].actual, "-1");
+  assert.equal(failures[0].path, "[1]");
+  assert.equal(failures[0].stack, "tests/solution.test.kriv:6");
+  assert.equal(failures[1].kind, "runtime");
+  assert.equal(failures[1].errorClass, "KRV-R002");
+  assert.match(failures[1].message, /division by zero/);
+  assert.equal(classifyFailureCause(failures), "runtime-error");
+  assert.equal(parseKrivTestReport(""), null);
+});
+
+test("renderMarkdown labels the Kriv language baseline", () => {
+  const markdown = renderMarkdown({
+    meta: {
+      title: "k",
+      runId: "r",
+      suite: "dev",
+      language: "kriv",
+      agent: "a",
+      maxFixRounds: 4,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      collectedAt: "2026-01-01T00:00:01.000Z",
+      notes: [],
+    },
+    metrics: computeMetrics([makeTaskReport("a", {})]),
+    tasks: [makeTaskReport("a", {})],
+  });
+  assert.match(markdown, /Language baseline \| Kriv v0/);
+  assert.match(markdown, /Kriv baseline/);
+  assert.doesNotMatch(markdown, /TypeScript \(Node\.js 24/);
 });
 
 test("computeMetrics splits round cost across error classes", () => {

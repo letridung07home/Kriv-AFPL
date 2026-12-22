@@ -1,0 +1,52 @@
+import { rle_decode, rle_encode } from "../src/solution.kriv"
+
+fn repeat_text(ch: String, n: Int) -> String {
+  let out = ""
+  for _ in 0..n {
+    out = out + ch
+  }
+  return out
+}
+
+test "encodes runs with counts" {
+  expect rle_encode("aaabbc") == "a3b2c1"
+  expect rle_encode("a") == "a1"
+  expect rle_encode("") == ""
+}
+
+test "decodes runs" {
+  expect rle_decode("a3b2c1") == "aaabbc"
+  expect rle_decode("a1") == "a"
+  expect rle_decode("") == ""
+}
+
+test "handles long runs and spaces" {
+  let text = repeat_text("a", 120) + "  b"
+  let encoded = rle_encode(text)
+  expect encoded == "a120 2b1"
+  expect rle_decode(encoded) == text
+}
+
+test "round-trips mixed text" {
+  let text = "zzzyyxxwwvvuuttssrrqqppoonnmmllkkjjiihhggffeeddccbbaa"
+  expect rle_decode(rle_encode(text)) == text
+}
+
+test "rejects unsupported characters in encode" {
+  expect_fail rle_encode("a1"), "invalid input"
+  expect_fail rle_encode("a-b"), "invalid input"
+  expect_fail rle_encode("é"), "invalid input"
+}
+
+test "rejects invalid encodings in decode" {
+  expect_fail rle_decode("a"), "invalid input"
+  expect_fail rle_decode("3a"), "invalid input"
+  expect_fail rle_decode("a0"), "invalid input"
+  expect_fail rle_decode("a01"), "invalid input"
+  expect_fail rle_decode("a-1"), "invalid input"
+  expect_fail rle_decode("a1b"), "invalid input"
+  expect_fail rle_decode("1"), "invalid input"
+  expect_fail rle_decode("aa1"), "invalid input"
+  expect_fail rle_decode("a1 "), "invalid input"
+  expect_fail rle_decode("a1!"), "invalid input"
+}

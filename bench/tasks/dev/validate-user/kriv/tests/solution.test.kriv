@@ -1,0 +1,66 @@
+import { validate_user, UserInput } from "../src/solution.kriv"
+
+fn user(name: Json, email: Json, age: Json) -> UserInput {
+  return UserInput { name: name, email: email, age: age }
+}
+
+fn none() -> [String] {
+  return []
+}
+
+fn repeat_char(c: String, n: Int) -> String {
+  let out = ""
+  for _ in 0..n {
+    out = out + c
+  }
+  return out
+}
+
+test "accepts a valid record" {
+  expect validate_user(user(Json.Str("Ada Lovelace"), Json.Str("ada@example.com"), Json.Int(36))) == none()
+  expect validate_user(user(Json.Str("Bo"), Json.Str("a.b+c@sub.example.org"), Json.Int(0))) == none()
+  expect validate_user(user(Json.Str("X"), Json.Str("x@y.co"), Json.Int(150))) == none()
+}
+
+test "validates the name" {
+  expect validate_user(user(Json.Str(""), Json.Str("a@b.co"), Json.Int(20))) == ["name:invalid"]
+  expect validate_user(user(Json.Str("   "), Json.Str("a@b.co"), Json.Int(20))) == ["name:invalid"]
+  expect validate_user(user(Json.Int(42), Json.Str("a@b.co"), Json.Int(20))) == ["name:invalid"]
+  expect validate_user(user(Json.Null, Json.Str("a@b.co"), Json.Int(20))) == ["name:invalid"]
+  expect validate_user(user(Json.Str(repeat_char("x", 51)), Json.Str("a@b.co"), Json.Int(20))) == ["name:invalid"]
+  expect validate_user(user(Json.Str(repeat_char("x", 50)), Json.Str("a@b.co"), Json.Int(20))) == none()
+  expect validate_user(user(Json.Str("  Ada  "), Json.Str("a@b.co"), Json.Int(20))) == none()
+}
+
+test "validates the email" {
+  expect validate_user(user(Json.Str("Ada"), Json.Str(""), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("bad"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("@example.com"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("a@@b.co"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("a@b..co"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("a@.com"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("a@b."), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("a b@c.co"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str(" ada@b.co"), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Int(5), Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Null, Json.Int(20))) == ["email:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("x@y.co"), Json.Int(20))) == none()
+}
+
+test "validates the age" {
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example.com"), Json.Int(-1))) == ["age:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example.com"), Json.Int(151))) == ["age:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example.com"), Json.Bool(true))) == ["age:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example.com"), Json.Str("36"))) == ["age:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example.com"), Json.Null)) == ["age:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example.com"), Json.Int(0))) == none()
+  expect validate_user(user(Json.Str("Ada"), Json.Str("ada@example.com"), Json.Int(150))) == none()
+}
+
+test "returns errors in name, email, age order" {
+  expect validate_user(user(Json.Str(""), Json.Str("bad"), Json.Int(-1))) == ["name:invalid", "email:invalid", "age:invalid"]
+  expect validate_user(user(Json.Int(12), Json.Null, Json.Null)) == ["name:invalid", "email:invalid", "age:invalid"]
+  expect validate_user(user(Json.Str("Ada"), Json.Str("bad"), Json.Int(200))) == ["email:invalid", "age:invalid"]
+}

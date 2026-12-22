@@ -1,3 +1,5 @@
+export type Language = "typescript" | "kriv";
+
 export type Cause =
   | "compile-error-with-fix"
   | "compile-error-no-fix"
@@ -23,6 +25,7 @@ export interface TestFailure {
   expected?: unknown;
   actual?: unknown;
   operator?: string;
+  path?: string;
   stack?: string;
 }
 
@@ -75,6 +78,7 @@ export interface Task {
   config: TaskConfig;
   dir: string;
   spec: string;
+  language: Language;
 }
 
 export interface ManifestTask {
@@ -88,6 +92,7 @@ export interface Manifest {
   runId: string;
   title?: string;
   suite: string;
+  language?: Language;
   agent: string;
   model?: string;
   maxFixRounds: number;

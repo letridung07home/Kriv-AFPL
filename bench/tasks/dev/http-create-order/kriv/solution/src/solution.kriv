@@ -1,0 +1,77 @@
+type OrderLine = { sku: String, qty: Int }
+
+type CreateOrderResult = Ok { order_id: String } | Err { errors: [String] }
+
+fn create_order(lines: [OrderLine]) -> CreateOrderResult needs { http } {
+  let json_lines: [Json] = []
+  for line in lines {
+    json_lines.push(Json.Obj({ "sku": Json.Str(line.sku), "qty": Json.Int(line.qty) }))
+  }
+  let body_doc: Json = Json.Obj({ "lines": Json.Arr(json_lines) })
+  let headers: Map<String> = { "content-type": "application/json", "accept": "application/json" }
+  let response = http.request(HttpRequest { method: "POST", url: "https://api.example.test/orders", headers: headers, body: json.stringify(body_doc, 0) })
+  if response.status == 201 {
+    let parsed = json.parse(response.body)
+    if parsed == null {
+      fail "invalid order response"
+    }
+    match parsed {
+      Json.Obj(obj) => {
+        let raw_id = obj.get("orderId")
+        if raw_id == null {
+          fail "invalid order response"
+        }
+        match raw_id {
+          Json.Str(order_id) => {
+            return CreateOrderResult.Ok { order_id: order_id }
+          },
+          _ => {
+            fail "invalid order response"
+          },
+        }
+      },
+      _ => {
+        fail "invalid order response"
+      },
+    }
+    fail "invalid order response"
+  }
+  if response.status == 422 {
+    let parsed = json.parse(response.body)
+    if parsed == null {
+      fail "invalid error response"
+    }
+    match parsed {
+      Json.Obj(obj) => {
+        let raw_errors = obj.get("errors")
+        if raw_errors == null {
+          fail "invalid error response"
+        }
+        match raw_errors {
+          Json.Arr(items) => {
+            let errors: [String] = []
+            for item in items {
+              match item {
+                Json.Str(text) => {
+                  errors.push(text)
+                },
+                _ => {
+                  fail "invalid error response"
+                },
+              }
+            }
+            return CreateOrderResult.Err { errors: errors }
+          },
+          _ => {
+            fail "invalid error response"
+          },
+        }
+      },
+      _ => {
+        fail "invalid error response"
+      },
+    }
+    fail "invalid error response"
+  }
+  fail "http " + str.from_int(response.status)
+}

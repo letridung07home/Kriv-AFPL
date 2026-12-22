@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Manifest, ManifestTask, Task } from "./types.ts";
+import type { Language, Manifest, ManifestTask, Task } from "./types.ts";
 import { benchRoot, listFiles, toPosix } from "./tasks.ts";
 import { prepareWorkspace, taskMarkdown } from "./workspace.ts";
 import { performLoggedCheck, readCheckLog } from "./checker.ts";
@@ -240,14 +240,20 @@ export async function runOpenAiTask(
   const maxFixRounds = options.maxFixRounds;
   const maxSteps = options.maxSteps ?? 30;
   const maxChecks = maxFixRounds + 1;
-  const reference = readFileSync(path.join(benchRoot(), "reference", "typescript.md"), "utf8");
+  const isKriv = task.language === "kriv";
+  const solutionPath = isKriv ? "src/solution.kriv" : "src/solution.ts";
+  const referenceFile = isKriv ? "kriv.md" : "typescript.md";
+  const languageRule = isKriv
+    ? "- Do not define fn main(). Tests call your functions directly.\n"
+    : "";
+  const reference = readFileSync(path.join(benchRoot(), "reference", referenceFile), "utf8");
   const systemPrompt = `You are a coding agent. You solve one programming task in one workspace.
 
 Use the tools to inspect files, write the solution, and check it.
 Rules:
-- Write the solution in src/solution.ts. You may add helper files under src/.
+- Write the solution in ${solutionPath}. You may add helper files under src/.
 - Do not edit tests. run_check restores tests before every run.
-- Check your work only with run_check. It compiles and tests the workspace.
+${languageRule}- Check your work only with run_check. It compiles and tests the workspace.
 - You may call run_check at most ${maxChecks} times: the first draft plus up to ${maxFixRounds} fix rounds.
 - Stop as soon as run_check reports PASS. Then reply with a short final message and no tool calls.
 - If run_check says the check limit is reached, stop and reply with the failure.
@@ -266,7 +272,7 @@ ${reference}
     { role: "system", content: systemPrompt },
     {
       role: "user",
-      content: `Solve the task "${task.config.title}". Read SPEC.md and src/solution.ts first, then write src/solution.ts and call run_check.`,
+      content: `Solve the task "${task.config.title}". Read SPEC.md and ${solutionPath} first, then write ${solutionPath} and call run_check.`,
     },
   ];
 
@@ -382,6 +388,7 @@ ${reference}
 
 export interface OpenAiSuiteOptions {
   suite: string;
+  language?: Language;
   runId: string;
   title?: string;
   workDir: string;
@@ -397,6 +404,7 @@ export async function runOpenAiSuite(
   options: OpenAiSuiteOptions,
 ): Promise<BenchSummary> {
   const config = loadOpenAiConfig();
+  const language: Language = options.language ?? "typescript";
   const manifestPath = path.join(options.workDir, "manifest.json");
   mkdirSync(options.workDir, { recursive: true });
   const priorTasks = new Map<string, ManifestTask>();
@@ -418,6 +426,9 @@ export async function runOpenAiSuite(
     if (priorManifest.suite !== options.suite) {
       mismatches.push(`suite ${priorManifest.suite} != ${options.suite}`);
     }
+    if ((priorManifest.language ?? "typescript") !== language) {
+      mismatches.push(`language ${priorManifest.language ?? "typescript"} != ${language}`);
+    }
     if ((priorManifest.model ?? "") !== config.model) {
       mismatches.push(`model ${priorManifest.model ?? "(none)"} != ${config.model}`);
     }
@@ -434,6 +445,7 @@ export async function runOpenAiSuite(
     runId: options.runId,
     title: options.title ?? priorManifest?.title,
     suite: options.suite,
+    language,
     agent: "openai-compatible",
     model: config.model,
     maxFixRounds: options.maxFixRounds,

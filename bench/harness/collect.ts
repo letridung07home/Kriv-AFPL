@@ -104,7 +104,7 @@ export async function collectRun(
         `Workspace for task ${manifestTask.id} is missing: ${manifestTask.workspace}`,
       );
     }
-    const task = loadTask(manifestTask.taskDir);
+    const task = loadTask(manifestTask.taskDir, manifest.language ?? "typescript");
     const report = await collectTaskReport(task, manifestTask.workspace, manifestTask.preparedAt);
     tasks.push(report);
     console.log(
@@ -113,10 +113,15 @@ export async function collectRun(
       } checks=${report.checks} final=${report.finalCause ?? "pass"}`,
     );
   }
+  const metaLanguage = manifest.language ?? "typescript";
   const meta: ReportMeta = {
-    title: options.title ?? manifest.title ?? `Kriv M0 baseline report - ${manifest.suite}`,
+    title:
+      options.title ??
+      manifest.title ??
+      `Kriv ${metaLanguage === "kriv" ? "baseline" : "M0 baseline"} report - ${manifest.suite}`,
     runId: manifest.runId,
     suite: manifest.suite,
+    language: metaLanguage,
     agent: manifest.agent,
     model: manifest.model,
     maxFixRounds: manifest.maxFixRounds,
