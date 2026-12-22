@@ -1,0 +1,25 @@
+fn rotate_right(matrix: [[Int]]) -> [[Int]] {
+  let rows = matrix.len
+  if rows == 0 {
+    return []
+  }
+  let cols = matrix[0].len
+  for r in 0..rows {
+    if matrix[r].len != cols {
+      fail "invalid matrix"
+    }
+  }
+  let out: [[Int]] = []
+  if cols == 0 {
+    return out
+  }
+  for c in 0..cols {
+    let row: [Int] = []
+    for k in 0..rows {
+      let r = rows - 1 - k
+      row.push(matrix[r][c])
+    }
+    out.push(row)
+  }
+  return out
+}

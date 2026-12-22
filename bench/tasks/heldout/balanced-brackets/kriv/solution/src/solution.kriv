@@ -1,0 +1,31 @@
+fn is_balanced(text: String) -> Bool {
+  let stack: [String] = []
+  for i in 0..text.len {
+    let ch = text[i]
+    if ch == " " or ch == "\t" or ch == "\n" or ch == "\r" {
+      continue
+    }
+    if ch == "(" or ch == "[" or ch == "{" {
+      stack.push(ch)
+      continue
+    }
+    if ch == ")" or ch == "]" or ch == "}" {
+      if stack.len == 0 {
+        return false
+      }
+      let top = stack.pop()
+      if ch == ")" and top != "(" {
+        return false
+      }
+      if ch == "]" and top != "[" {
+        return false
+      }
+      if ch == "}" and top != "{" {
+        return false
+      }
+      continue
+    }
+    return false
+  }
+  return stack.len == 0
+}

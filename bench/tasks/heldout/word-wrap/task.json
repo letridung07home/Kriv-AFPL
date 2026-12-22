@@ -1,0 +1,6 @@
+{
+  "id": "word-wrap",
+  "title": "Wrap words to a line width",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

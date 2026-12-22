@@ -1,0 +1,65 @@
+import { Edge, topo_sort } from "../src/solution.kriv"
+
+fn edge(from_node: Int, to_node: Int) -> Edge {
+  return Edge { from_node: from_node, to_node: to_node }
+}
+
+test "orders a simple graph" {
+  let edges: [Edge] = [edge(0, 1), edge(0, 2), edge(1, 3), edge(2, 3)]
+  let result = topo_sort(4, edges)
+  if result == null {
+    fail "expected an order"
+  }
+  expect result == [0, 1, 2, 3]
+}
+
+test "breaks ties by smallest node" {
+  let edges: [Edge] = [edge(3, 1), edge(2, 0)]
+  let result = topo_sort(4, edges)
+  if result == null {
+    fail "expected an order"
+  }
+  expect result == [2, 0, 3, 1]
+}
+
+test "ignores duplicate edges" {
+  let edges: [Edge] = [edge(0, 2), edge(0, 2), edge(1, 2)]
+  let result = topo_sort(3, edges)
+  if result == null {
+    fail "expected an order"
+  }
+  expect result == [0, 1, 2]
+}
+
+test "returns null on a cycle" {
+  let pair: [Edge] = [edge(0, 1), edge(1, 0)]
+  expect topo_sort(2, pair) == null
+  let self_loop: [Edge] = [edge(2, 2)]
+  expect topo_sort(3, self_loop) == null
+  let triangle: [Edge] = [edge(0, 1), edge(1, 2), edge(2, 0)]
+  expect topo_sort(3, triangle) == null
+}
+
+test "handles empty graphs and invalid input" {
+  let no_edges: [Edge] = []
+  let empty_expected: [Int] = []
+  let empty_result = topo_sort(0, no_edges)
+  if empty_result == null {
+    fail "expected an order"
+  }
+  expect empty_result == empty_expected
+  let plain = topo_sort(3, no_edges)
+  if plain == null {
+    fail "expected an order"
+  }
+  expect plain == [0, 1, 2]
+  expect_fail topo_sort(0 - 1, no_edges), "invalid n"
+  let too_high: [Edge] = [edge(3, 0)]
+  expect_fail topo_sort(3, too_high), "invalid edge"
+  let negative: [Edge] = [edge(0 - 1, 0)]
+  expect_fail topo_sort(3, negative), "invalid edge"
+  let target_high: [Edge] = [edge(0, 3)]
+  expect_fail topo_sort(3, target_high), "invalid edge"
+  let target_negative: [Edge] = [edge(0, 0 - 1)]
+  expect_fail topo_sort(3, target_negative), "invalid edge"
+}

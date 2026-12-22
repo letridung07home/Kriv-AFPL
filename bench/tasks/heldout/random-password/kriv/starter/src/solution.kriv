@@ -1,0 +1,3 @@
+fn generate_password(length: Int) -> String {
+  return ""
+}

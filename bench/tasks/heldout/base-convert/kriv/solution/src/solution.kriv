@@ -1,0 +1,48 @@
+fn digit_value(ch: String) -> Int {
+  let digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  return digits.index_of(ch.to_upper())
+}
+
+fn convert_base(text: String, from_base: Int, to_base: Int) -> String {
+  if from_base < 2 or from_base > 36 or to_base < 2 or to_base > 36 {
+    fail "invalid base"
+  }
+  if text.len == 0 {
+    fail "invalid digits"
+  }
+  let index = 0
+  let negative = false
+  if text[0] == "-" {
+    negative = true
+    index = 1
+  }
+  if index >= text.len {
+    fail "invalid digits"
+  }
+  let value = 0
+  for i in index..text.len {
+    let digit = digit_value(text[i])
+    if digit < 0 or digit >= from_base {
+      fail "invalid digits"
+    }
+    value = value * from_base + digit
+  }
+  if value == 0 {
+    return "0"
+  }
+  let digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  let out = ""
+  let rest = value
+  for _ in 0..70 {
+    if rest <= 0 {
+      break
+    }
+    let d = rest % to_base
+    out = digits[d] + out
+    rest = rest / to_base
+  }
+  if negative {
+    return "-" + out
+  }
+  return out
+}

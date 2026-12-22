@@ -1,0 +1,16 @@
+fn next_generation(grid: [[Int]]) -> [[Int]] {
+  if grid.len == 0 {
+    let empty: [[Int]] = []
+    return empty
+  }
+  let width = grid[0].len
+  let out: [[Int]] = []
+  for _ in grid {
+    let row: [Int] = []
+    for _ in 0..width {
+      row.push(0)
+    }
+    out.push(row)
+  }
+  return out
+}

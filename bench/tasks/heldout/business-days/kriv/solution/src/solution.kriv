@@ -1,0 +1,147 @@
+type DateParts = { year: Int, month: Int, day: Int }
+
+fn is_leap_year(year: Int) -> Bool {
+  return (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
+}
+
+fn days_in_month(year: Int, month: Int) -> Int {
+  if month == 2 {
+    if is_leap_year(year) {
+      return 29
+    }
+    return 28
+  }
+  if month == 4 or month == 6 or month == 9 or month == 11 {
+    return 30
+  }
+  return 31
+}
+
+fn all_digits(text: String) -> Bool {
+  if text.len == 0 {
+    return false
+  }
+  for i in 0..text.len {
+    if not "0123456789".contains(text[i]) {
+      return false
+    }
+  }
+  return true
+}
+
+fn pad2(n: Int) -> String {
+  let text = str.from_int(n)
+  if text.len == 1 {
+    return "0" + text
+  }
+  return text
+}
+
+fn pad4(n: Int) -> String {
+  let text = str.from_int(n)
+  if text.len == 1 {
+    return "000" + text
+  }
+  if text.len == 2 {
+    return "00" + text
+  }
+  if text.len == 3 {
+    return "0" + text
+  }
+  return text
+}
+
+fn days_from_civil(year: Int, month: Int, day: Int) -> Int {
+  let y = year
+  if month <= 2 {
+    y = year - 1
+  }
+  let era = y / 400
+  let yoe = y - era * 400
+  let mp = month + 9
+  if month > 2 {
+    mp = month - 3
+  }
+  let doy = (153 * mp + 2) / 5 + day - 1
+  let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+  return era * 146097 + doe - 719468
+}
+
+fn civil_from_days(serial: Int) -> DateParts {
+  let z = serial + 719468
+  let era = z / 146097
+  let doe = z - era * 146097
+  let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+  let y = yoe + era * 400
+  let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+  let mp = (5 * doy + 2) / 153
+  let day = doy - (153 * mp + 2) / 5 + 1
+  let month = mp + 3
+  if mp >= 10 {
+    month = mp - 9
+  }
+  let year = y
+  if month <= 2 {
+    year = y + 1
+  }
+  return DateParts { year: year, month: month, day: day }
+}
+
+fn add_business_days(date: String, days: Int) -> String {
+  if date.len != 10 {
+    fail "invalid date"
+  }
+  if date[4] != "-" or date[7] != "-" {
+    fail "invalid date"
+  }
+  let year_text = date.slice(0, 4)
+  let month_text = date.slice(5, 7)
+  let day_text = date.slice(8, 10)
+  if not all_digits(year_text) or not all_digits(month_text) or not all_digits(day_text) {
+    fail "invalid date"
+  }
+  let year = str.parse_int(year_text)
+  let month = str.parse_int(month_text)
+  let day = str.parse_int(day_text)
+  if year == null {
+    fail "invalid date"
+  }
+  if month == null {
+    fail "invalid date"
+  }
+  if day == null {
+    fail "invalid date"
+  }
+  if year < 1 or year > 9999 {
+    fail "invalid date"
+  }
+  if month < 1 or month > 12 {
+    fail "invalid date"
+  }
+  if day < 1 or day > days_in_month(year, month) {
+    fail "invalid date"
+  }
+  if days < 0 {
+    fail "invalid days"
+  }
+  if days == 0 {
+    return date
+  }
+  let serial = days_from_civil(year, month, day)
+  let added = 0
+  for _ in 0..days * 2 + 7 {
+    if added == days {
+      break
+    }
+    serial = serial + 1
+    let weekday = serial % 7
+    if weekday < 0 {
+      weekday = weekday + 7
+    }
+    if weekday != 2 and weekday != 3 {
+      added = added + 1
+    }
+  }
+  let result = civil_from_days(serial)
+  return pad4(result.year) + "-" + pad2(result.month) + "-" + pad2(result.day)
+}

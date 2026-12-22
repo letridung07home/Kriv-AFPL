@@ -215,7 +215,7 @@ fn spec_command_prints_reference_and_generated_tables() {
             assert!(text.contains(line), "kriv spec is missing stdlib line: {}", line);
         }
     }
-    assert_eq!(sig_count, 53, "expected 53 stdlib signatures");
+    assert_eq!(sig_count, 54, "expected 54 stdlib signatures");
 
     let errors = fs::read_to_string(root.join("spec/errors.md")).expect("errors");
     let mut code_count = 0;

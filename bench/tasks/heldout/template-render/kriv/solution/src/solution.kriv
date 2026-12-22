@@ -1,0 +1,57 @@
+fn is_name_start(ch: String) -> Bool {
+  return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_".contains(ch)
+}
+
+fn is_name_char(ch: String) -> Bool {
+  return is_name_start(ch) or "0123456789".contains(ch)
+}
+
+fn render_template(template: String, values: Map<String>) -> String {
+  let out = ""
+  let i = 0
+  let n = template.len
+  for _ in 0..n + 1 {
+    if i >= n {
+      break
+    }
+    let ch = template[i]
+    if ch == "{" and i + 1 < n and template[i + 1] == "{" {
+      let close = -1
+      let start = i + 2
+      for j in start..n {
+        if j + 1 < n and template[j] == "}" and template[j + 1] == "}" {
+          close = j
+          break
+        }
+      }
+      if close < 0 {
+        fail "invalid template"
+      }
+      let name = template.slice(start, close)
+      if name.len == 0 {
+        fail "invalid template"
+      }
+      if not is_name_start(name[0]) {
+        fail "invalid template"
+      }
+      for k in 1..name.len {
+        if not is_name_char(name[k]) {
+          fail "invalid template"
+        }
+      }
+      if not values.has(name) {
+        fail "missing value: " + name
+      }
+      let value = values.get(name)
+      if value == null {
+        fail "missing value: " + name
+      }
+      out = out + value
+      i = close + 2
+    } else {
+      out = out + ch
+      i = i + 1
+    }
+  }
+  return out
+}

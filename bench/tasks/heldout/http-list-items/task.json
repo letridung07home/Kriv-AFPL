@@ -1,0 +1,6 @@
+{
+  "id": "http-list-items",
+  "title": "Fetch all items from a paginated API",
+  "difficulty": "hard",
+  "needs": ["http"]
+}
