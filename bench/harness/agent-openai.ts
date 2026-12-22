@@ -235,7 +235,7 @@ export async function runOpenAiTask(
   workspace: string,
   logPath: string,
   config: OpenAiConfig,
-  options: { maxFixRounds: number; maxSteps?: number },
+  options: { maxFixRounds: number; maxSteps?: number; noFix?: boolean },
 ): Promise<OpenAiTaskOutcome> {
   const maxFixRounds = options.maxFixRounds;
   const maxSteps = options.maxSteps ?? 30;
@@ -353,13 +353,10 @@ ${reference}
           writeFileSync(abs, content, "utf8");
           output = `Wrote ${content.length} bytes to ${rel}`;
         } else if (name === "run_check") {
-          const outcome = await performLoggedCheck(
-            task,
-            workspace,
-            logPath,
-            maxFixRounds,
-            benchRoot(),
-          );
+          const outcome = await performLoggedCheck(task, workspace, logPath, maxFixRounds, {
+            benchRootDir: benchRoot(),
+            noFix: options.noFix,
+          });
           output = outcome.message;
           if (outcome.entry?.pass) passed = true;
         } else {
@@ -393,6 +390,7 @@ export interface ManifestExpectations {
   model: string;
   reasoningEffort: string | null;
   concurrency: number;
+  noFix: boolean;
   maxFixRounds: number;
 }
 
@@ -421,6 +419,9 @@ export function manifestMismatches(prior: Manifest, current: ManifestExpectation
   if (prior.concurrency !== undefined && prior.concurrency !== current.concurrency) {
     mismatches.push(`concurrency ${prior.concurrency} != ${current.concurrency}`);
   }
+  if ((prior.noFix ?? false) !== current.noFix) {
+    mismatches.push(`noFix ${prior.noFix ?? false} != ${current.noFix}`);
+  }
   return mismatches;
 }
 
@@ -435,6 +436,7 @@ export interface OpenAiSuiteOptions {
   notes?: string[];
   maxSteps?: number;
   concurrency?: number;
+  noFix?: boolean;
 }
 
 export async function runOpenAiSuite(
@@ -446,6 +448,7 @@ export async function runOpenAiSuite(
   const requestedWorkers =
     Number.isInteger(options.concurrency) && (options.concurrency ?? 1) > 0 ? options.concurrency! : 1;
   const reasoningEffort = config.reasoningEffort ?? null;
+  const noFix = options.noFix === true;
   const manifestPath = path.join(options.workDir, "manifest.json");
   mkdirSync(options.workDir, { recursive: true });
   const priorTasks = new Map<string, ManifestTask>();
@@ -467,6 +470,7 @@ export async function runOpenAiSuite(
       model: config.model,
       reasoningEffort,
       concurrency: requestedWorkers,
+      noFix,
       maxFixRounds: options.maxFixRounds,
     });
     if (mismatches.length > 0) {
@@ -484,6 +488,7 @@ export async function runOpenAiSuite(
     model: config.model,
     reasoningEffort,
     concurrency: requestedWorkers,
+    noFix,
     maxFixRounds: options.maxFixRounds,
     createdAt: priorManifest?.createdAt ?? new Date().toISOString(),
     notes:
@@ -512,7 +517,7 @@ export async function runOpenAiSuite(
         return;
       }
     }
-    prepareWorkspace(task, workspace, options.maxFixRounds);
+    prepareWorkspace(task, workspace, options.maxFixRounds, { noFix });
     const meta = JSON.parse(
       readFileSync(path.join(workspace, ".bench", "meta.json"), "utf8"),
     ) as { preparedAt: string };
@@ -530,6 +535,7 @@ export async function runOpenAiSuite(
       outcome = await runOpenAiTask(task, workspace, logPath, config, {
         maxFixRounds: options.maxFixRounds,
         maxSteps: options.maxSteps,
+        noFix,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

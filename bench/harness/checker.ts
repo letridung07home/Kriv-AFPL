@@ -19,6 +19,7 @@ import {
   parseKrivCompileErrors,
   parseKrivTestReport,
   parseTscOutput,
+  stripKrivFixes,
   syntheticRuntimeFailure,
   type ReporterReport,
 } from "./classify.ts";
@@ -230,6 +231,7 @@ async function executeKrivCheck(
   startedAt: number,
   testsRestored: boolean,
   root: string,
+  noFix: boolean,
 ): Promise<ExecutedCheck> {
   const srcRel = listFiles(path.join(workspaceDir, "src"))
     .filter((f) => f.endsWith(".kriv"))
@@ -297,10 +299,11 @@ async function executeKrivCheck(
         },
       ];
     }
+    if (noFix) errors = stripKrivFixes(errors);
     compile = {
       ok: proc.code === 0 && !proc.timedOut && errors.length === 0,
       errors,
-      rawOutput: raw,
+      rawOutput: noFix && errors.length > 0 ? JSON.stringify(errors) : raw,
       durationMs: proc.durationMs,
     };
   }
@@ -400,10 +403,21 @@ async function executeKrivCheck(
   return { result, solutionHash: solutionHash(workspaceDir), testsRestored };
 }
 
+function workspaceNoFix(workspaceDir: string): boolean {
+  const metaPath = path.join(workspaceDir, ".bench", "meta.json");
+  if (!existsSync(metaPath)) return false;
+  try {
+    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as { noFix?: unknown };
+    return meta.noFix === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function executeCheck(
   task: Task,
   workspaceDir: string,
-  options: { benchRoot?: string; checkNumber?: number } = {},
+  options: { benchRoot?: string; checkNumber?: number; noFix?: boolean } = {},
 ): Promise<ExecutedCheck> {
   const root = options.benchRoot ?? benchRoot();
   const checkNumber = options.checkNumber ?? 0;
@@ -411,7 +425,16 @@ export async function executeCheck(
   mkdirSync(path.join(workspaceDir, ".bench"), { recursive: true });
   const testsRestored = restoreTests(task, workspaceDir);
   if (task.language === "kriv") {
-    return executeKrivCheck(task, workspaceDir, checkNumber, startedAt, testsRestored, root);
+    const noFix = options.noFix ?? workspaceNoFix(workspaceDir);
+    return executeKrivCheck(
+      task,
+      workspaceDir,
+      checkNumber,
+      startedAt,
+      testsRestored,
+      root,
+      noFix,
+    );
   }
 
   const srcDir = path.join(workspaceDir, "src");
@@ -647,7 +670,7 @@ export async function performLoggedCheck(
   workspaceDir: string,
   logPath: string,
   maxFixRounds: number,
-  benchRootDir?: string,
+  options: { benchRootDir?: string; noFix?: boolean } = {},
 ): Promise<LoggedCheckOutcome> {
   const existing = readCheckLog(logPath);
   if (existing.some((e) => e.pass)) {
@@ -668,8 +691,9 @@ export async function performLoggedCheck(
   }
   const checkNumber = existing.length + 1;
   const executed = await executeCheck(task, workspaceDir, {
-    benchRoot: benchRootDir,
+    benchRoot: options.benchRootDir,
     checkNumber,
+    noFix: options.noFix,
   });
   const entry: CheckLogEntry = {
     ...executed.result,

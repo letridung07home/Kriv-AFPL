@@ -1,6 +1,6 @@
 # M5 decisions: Kriv and TypeScript dev-set baselines at one fixed setting
 
-Status: **M5 in progress** (2026-12-22). The 25 dev tasks have Kriv v0 task files. Both dev-set baselines now use one model and one fixed reasoning setting: `hy4-flash` via the project hosted endpoint with `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4. Still open for M5: the held-out set, the no-fix comparison, and the final short report.
+Status: **M5 in progress** (2026-12-22). The 25 dev tasks have Kriv v0 task files. Both dev-set baselines now use one model and one fixed reasoning setting: `hy4-flash` via the project hosted endpoint with `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4. The no-fix comparison is done: with the offered fix patches removed, Kriv keeps the same one-try rate (56.0%) and its final pass drops from 92.0% to 88.0%. Still open for M5: the held-out set and the final short report.
 
 ## Outputs
 
@@ -8,17 +8,18 @@ Status: **M5 in progress** (2026-12-22). The 25 dev tasks have Kriv v0 task file
 | --- | --- | --- |
 | Kriv task files for the dev set | `bench/tasks/dev/<id>/kriv/` | 25 tasks, 100 files: `spec.md`, `starter/src/solution.kriv`, `tests/solution.test.kriv`, `solution/src/solution.kriv` |
 | Kriv reference given to the agent | [bench/reference/kriv.md](../bench/reference/kriv.md) | Bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md` (15,720 characters) |
-| Harness Kriv support | `bench/cli.ts`, `bench/harness/` | `--lang kriv` on `validate`, `prepare`, `run`; Kriv checker (`kriv check --json`, `kriv test --json`); `state`/`fix` feedback; run manifest and report header record `reasoningEffort` and `concurrency`; 18/18 harness unit tests |
+| Harness Kriv support | `bench/cli.ts`, `bench/harness/` | `--lang kriv` on `validate`, `prepare`, `run`; Kriv checker (`kriv check --json`, `kriv test --json`); `state`/`fix` feedback; `--no-fix` mode removes the offered safe-fix patch from compile feedback; run manifest and report header record `reasoningEffort`, `concurrency`, and the fix-patch mode; 21/21 harness unit tests |
 | Validation | `node cli.ts validate --suite dev --lang kriv` | 25/25 Kriv tasks valid; TypeScript validation still 25/25 |
 | Compiler fix found during the first baseline attempt | `kriv/compiler/src/codegen.rs`, `kriv/compiler/tests/m2.rs` | `else if` condition temporaries stay in scope; regression test added (m2 has 14 tests) |
 | TypeScript baseline report | [baseline-typescript-hy4-flash-nothinking.md](../bench/results/baseline-typescript-hy4-flash-nothinking.md), `baseline-typescript-hy4-flash-nothinking.json` | One-try rate 96.0% (24/25), final pass 96.0% (24/25), mean fix rounds 0.32, first draft pass 80.0% (20/25) |
 | Kriv baseline report | [baseline-kriv-hy4-flash-nothinking.md](../bench/results/baseline-kriv-hy4-flash-nothinking.md), `baseline-kriv-hy4-flash-nothinking.json` | One-try rate 56.0% (14/25), final pass 92.0% (23/25), mean fix rounds 1.36, fix success rate 41.2% (14/34) |
+| Kriv no-fix comparison report | [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md), `baseline-kriv-hy4-flash-nothinking-nofix.json` | One-try rate 56.0% (14/25), final pass 88.0% (22/25), mean fix rounds 1.60, fix success rate 45.0% (18/40) |
 
 ## Report set and reasoning setting
 
-All M5 reports use `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, and concurrency 4. "Default reasoning settings" is not a fixed setting, and the earlier `hy4-flash` runs showed large changes in fix rounds with thinking on or off. The run manifest and report header now store `reasoningEffort` and `concurrency`, so the setting is in the data and not only in prose. A resume must use the same reasoning effort and concurrency as the first run.
+All M5 reports use `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, and concurrency 4. "Default reasoning settings" is not a fixed setting, and the earlier `hy4-flash` runs showed large changes in fix rounds with thinking on or off. All M5 manifests store `reasoningEffort` and `concurrency`, and their report headers show them. The no-fix manifest also stores `noFix: true`, and its report header shows `Fix patches | removed (no-fix run)`. New runs always store `noFix` and show the fix-patch row. A resume must use the same reasoning effort, concurrency, and no-fix mode as the first run.
 
-The mixed reports were removed on 2026-12-22: the default-thinking M5 pair, the exploratory `hy4-flash` TypeScript runs (thinking high and no thinking), and the two subagent history runs. They stay in git history. `baseline-typescript-fresh` is kept because the M1 and M4 docs and `kriv/spec/m0-errors.md` use its error classes; it uses `nvidia/nemotron-3.5-lightning:free` and is not a language comparison.
+Reports removed on 2026-12-22 (they stay in git history): the default-thinking M5 pair, the exploratory `hy4-flash` TypeScript runs (thinking high and no thinking), the two subagent history runs, and the M1 TypeScript baseline (`baseline-typescript-fresh`, `nvidia/nemotron-3.5-lightning:free`). Every kept report uses `hy4-flash` with thinking off, and `kriv/spec/m0-errors.md` now reads its error classes from the kept TypeScript baseline.
 
 ## TypeScript baseline run
 
@@ -132,9 +133,37 @@ Both runs use `hy4-flash` via the project hosted endpoint, `reasoning_effort=non
 - **The gap is in edit count.** Kriv needed 34 rounds, and 11 tasks needed 2 or more rounds; TypeScript needed 8 rounds, and 1 task needed 2 or more rounds. `json-patch-apply` failed in both languages at the 4-round limit.
 - **Fix rounds succeed less often in Kriv.** 41.2% (14/34) vs 50.0% (4/8). The samples are small.
 - **Check time is close.** Kriv checks took 0.63 s per task on average and TypeScript checks took 1.59 s. Wall-clock per task differs more (19.8 s vs 9.4 s), but it includes model time and varies between runs; do not read it as a language cost.
-- **Use these two runs for M5, not `baseline-typescript-fresh`.** It uses `nvidia/nemotron-3.5-lightning:free` and is kept for the M1 and M4 error-class records.
+- **One model and one setting for every kept report.** All kept baselines use `hy4-flash` with `reasoning_effort=none`; the earlier M1 baseline from another model is removed (in git history).
 - **Single runs.** One run per language is one sample. Treat the gap as a signal, not a precise effect size. Repeat runs are needed for a precise number. Both manifests store `reasoningEffort: "none"` and `concurrency: 4`, and both report headers show them.
-- **The no-fix comparison is now possible.** 3 of 34 Kriv rounds came from fix-class compile errors (2 tasks). Run the no-fix variant and compare, but expect a small effect on this set.
+- **The no-fix comparison is done.** With the offered fix patches removed from compile feedback, the no-fix run keeps the same one-try rate (56.0%, 14/25), finishes one task lower (88.0% vs 92.0% final pass), and uses 40 fix rounds vs 34. See the next section.
+
+## No-fix comparison
+
+Run `kriv-dev-hy4-flash-nothinking-nofix`: the same 25 dev tasks, Kriv v0 files, fresh message history per task, 4 fix rounds, `hy4-flash` with `reasoning_effort=none`, concurrency 4, and `--no-fix`. In this mode the harness removes the offered safe-fix patch from every compile error: the feedback shows `state: no-fix` and no `fix:` line, so fix-class compile errors count as `compile-error-no-fix`. The run manifest stores `noFix: true` and the report header shows `Fix patches | removed (no-fix run)`. The run had no fix-class causes, and its structured compile errors and feedback carry no fix state or patch; a few archived `rawOutput` strings (3 of 90 logged checks) still hold the compiler's original JSON, which the model never sees. New no-fix runs also scrub `rawOutput`, and final verification reads `noFix` from the workspace meta so collected reports stay in no-fix mode. Report: [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md).
+
+| Measure | Kriv with fix patches | Kriv no-fix |
+| --- | ---: | ---: |
+| One-try rate (0 or 1 fix rounds) | 56.0% (14/25) | 56.0% (14/25) |
+| Final pass rate | 92.0% (23/25) | 88.0% (22/25) |
+| Pass on the first draft (0 rounds) | 40.0% (10/25) | 32.0% (8/25) |
+| Mean fix rounds | 1.36 | 1.60 |
+| Median fix rounds | 1.00 | 1.00 |
+| Needed 2 or more rounds | 44.0% (11/25) | 44.0% (11/25) |
+| Fix rounds applied | 34 | 40 |
+| Fix success rate | 41.2% (14/34) | 45.0% (18/40) |
+| Wall-clock per task | mean 19.8 s, median 9.8 s | mean 20.8 s, median 9.8 s |
+| Check time per task | mean 0.63 s | mean 0.93 s |
+
+Rounds by cause, with fix patches: `compile-error-no-fix` 24 (70.6%), `test-failure` 6 (17.6%), `compile-error-with-fix` 3 (8.8%), `runtime-error` 1 (2.9%). Rounds by cause, no-fix: `compile-error-no-fix` 31 (77.5%), `test-failure` 8 (20.0%), `runtime-error` 1 (2.5%); `compile-error-with-fix` 0. First draft results, no-fix: `compile-error-no-fix` 15, pass 8, `test-failure` 2. Top no-fix error classes by round cost: `KRV-T001` 8.0 (primary 8), `KRV-E007` 5.6 (primary 22), `KRV-E303` 5.4 (primary 1), `KRV-E324` 4.8 (primary 4), `KRV-E101` 4.5.
+
+The no-fix run failed three tasks at the limit: http-create-order (4 rounds, final compile error), mini-interpreter (4 rounds, final test failure), poker-eval (4 rounds, final test failure). The run with fix patches failed http-create-order and json-patch-apply.
+
+What the offered patches are worth on this dev set:
+
+- **No clear gain in the headline rates.** One-try rate is the same (56.0%, 14/25 in both). Final pass is 92.0% (23/25) with patches and 88.0% (22/25) without, a difference of one task. Mean fix rounds are 1.36 with patches and 1.60 without (34 vs 40 rounds).
+- **The direct fix-class chance was small.** The full run had only 3 fix-class rounds (eval-expr round 1, mini-interpreter rounds 1 and 2), and none counted as a fix success: the primary error class stayed or a new class appeared. Both tasks also had no-fix errors in the same feedback, so the patch was a small part of the message.
+- **Run-to-run variance is as large as the gap.** The two runs differ even on the first draft (10/25 pass with patches vs 8/25 without), and no feedback reaches the model before the first draft. Task-level changes go both ways: no-fix passed json-patch-apply (which failed with patches) and failed mini-interpreter and poker-eval (which passed with patches). eval-expr took 2 rounds and passed in both runs. With one run per variant, this comparison cannot separate the fix-patch effect from model variance.
+- **Conclusion:** on the dev set with `hy4-flash` and thinking off, the offered patches show no measurable benefit. Headline rates are equal or within one task, and the patches applied to only 3 of 34 rounds. The dev set gives no evidence that the patches help; the held-out set can test this again with fresh tasks.
 
 ## Task translation decisions
 
@@ -162,5 +191,4 @@ The mapping in [m1-decisions.md](m1-decisions.md) section 7 is applied to all 25
 ## Still open for M5
 
 - Kriv task files for the held-out set (the held-out set itself is not built yet).
-- The no-fix comparison: a Kriv run with the `fix` field removed from compile errors. This baseline had 3 fix-class rounds in 2 tasks, so compare full Kriv with no-fix Kriv.
-- The final short report and the next-step choice from the data.
+- The final short report and the next-step choice from the data. The no-fix comparison is done; a repeat run or the held-out set would be needed to measure the fix-patch effect beyond run-to-run variance.

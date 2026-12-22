@@ -75,6 +75,7 @@ export interface ReportMeta {
   model?: string;
   reasoningEffort?: string | null;
   concurrency?: number;
+  noFix?: boolean;
   maxFixRounds: number;
   createdAt: string;
   collectedAt: string;
@@ -273,6 +274,9 @@ export function renderMarkdown(summary: BenchSummary): string {
         : meta.reasoningEffort;
   lines.push(`| Reasoning effort | ${tableCell(reasoning)} |`);
   lines.push(`| Concurrency | ${meta.concurrency ?? "n/a"} |`);
+  const fixPatches =
+    meta.noFix === undefined ? "n/a" : meta.noFix ? "removed (no-fix run)" : "offered";
+  lines.push(`| Fix patches | ${fixPatches} |`);
   lines.push(`| Fix-round limit | ${meta.maxFixRounds} (up to ${meta.maxFixRounds + 1} checks per task) |`);
   lines.push(`| Started | ${meta.createdAt} |`);
   lines.push(`| Collected | ${meta.collectedAt} |`);

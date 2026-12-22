@@ -60,10 +60,10 @@ Commands:
   list
   validate [--suite dev] [--lang typescript|kriv] [--task <id>]...
   prepare --work-dir <dir> [--run-id <id>] [--suite dev] [--lang typescript|kriv] [--task <id>]...
-          [--max-fix-rounds N] [--agent <name>] [--note <text>]...
+          [--max-fix-rounds N] [--agent <name>] [--no-fix] [--note <text>]...
   collect --work-dir <dir> [--out <prefix>] [--title <title>] [--note <text>]...
   run --agent openai --suite dev [--lang typescript|kriv] [--task <id>]... [--work-dir <dir>]
-      [--out <prefix>] [--max-fix-rounds N] [--concurrency N] [--title <title>] [--note <text>]...
+      [--out <prefix>] [--max-fix-rounds N] [--concurrency N] [--no-fix] [--title <title>] [--note <text>]...
   report --in <summary.json> [--out <report.md>]
 `);
 }
@@ -94,6 +94,10 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
   if (!workDir) throw new Error("--work-dir is required");
   const suite = one(args, "suite") ?? "dev";
   const language = languageArg(args);
+  const noFix = args.bools.has("no-fix");
+  if (noFix && language !== "kriv") {
+    throw new Error("--no-fix applies to Kriv runs only");
+  }
   const runId = one(args, "run-id") ?? `manual-${Date.now()}`;
   const maxFixRounds = maxFixRoundsArg(args);
   const agent = one(args, "agent") ?? "manual";
@@ -118,6 +122,11 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
         `Work dir manifest maxFixRounds is ${manifest.maxFixRounds}, not ${maxFixRounds}`,
       );
     }
+    if ((manifest.noFix ?? false) !== noFix) {
+      throw new Error(
+        `Work dir manifest noFix is ${manifest.noFix ?? false}, not ${noFix}`,
+      );
+    }
     manifest.notes = [...new Set([...(manifest.notes ?? []), ...notes])];
   } else {
     manifest = {
@@ -125,6 +134,7 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
       suite,
       language,
       agent,
+      noFix,
       maxFixRounds,
       createdAt: new Date().toISOString(),
       notes,
@@ -133,7 +143,7 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
   }
   for (const task of tasks) {
     const workspace = path.join(resolvedWorkDir, "ws", task.config.id);
-    prepareWorkspace(task, workspace, maxFixRounds);
+    prepareWorkspace(task, workspace, maxFixRounds, { noFix });
     const meta = JSON.parse(
       readFileSync(path.join(workspace, ".bench", "meta.json"), "utf8"),
     ) as { preparedAt: string };
@@ -179,6 +189,10 @@ async function cmdRun(args: ParsedArgs): Promise<number> {
   }
   const suite = one(args, "suite") ?? "dev";
   const language = languageArg(args);
+  const noFix = args.bools.has("no-fix");
+  if (noFix && language !== "kriv") {
+    throw new Error("--no-fix applies to Kriv runs only");
+  }
   const tasks = selectTasks(suite, many(args, "task"), language);
   const maxFixRounds = maxFixRoundsArg(args);
   const workDir = path.resolve(one(args, "work-dir") ?? defaultRunDir());
@@ -205,6 +219,7 @@ async function cmdRun(args: ParsedArgs): Promise<number> {
     outPrefix: path.resolve(out),
     notes,
     concurrency,
+    noFix,
   });
   printHeadline(summary);
   return 0;

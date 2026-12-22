@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { appendFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { analyzeRun } from "./rounds.ts";
 import type { RoundRecord } from "./rounds.ts";
 import {
@@ -9,9 +12,13 @@ import {
   parseKrivCompileErrors,
   parseKrivTestReport,
   parseTscOutput,
+  stripKrivFixes,
 } from "./classify.ts";
 import { computeMetrics, renderMarkdown, type TaskReport } from "./metrics.ts";
 import { manifestMismatches, normalizeBaseUrl } from "./agent-openai.ts";
+import { executeCheck } from "./checker.ts";
+import { benchRoot, loadTask } from "./tasks.ts";
+import { prepareWorkspace } from "./workspace.ts";
 import type { Cause, CheckLogEntry } from "./types.ts";
 
 function makeEntry(
@@ -507,7 +514,7 @@ test("renderMarkdown labels the Kriv language baseline", () => {
   assert.doesNotMatch(markdown, /TypeScript \(Node\.js 24/);
 });
 
-test("renderMarkdown records the reasoning effort and concurrency", () => {
+test("renderMarkdown records the reasoning effort, concurrency, and fix-patch mode", () => {
   const task = makeTaskReport("a", {});
   const baseMeta = {
     title: "t",
@@ -520,12 +527,19 @@ test("renderMarkdown records the reasoning effort and concurrency", () => {
     notes: [],
   };
   const withSettings = renderMarkdown({
-    meta: { ...baseMeta, reasoningEffort: "none", concurrency: 4 },
+    meta: { ...baseMeta, reasoningEffort: "none", concurrency: 4, noFix: false },
     metrics: computeMetrics([task]),
     tasks: [task],
   });
   assert.match(withSettings, /\| Reasoning effort \| none \|/);
   assert.match(withSettings, /\| Concurrency \| 4 \|/);
+  assert.match(withSettings, /\| Fix patches \| offered \|/);
+  const noFixRun = renderMarkdown({
+    meta: { ...baseMeta, reasoningEffort: "none", concurrency: 4, noFix: true },
+    metrics: computeMetrics([task]),
+    tasks: [task],
+  });
+  assert.match(noFixRun, /\| Fix patches \| removed \(no-fix run\) \|/);
   const unset = renderMarkdown({
     meta: { ...baseMeta, reasoningEffort: null },
     metrics: computeMetrics([task]),
@@ -533,6 +547,7 @@ test("renderMarkdown records the reasoning effort and concurrency", () => {
   });
   assert.match(unset, /\| Reasoning effort \| unset \(provider default\) \|/);
   assert.match(unset, /\| Concurrency \| n\/a \|/);
+  assert.match(unset, /\| Fix patches \| n\/a \|/);
 });
 
 test("manifestMismatches enforces run settings and accepts old manifests without new fields", () => {
@@ -555,6 +570,7 @@ test("manifestMismatches enforces run settings and accepts old manifests without
     model: "hy4-flash",
     reasoningEffort: "none",
     concurrency: 4,
+    noFix: false,
     maxFixRounds: 4,
   };
   assert.deepEqual(manifestMismatches(prior, current), []);
@@ -562,8 +578,42 @@ test("manifestMismatches enforces run settings and accepts old manifests without
     manifestMismatches(prior, { ...current, model: "other-model", reasoningEffort: null, concurrency: 2 }),
     ["model hy4-flash != other-model", "reasoningEffort none != (unset)", "concurrency 4 != 2"],
   );
-  const legacy = { ...prior, reasoningEffort: undefined, concurrency: undefined };
+  assert.deepEqual(manifestMismatches(prior, { ...current, noFix: true }), ["noFix false != true"]);
+  const legacy = { ...prior, reasoningEffort: undefined, concurrency: undefined, noFix: undefined };
   assert.deepEqual(manifestMismatches(legacy, { ...current, reasoningEffort: null }), []);
+});
+
+test("stripKrivFixes removes the fix state and patch from every error", () => {
+  const errors = parseKrivCompileErrors(
+    JSON.stringify([
+      {
+        code: "KRV-E318",
+        file: "src/solution.kriv",
+        line: 8,
+        column: 12,
+        state: "fix",
+        message: "+ joins Strings or adds Ints, not String and Int.",
+        fix: [
+          { file: "src/solution.kriv", line: 8, column: 12, old: "a + b", new: "a + str.from_int(b)" },
+        ],
+      },
+      {
+        code: "KRV-E007",
+        file: "src/solution.kriv",
+        line: 2,
+        column: 1,
+        state: "no-fix",
+        message: "expected top-level declaration, found }",
+      },
+    ]),
+  );
+  assert.equal(errors[0].fixState, "fix");
+  assert.ok(errors[0].fix);
+  const stripped = stripKrivFixes(errors);
+  assert.equal(stripped.length, 2);
+  assert.ok(stripped.every((e) => e.fixState === "no-fix" && e.fix === undefined));
+  assert.equal(stripped[0].code, "KRV-E318");
+  assert.equal(stripped[0].message, errors[0].message);
 });
 
 test("computeMetrics splits round cost across error classes", () => {
@@ -618,3 +668,46 @@ test("computeMetrics splits round cost across error classes", () => {
   assert.equal(ts2345?.roundsPrimary, 0);
   assert.equal(ts2345?.occurrences, 2);
 });
+
+const krivRepo = path.resolve(benchRoot(), "..");
+const krivBuilt =
+  existsSync(path.join(krivRepo, "kriv", "target", "release", "kriv")) ||
+  existsSync(path.join(krivRepo, "kriv", "target", "debug", "kriv"));
+
+test(
+  "executeCheck reads noFix from workspace meta and strips fixes in verification",
+  { skip: krivBuilt ? false : "kriv binary is not built" },
+  async () => {
+    const task = loadTask(path.join(benchRoot(), "tasks", "dev", "eval-expr"), "kriv");
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "kriv-nofix-test-"));
+    try {
+      const noFixWs = path.join(tmp, "nofix");
+      const fixWs = path.join(tmp, "fix");
+      prepareWorkspace(task, noFixWs, 4, { noFix: true });
+      prepareWorkspace(task, fixWs, 4);
+      const broken = `\nfn broken_add() -> String {\n  let a = "x"\n  let b = 1\n  return a + b\n}\n`;
+      appendFileSync(path.join(noFixWs, "src", "solution.kriv"), broken);
+      appendFileSync(path.join(fixWs, "src", "solution.kriv"), broken);
+      // No noFix option here: this is the collect/verify call shape.
+      const noFixExec = await executeCheck(task, noFixWs, {
+        benchRoot: benchRoot(),
+        checkNumber: 1,
+      });
+      assert.equal(noFixExec.result.cause, "compile-error-no-fix");
+      assert.ok(noFixExec.result.compile.errors.length > 0);
+      assert.ok(
+        noFixExec.result.compile.errors.every((e) => e.fixState === "no-fix" && e.fix === undefined),
+      );
+      assert.doesNotMatch(noFixExec.result.feedback, /fix: /);
+      assert.ok(!noFixExec.result.compile.rawOutput.includes('"state":"fix"'));
+      assert.ok(!noFixExec.result.compile.rawOutput.includes('"fix":'));
+      const fixExec = await executeCheck(task, fixWs, { benchRoot: benchRoot(), checkNumber: 1 });
+      assert.equal(fixExec.result.cause, "compile-error-with-fix");
+      assert.ok(
+        fixExec.result.compile.errors.some((e) => e.fixState === "fix" && e.fix !== undefined),
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+);
