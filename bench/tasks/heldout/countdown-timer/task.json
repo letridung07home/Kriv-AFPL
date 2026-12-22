@@ -1,0 +1,6 @@
+{
+  "id": "countdown-timer",
+  "title": "Countdown timer",
+  "difficulty": "medium",
+  "needs": ["time"]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "edit-distance",
+  "title": "Levenshtein edit distance",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

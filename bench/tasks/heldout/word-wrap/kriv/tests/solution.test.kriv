@@ -1,0 +1,34 @@
+import { wrap_text } from "../src/solution.kriv"
+
+fn no_lines() -> [String] {
+  return []
+}
+
+test "returns no lines for empty text" {
+  expect wrap_text("", 5) == no_lines()
+  expect wrap_text("  \t\n\r ", 5) == no_lines()
+  expect wrap_text("   ", 1) == no_lines()
+}
+
+test "wraps greedily at word boundaries" {
+  expect wrap_text("the quick brown fox jumps over the lazy dog", 10) == ["the quick", "brown fox", "jumps over", "the lazy", "dog"]
+  expect wrap_text("a b c", 1) == ["a", "b", "c"]
+  expect wrap_text("aa bb cc dd", 5) == ["aa bb", "cc dd"]
+}
+
+test "keeps long words on their own line" {
+  expect wrap_text("a extraordinary b", 4) == ["a", "extraordinary", "b"]
+  expect wrap_text("extraordinary", 4) == ["extraordinary"]
+  expect wrap_text("tiny supercalifragilistic ok", 8) == ["tiny", "supercalifragilistic", "ok"]
+}
+
+test "handles exact width and repeated spaces" {
+  expect wrap_text("ab cd", 5) == ["ab cd"]
+  expect wrap_text("abc de", 5) == ["abc", "de"]
+  expect wrap_text("  one\t\ttwo   three\nfour ", 7) == ["one two", "three", "four"]
+}
+
+test "rejects a non-positive width" {
+  expect_fail wrap_text("a", 0), "invalid width"
+  expect_fail wrap_text("a", -1), "invalid width"
+}

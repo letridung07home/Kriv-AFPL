@@ -1,0 +1,51 @@
+type Edge = { from_node: Int, to_node: Int }
+
+fn topo_sort(n: Int, edges: [Edge]) -> [Int] | Null {
+  if n < 0 {
+    fail "invalid n"
+  }
+  let depends: [[Bool]] = []
+  let indegree: [Int] = []
+  for _ in 0..n {
+    let row: [Bool] = []
+    for _ in 0..n {
+      row.push(false)
+    }
+    depends.push(row)
+    indegree.push(0)
+  }
+  for edge in edges {
+    if edge.from_node < 0 or edge.from_node >= n or edge.to_node < 0 or edge.to_node >= n {
+      fail "invalid edge"
+    }
+    if not depends[edge.from_node][edge.to_node] {
+      depends[edge.from_node][edge.to_node] = true
+      indegree[edge.to_node] = indegree[edge.to_node] + 1
+    }
+  }
+  let used: [Bool] = []
+  for _ in 0..n {
+    used.push(false)
+  }
+  let order: [Int] = []
+  for _ in 0..n {
+    let pick = 0 - 1
+    for v in 0..n {
+      if not used[v] and indegree[v] == 0 and pick == 0 - 1 {
+        pick = v
+      }
+    }
+    if pick == 0 - 1 {
+      let nothing: [Int] | Null = null
+      return nothing
+    }
+    used[pick] = true
+    order.push(pick)
+    for w in 0..n {
+      if depends[pick][w] {
+        indegree[w] = indegree[w] - 1
+      }
+    }
+  }
+  return order
+}

@@ -1,0 +1,6 @@
+{
+  "id": "template-render",
+  "title": "Render a template",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "matrix-rotate",
+  "title": "Rotate a matrix",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}
