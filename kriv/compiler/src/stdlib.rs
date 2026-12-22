@@ -1,4 +1,4 @@
-// Generated from spec/stdlib.md. One line per Kriv v0 stdlib signature.
+// Generated from kriv/spec/stdlib.md. One line per Kriv v0 stdlib signature.
 
 pub const STDLIB: &[(&str, &str)] = &[
     ("min(a: Int, b: Int) -> Int", "the smaller argument."),

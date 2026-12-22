@@ -1,4 +1,4 @@
-// Generated from spec/errors.md. This is the compiler error catalog.
+// Generated from kriv/spec/errors.md. This is the compiler error catalog.
 
 pub struct ErrorMeta {
     pub code: &'static str,

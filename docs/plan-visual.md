@@ -93,7 +93,7 @@ Why the agent had to edit (25 fix rounds in total):
 
 ## M1 in numbers
 
-The v0 spec is frozen in [spec/](../spec/README.md). Full decisions: [m1-decisions.md](m1-decisions.md).
+The v0 spec is frozen in [kriv/spec/](../kriv/spec/README.md). Full decisions: [m1-decisions.md](m1-decisions.md).
 
 | Measure | Result |
 | --- | ---: |
@@ -103,7 +103,7 @@ The v0 spec is frozen in [spec/](../spec/README.md). Full decisions: [m1-decisio
 | Error catalog | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test |
 | M0 error classes mapped | 20 of 20; 3 classes removed by design, new fixes cover `.length`, missing import name, String+Int, nullable condition |
 | Stdlib signatures | 53 one-line signatures with rules |
-| Broken programs with repairs | 10 fixtures; 10 patches, 12 edits; verified by `node spec/verify.mjs` |
+| Broken programs with repairs | 10 fixtures; 10 patches, 12 edits; verified by `node kriv/spec/verify.mjs` |
 | Language questions settled | Syntax, core types, memory model, error model, modules, needs, stdlib, test fakes, no-async world calls |
 
 ## M2 in numbers
@@ -115,17 +115,17 @@ The walking skeleton is complete. Full decisions: [m2-decisions.md](m2-decisions
 | Compiler and runtime | Rust workspace: `kriv` binary + `kriv-runtime` static library with C interface |
 | Commands | `check`, `fix`, `fmt`, `test`, `build`, `run`, `spec` |
 | Repair fixtures as compiler tests | 10 of 10: exact `error.json` on check, `kriv fix` gives `fixed/` and zero errors |
-| Sample program | [examples/sample/](../examples/sample/app.kriv); 4 tests pass in both pass orders; native binary from `kriv build` |
-| Broken sample | [examples/sample-broken/](../examples/sample-broken/app.kriv); one `kriv fix` patch (KRV-E318) restores the sample |
+| Sample program | [kriv/examples/sample/](../kriv/examples/sample/app.kriv); 4 tests pass in both pass orders; native binary from `kriv build` |
+| Broken sample | [kriv/examples/sample-broken/](../kriv/examples/sample-broken/app.kriv); one `kriv fix` patch (KRV-E318) restores the sample |
 | Generated lists | `kriv spec` prints the reference plus 53 stdlib signatures and 81 error codes from compiler tables |
 | Scope | pure language; world calls check and stop at build with the M3 message |
 
 ## Where to look
 
-- Kriv v0 spec: [spec/README.md](../spec/README.md)
+- Kriv v0 spec: [kriv/spec/README.md](../kriv/spec/README.md)
 - M1 decisions: [m1-decisions.md](m1-decisions.md)
 - M2 decisions: [m2-decisions.md](m2-decisions.md)
-- M2 sample: [examples/sample/app.kriv](../examples/sample/app.kriv)
+- M2 sample: [kriv/examples/sample/app.kriv](../kriv/examples/sample/app.kriv)
 - Harness commands and task format: [bench/README.md](../bench/README.md)
 - Hosted baseline report: [baseline-typescript-fresh.md](../bench/results/baseline-typescript-fresh.md)
 - Why there are three report pairs, and which one to use: [bench/results/README.md](../bench/results/README.md)

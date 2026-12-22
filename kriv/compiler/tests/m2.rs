@@ -187,7 +187,7 @@ fn broken_sample_is_repaired_by_one_patch() {
 
     let repaired = fs::read(work.join("app.kriv")).expect("repaired app");
     let original = fs::read(root.join("examples/sample/app.kriv")).expect("sample app");
-    assert_eq!(repaired, original, "repaired sample differs from examples/sample/app.kriv");
+    assert_eq!(repaired, original, "repaired sample differs from kriv/examples/sample/app.kriv");
 
     let t = run(&["test", "app.kriv"], &work);
     assert!(t.status.success(), "repaired sample tests failed: {}{}", stdout(&t), stderr(&t));
@@ -204,7 +204,7 @@ fn spec_command_prints_reference_and_generated_tables() {
     let reference = fs::read_to_string(root.join("spec/reference.md")).expect("reference");
     assert!(
         text.starts_with(reference.trim_end()),
-        "kriv spec must start with spec/reference.md"
+        "kriv spec must start with kriv/spec/reference.md"
     );
 
     let stdlib = fs::read_to_string(root.join("spec/stdlib.md")).expect("stdlib");
