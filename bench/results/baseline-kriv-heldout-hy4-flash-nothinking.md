@@ -1,4 +1,4 @@
-# Kriv baseline on the held-out set (Kriv v0, Hy4 Flash, no thinking)
+# Kriv baseline report - heldout
 
 ## Run
 
@@ -12,80 +12,83 @@
 | Concurrency | 4 |
 | Fix patches | offered |
 | Fix-round limit | 4 (up to 5 checks per task) |
-| Started | 2026-12-22T16:41:05.665Z |
-| Collected | 2026-12-22T16:42:22.947Z |
+| Started | 2026-12-22T17:24:46.740Z |
+| Collected | 2026-12-22T17:25:38.525Z |
 
 ## Headline numbers
 
 | Metric | Value | Definition |
 | --- | --- | --- |
-| One-try rate | 96.0% (24/25) | Passed all tests with 0 or 1 fix rounds |
+| One-try rate | 88.0% (22/25) | Passed all tests with 0 or 1 fix rounds |
 | Final pass rate | 96.0% (24/25) | Final solution passes all tests |
-| Mean fix rounds | 0.24 | Mean applied fix rounds over all tasks |
+| Mean fix rounds | 0.56 | Mean applied fix rounds over all tasks |
 | Median fix rounds | 0.00 | Median applied fix rounds over all tasks |
-| Mean fix rounds (passed tasks) | 0.17 | Mean over tasks that passed |
-| Share solved at 0 rounds | 80.0% | Passed on the first draft |
-| Share at 2 or more rounds | 4.0% | Tasks that needed at least 2 fix rounds |
-| Fix success rate | 66.7% (4/6) | Applied fixes that removed the primary error class and added no new class |
-| Wall-clock per task | mean 9.1 s, median 4.9 s | Prepared workspace to last check (n=25) |
-| Check time per task | mean 0.27 s | Compile plus test time inside logged checks |
+| Mean fix rounds (passed tasks) | 0.46 | Mean over tasks that passed |
+| Share solved at 0 rounds | 68.0% | Passed on the first draft |
+| Share at 2 or more rounds | 12.0% | Tasks that needed at least 2 fix rounds |
+| Fix success rate | 50.0% (7/14) | Applied fixes that removed the primary error class and added no new class |
+| Wall-clock per task | mean 6.8 s, median 3.4 s | Prepared workspace to last check (n=25) |
+| Check time per task | mean 0.29 s | Compile plus test time inside logged checks |
 
 ## Rounds by cause
 
 | Cause | Rounds | Share |
 | --- | ---: | ---: |
-| compile-error-no-fix | 3 | 50.0% |
-| test-failure | 3 | 50.0% |
+| compile-error-no-fix | 9 | 64.3% |
+| test-failure | 5 | 35.7% |
 
 First draft results (before any fix round):
 
 | First draft cause | Tasks |
 | --- | ---: |
-| pass | 20 |
-| compile-error-no-fix | 3 |
+| pass | 17 |
+| compile-error-no-fix | 6 |
 | test-failure | 2 |
 
 ## Error classes that cost the most rounds
 
 | Error class | Cause | Rounds (shared cost) | Rounds (primary) | Failed-check occurrences | Tasks |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `KRV-T001` | test-failure | 2.0 | 2 | 5 | 2 |
+| `KRV-T001` | test-failure | 5.0 | 5 | 7 | 4 |
+| `KRV-E101` | compile-error-no-fix | 1.9 | 0 | 5 | 3 |
+| `KRV-E315` | compile-error-no-fix | 1.2 | 2 | 3 | 1 |
+| `KRV-E317` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
+| `KRV-E319` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
+| `KRV-E322` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
 | `KRV-E324` | compile-error-no-fix | 1.0 | 1 | 1 | 1 |
-| `KRV-T002` | test-failure | 1.0 | 1 | 1 | 1 |
-| `KRV-E007` | compile-error-no-fix | 0.6 | 2 | 2 | 2 |
-| `KRV-E101` | compile-error-no-fix | 0.6 | 0 | 2 | 2 |
-| `KRV-E303` | compile-error-no-fix | 0.6 | 0 | 2 | 2 |
-| `KRV-E319` | compile-error-no-fix | 0.3 | 0 | 1 | 1 |
+| `KRV-E007` | compile-error-no-fix | 0.9 | 3 | 3 | 3 |
+| `KRV-E303` | compile-error-no-fix | 0.9 | 0 | 3 | 3 |
+| `KRV-E313` | compile-error-no-fix | 0.2 | 0 | 1 | 1 |
 
 ## Per-task results
 
 | Task | Needs | Final | Fix rounds | Round causes | First draft | Checks | Wall time (s) |
 | --- | --- | --- | ---: | --- | --- | ---: | ---: |
-| alarm-clock | time | PASS | 0 | - | PASS | 1 | 4.2 |
-| balanced-brackets | pure | PASS | 0 | - | PASS | 1 | 7.6 |
-| base-convert | pure | PASS | 0 | - | PASS | 1 | 6.5 |
-| business-days | pure | FAIL | 2 | 1:compile-error-no-fix; 2:test-failure | FAIL (KRV-E007) | 5 | 50.2 |
-| business-hours | time | PASS | 1 | 1:test-failure | FAIL (KRV-T001) | 2 | 8.5 |
-| caesar-cipher | pure | PASS | 0 | - | PASS | 1 | 3.4 |
-| countdown-timer | time | PASS | 0 | - | PASS | 1 | 4.8 |
-| deadline-queue | time | PASS | 0 | - | PASS | 1 | 6.9 |
-| duration-format | pure | PASS | 0 | - | PASS | 1 | 3.5 |
-| edit-distance | pure | PASS | 0 | - | PASS | 1 | 3.5 |
-| game-of-life | pure | PASS | 0 | - | PASS | 1 | 3.9 |
-| http-health-check | http | PASS | 0 | - | PASS | 1 | 3.0 |
-| http-list-items | http | PASS | 0 | - | PASS | 1 | 9.4 |
-| idle-sessions | time | PASS | 0 | - | PASS | 1 | 4.1 |
-| luhn-validate | pure | PASS | 0 | - | PASS | 1 | 4.9 |
-| matrix-rotate | pure | PASS | 1 | 1:test-failure | FAIL (KRV-T002) | 2 | 5.7 |
-| notes-index | fs | PASS | 0 | - | PASS | 1 | 3.8 |
-| query-parse | pure | PASS | 1 | 1:compile-error-no-fix | FAIL (KRV-E007) | 2 | 46.6 |
-| random-password | random | PASS | 0 | - | PASS | 1 | 3.2 |
-| template-render | pure | PASS | 0 | - | PASS | 1 | 13.6 |
-| token-bucket | time | PASS | 0 | - | PASS | 1 | 2.9 |
-| topological-sort | pure | PASS | 0 | - | PASS | 1 | 6.8 |
-| version-compare | pure | PASS | 0 | - | PASS | 1 | 3.5 |
-| word-count-file | fs | PASS | 1 | 1:compile-error-no-fix | FAIL (KRV-E324) | 2 | 11.3 |
-| word-wrap | pure | PASS | 0 | - | PASS | 1 | 5.8 |
+| alarm-clock | time | PASS | 0 | - | PASS | 1 | 3.2 |
+| balanced-brackets | pure | PASS | 0 | - | PASS | 1 | 6.6 |
+| base-convert | pure | PASS | 2 | 1:compile-error-no-fix; 2:test-failure | FAIL (KRV-E317) | 3 | 11.6 |
+| business-days | pure | FAIL | 3 | 1:compile-error-no-fix; 2:test-failure; 3:test-failure | FAIL (KRV-E007) | 5 | 32.9 |
+| business-hours | time | PASS | 1 | 1:test-failure | FAIL (KRV-T001) | 2 | 7.1 |
+| caesar-cipher | pure | PASS | 0 | - | PASS | 1 | 2.7 |
+| countdown-timer | time | PASS | 0 | - | PASS | 1 | 3.3 |
+| deadline-queue | time | PASS | 1 | 1:test-failure | FAIL (KRV-T001) | 2 | 8.2 |
+| duration-format | pure | PASS | 0 | - | PASS | 1 | 3.3 |
+| edit-distance | pure | PASS | 0 | - | PASS | 1 | 3.4 |
+| game-of-life | pure | PASS | 0 | - | PASS | 1 | 3.5 |
+| http-health-check | http | PASS | 0 | - | PASS | 1 | 2.8 |
+| http-list-items | http | PASS | 4 | 1:compile-error-no-fix; 2:compile-error-no-fix; 3:compile-error-no-fix; 4:compile-error-no-fix | FAIL (KRV-E007) | 5 | 21.4 |
+| idle-sessions | time | PASS | 0 | - | PASS | 1 | 3.8 |
+| luhn-validate | pure | PASS | 0 | - | PASS | 1 | 3.3 |
+| matrix-rotate | pure | PASS | 0 | - | PASS | 1 | 2.5 |
+| notes-index | fs | PASS | 0 | - | PASS | 1 | 3.2 |
+| query-parse | pure | PASS | 1 | 1:compile-error-no-fix | FAIL (KRV-E007) | 2 | 11.6 |
+| random-password | random | PASS | 0 | - | PASS | 1 | 2.8 |
+| template-render | pure | PASS | 1 | 1:compile-error-no-fix | FAIL (KRV-E322) | 2 | 9.1 |
+| token-bucket | time | PASS | 0 | - | PASS | 1 | 2.6 |
+| topological-sort | pure | PASS | 0 | - | PASS | 1 | 6.3 |
+| version-compare | pure | PASS | 0 | - | PASS | 1 | 3.3 |
+| word-count-file | fs | PASS | 1 | 1:compile-error-no-fix | FAIL (KRV-E324) | 2 | 9.0 |
+| word-wrap | pure | PASS | 0 | - | PASS | 1 | 3.1 |
 
 ## Definitions
 

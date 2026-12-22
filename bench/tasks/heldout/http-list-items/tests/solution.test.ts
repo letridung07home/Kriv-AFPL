@@ -159,8 +159,17 @@ test("allows exactly 100 pages", async () => {
 });
 
 test("rejects a 101st page", async () => {
-  const body = JSON.stringify({ items: [{ id: "p", name: "Page" }], next: START });
-  const { http, requests } = fakeHttp({ [START]: { status: 200, body } });
+  const pages: HttpResponse[] = [];
+  for (let i = 1; i <= 101; i += 1) {
+    pages.push({
+      status: 200,
+      body: JSON.stringify({
+        items: [{ id: `p${i}`, name: "Page" }],
+        next: i === 101 ? null : START,
+      }),
+    });
+  }
+  const { http, requests } = fakeHttp({ [START]: pages });
   await assert.rejects(fetchAllItems(http, START), { message: "too many pages" });
   assert.equal(requests.length, 100);
 });
