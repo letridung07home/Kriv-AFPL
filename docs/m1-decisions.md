@@ -13,7 +13,7 @@ Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records t
 | Stdlib signatures | [kriv/spec/stdlib.md](../kriv/spec/stdlib.md) | 54 one-line signatures with rules (53 at M1; M5 added `fake.missing_file`; RNG algorithm, JSON pretty format, fake call logs pinned). |
 | Checks | [kriv/spec/verify.mjs](../kriv/spec/verify.mjs) | 18/18 pass: budget, keywords, catalog, stdlib, M0 coverage and table shape, fixture patches and message templates, example consistency, docs numbers, links and table shapes. |
 
-After M4 and the while diagnostic (2026-12-22): the catalog is 88 codes: 73 compile (17 `fix`, 56 `no-fix` with reasons), 9 runtime, 6 test. M4 added `KRV-E337`..`KRV-E342`, fixtures 11-19 (19 in total, every fix class covered), the generated [no-fix list](../kriv/spec/no-fix.md) printed by `kriv spec`, and `kriv/compiler/tests/m4.rs`; `KRV-E344` adds the `while` no-fix diagnostic and loop recovery. `node kriv/spec/verify.mjs` passes 21/21 checks. See [m4-decisions.md](m4-decisions.md).
+After M4 and the while diagnostic (2026-12-22): the catalog is 88 codes: 73 compile (17 `fix`, 56 `no-fix` with reasons), 9 runtime, 6 test. M4 added `KRV-E337`..`KRV-E342`, fixtures 11-19 (19 in total, every fix class covered), the generated [no-fix list](../kriv/spec/no-fix.md) printed by `kriv spec`, and `kriv/compiler/tests/m4.rs`; `KRV-E344` adds the `while` no-fix diagnostic and loop recovery. `node kriv/spec/verify.mjs` passes every check. See [m4-decisions.md](m4-decisions.md).
 
 ## Settled questions
 

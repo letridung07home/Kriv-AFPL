@@ -4,6 +4,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 
 ## Before any edit
 
+- [ ] AI agents: read [AGENTS.md](../../AGENTS.md) first.
 - [ ] Read [Current state](../progress/README.md), [Project context](../progress/context.md), and the active [patch plan](../progress/patch-plan.md).
 - [ ] Know the current branch and working tree (`git branch --show-current`, `git status --short`).
 - [ ] Pick one target or one docs change.
@@ -111,6 +112,7 @@ Run the smallest focused test while editing. Run the full row before the dev run
 
 - [ ] The request is checked item by item: paths, names, formats, counts, and links.
 - [ ] All required checks pass.
+- [ ] CI passes on the pushed branch: spec checks, and for code paths the Rust test, release build, harness test, typecheck, and task validation.
 - [ ] Progress files are updated: `README.md`, `dev-results.md` (if a run happened), `patch-plan.md` (if the active plan changed), `progress-log.md`.
 - [ ] Report files and their entries in benchmark READMEs are added (if a run was kept).
 - [ ] `git diff --check` is clean and `git status --short` shows only intended files.

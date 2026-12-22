@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // M1 spec checks. Run from anywhere: node kriv/spec/verify.mjs
 // No dependencies. Checks the reference budget, keyword list, error catalog,
-// stdlib list, M0 error-class coverage, the broken/repair fixtures, and the
-// generated no-fix list.
+// stdlib list, M0 error-class coverage, the broken/repair fixtures, the
+// generated no-fix list, summary counts, and doc links and anchors.
 
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -517,8 +517,53 @@ check("docs: numbers match measured values and checks", () => {
   return `reference ${formatInt(MEASURED_CL100K)} cl100k, gate ${formatInt(estimatedTokens)}, ${catalog.size} codes, ${SIGNATURES.length} signatures`;
 });
 
-check("docs: relative markdown links resolve", () => {
+check("docs: summary counts match the catalog and fixtures", () => {
+  const codes = [...catalog.values()];
+  const eCount = codes.filter((c) => c.code.startsWith("KRV-E")).length;
+  const rCount = codes.filter((c) => c.code.startsWith("KRV-R")).length;
+  const tCount = codes.filter((c) => c.code.startsWith("KRV-T")).length;
+  const fixCount = codes.filter((c) => c.code.startsWith("KRV-E") && c.state === "fix").length;
+  const noFixCount = codes.filter((c) => c.code.startsWith("KRV-E") && c.state === "no-fix").length;
+  const fixtureCount = fixtureDirs().length;
+  const expect = [
+    [
+      "README.md",
+      [`${fixtureCount} broken programs with repairs`, `${noFixCount} compile error classes without a safe patch`],
+    ],
+    [
+      "kriv/spec/README.md",
+      [`${fixtureCount} broken programs with their exact error data`, `all ${fixtureCount} repairs`],
+    ],
+    [
+      "docs/progress/context.md",
+      [
+        `Current counts: ${catalog.size} codes (${eCount} compile: ${fixCount} \`fix\`, ${noFixCount} \`no-fix\` with reasons; ${rCount} runtime; ${tCount} test) and ${fixtureCount} repair fixtures.`,
+      ],
+    ],
+  ];
+  const missing = [];
+  for (const [rel, strings] of expect) {
+    const text = readText(path.join(ROOT, rel));
+    for (const s of strings) if (!text.includes(s)) missing.push(`${rel}: ${s}`);
+  }
+  assert(missing.length === 0, `stale or missing counts: ${missing.join(" || ")}`);
+  return `${catalog.size} codes and ${fixtureCount} fixtures match ${expect.length} docs`;
+});
+
+// GitHub-style heading slug: lowercase, drop punctuation except `_` and `-`,
+// spaces become `-`, and repeated headings get `-1`, `-2`, ...
+function slugifyHeading(text) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replaceAll("`", "")
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s+/g, "-");
+}
+
+check("docs: relative markdown links and anchors resolve", () => {
   const files = [
+    "AGENTS.md",
     "README.md",
     "bench/README.md",
     "bench/results/README.md",
@@ -547,22 +592,50 @@ check("docs: relative markdown links resolve", () => {
     "kriv/spec/repairs/README.md",
   ];
   const broken = [];
+  const headings = new Map();
+  function headingsFor(abs) {
+    if (!headings.has(abs)) {
+      const set = new Set();
+      const seen = new Map();
+      for (const m of readText(abs).matchAll(/^#+\s+(.*)$/gm)) {
+        const base = slugifyHeading(m[1]);
+        const n = seen.get(base) ?? 0;
+        seen.set(base, n + 1);
+        set.add(n === 0 ? base : `${base}-${n}`);
+      }
+      headings.set(abs, set);
+    }
+    return headings.get(abs);
+  }
   let count = 0;
+  let anchorCount = 0;
   for (const rel of files) {
     const abs = path.join(ROOT, rel);
     const text = readText(abs);
     for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
       const target = m[1];
-      if (/^(https?:|mailto:|#)/.test(target)) continue;
-      const clean = target.split("#")[0];
-      if (clean.length === 0) continue;
+      if (/^(https?:|mailto:)/.test(target)) continue;
+      const [clean, anchor] = target.split("#");
+      if (clean.length === 0) {
+        if (!anchor) continue;
+        anchorCount += 1;
+        if (!headingsFor(abs).has(anchor.toLowerCase())) broken.push(`${rel} -> ${target} (no heading)`);
+        continue;
+      }
       count += 1;
       const resolved = path.resolve(path.dirname(abs), clean);
-      if (!existsSync(resolved)) broken.push(`${rel} -> ${target}`);
+      if (!existsSync(resolved)) {
+        broken.push(`${rel} -> ${target}`);
+        continue;
+      }
+      if (anchor && resolved.endsWith(".md")) {
+        anchorCount += 1;
+        if (!headingsFor(resolved).has(anchor.toLowerCase())) broken.push(`${rel} -> ${target} (no heading)`);
+      }
     }
   }
   assert(broken.length === 0, `broken links: ${broken.join(", ")}`);
-  return `${count} links in ${files.length} files`;
+  return `${count} links and ${anchorCount} anchors in ${files.length} files`;
 });
 
 // ---------------------------------------------------------------------------
