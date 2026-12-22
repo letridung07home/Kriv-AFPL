@@ -9,7 +9,7 @@ use crate::equality::eq_quiet;
 use crate::value::{
     as_bool, as_int, list_items, map_entries, str_ref, struct_fields, struct_type_id,
     variant_fields, variant_index, variant_type_id, KProgramInfo, KTypeInfo, KVal, K_BOOL, K_INT,
-    K_LIST, K_MAP, K_NULL, K_STR, K_STRUCT, K_VARIANT,
+    K_LIST, K_MAP, K_NULL, K_STR, K_STRUCT, K_TCP, K_VARIANT,
 };
 
 extern "C" {
@@ -127,6 +127,7 @@ pub(crate) fn render(v: KVal) -> String {
                     }
                 }
             }
+            K_TCP => "Tcp".to_string(),
             _ => "?".to_string(),
         }
     }
@@ -138,7 +139,7 @@ pub(crate) fn diff_path(a: KVal, b: KVal) -> String {
             return String::new();
         }
         match a.tag {
-            K_NULL | K_BOOL | K_INT => String::new(),
+            K_NULL | K_BOOL | K_INT | K_TCP => String::new(),
             K_STR => {
                 let sa = str_ref(a);
                 let sb = str_ref(b);

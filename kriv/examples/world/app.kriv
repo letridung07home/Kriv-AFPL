@@ -1,0 +1,115 @@
+type Health = { ok: Bool, detail: String }
+
+fn fetch_with_retry(url: String, tries: Int) -> HttpResponse needs { http, time } {
+  let i = 0
+  for _ in 0..tries {
+    let resp = http.request(HttpRequest { method: "GET", url: url, headers: {}, body: null })
+    if resp.status == 200 {
+      return resp
+    }
+    time.sleep(100 * (i + 1))
+    i = i + 1
+  }
+  fail "no response after " + str.from_int(tries) + " tries"
+}
+
+fn log_event(tag: String) needs { console, time } {
+  console.print(tag + "@" + str.from_int(time.now_ms()))
+}
+
+fn read_settings(path: String) -> String needs { fs } {
+  let text = fs.read_text(path)
+  if text == null {
+    return "{}"
+  }
+  return text
+}
+
+fn pick(nums: [Int]) -> Int needs { random } {
+  if nums.len == 0 {
+    return -1
+  }
+  return nums[random.int(nums.len)]
+}
+
+fn health_of(resp: HttpResponse) -> Health {
+  if resp.status == 200 {
+    return Health { ok: true, detail: resp.body }
+  }
+  return Health { ok: false, detail: "status " + str.from_int(resp.status) }
+}
+
+fn main() needs { console, fs, random, time } {
+  log_event("start")
+  let roll = pick([2, 4, 6, 8])
+  console.print("roll " + str.from_int(roll))
+  console.print(read_settings("missing.txt"))
+  time.sleep(1)
+}
+
+test "retry then ok" {
+  fake.http("GET", "https://api.example/health", 503, "busy")
+  fake.http("GET", "https://api.example/health", 200, "ok")
+  let resp = fetch_with_retry("https://api.example/health", 3)
+  expect resp.status == 200
+  expect resp.body == "ok"
+  expect health_of(resp).ok
+  expect health_of(resp).detail == "ok"
+  expect fake.requests().len == 2
+  expect fake.requests()[0].url == "https://api.example/health"
+  expect fake.sleeps() == [100]
+}
+
+test "no route fails with method and url" {
+  expect_fail fetch_with_retry("https://api.example/none", 1), "no fake route: GET https://api.example/none"
+}
+
+test "settings and clock" {
+  fake.clock(500)
+  fake.file("cfg/app.txt", "mode=fast")
+  expect read_settings("cfg/app.txt") == "mode=fast"
+  expect read_settings("cfg/none.txt") == "{}"
+  log_event("loaded")
+  expect fake.output() == ["loaded@500"]
+  time.sleep(75)
+  expect time.now_ms() == 575
+  expect fs.list("cfg") == ["app.txt"]
+  expect fs.exists("cfg/app.txt")
+  expect fs.exists("cfg/none.txt") == false
+}
+
+test "random seed" {
+  fake.seed(0)
+  expect random.int(1000) == 535
+  expect random.int(1000) == 700
+  expect random.int(2) == 1
+  expect fake.random_calls() == [1000, 1000, 2]
+}
+
+test "random script" {
+  fake.random([1, 0])
+  expect pick([2, 4, 6, 8]) == 4
+  expect pick([2, 4, 6, 8]) == 2
+  expect fake.random_calls() == [4, 4]
+  expect_fail random.int(5), "invalid argument to random.int: script ran out"
+}
+
+test "isolation a" {
+  fake.clock(900)
+  console.print("leak")
+  fake.file("leak.txt", "x")
+  expect time.now_ms() == 900
+  time.sleep(10)
+  expect time.now_ms() == 910
+}
+
+test "isolation b" {
+  expect time.now_ms() == 0
+  let no_calls: [Int] = []
+  expect fake.sleeps() == no_calls
+  let no_text: [String] = []
+  expect fake.output() == no_text
+  expect fs.exists("leak.txt") == false
+  expect fs.read_text("leak.txt") == null
+  expect fs.list("") == no_text
+}

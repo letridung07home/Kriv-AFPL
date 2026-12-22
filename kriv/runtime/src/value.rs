@@ -11,6 +11,7 @@ pub(crate) const K_LIST: i64 = 4;
 pub(crate) const K_MAP: i64 = 5;
 pub(crate) const K_STRUCT: i64 = 6;
 pub(crate) const K_VARIANT: i64 = 7;
+pub(crate) const K_TCP: i64 = 8;
 
 #[repr(C)]
 pub(crate) struct KTemps {
@@ -100,6 +101,13 @@ struct KVariant {
     fields: Vec<KVal>,
 }
 
+#[repr(C)]
+pub(crate) struct KTcp {
+    h: KHeader,
+    pub(crate) reader: std::io::BufReader<std::net::TcpStream>,
+    pub(crate) closed: bool,
+}
+
 fn header(v: KVal) -> *mut KHeader {
     v.payload as *mut KHeader
 }
@@ -132,6 +140,11 @@ pub(crate) fn alloc_variant(type_id: i32, variant: i32, fields: Vec<KVal>) -> KV
         fields,
     });
     KVal { tag: K_VARIANT, payload: Box::into_raw(b) as i64 }
+}
+
+pub(crate) fn alloc_tcp(reader: std::io::BufReader<std::net::TcpStream>) -> KVal {
+    let b = Box::new(KTcp { h: KHeader { refs: 1, kind: K_TCP }, reader, closed: false });
+    KVal { tag: K_TCP, payload: Box::into_raw(b) as i64 }
 }
 
 pub(crate) unsafe fn str_ref<'a>(v: KVal) -> &'a [u32] {
@@ -197,9 +210,12 @@ pub(crate) unsafe fn variant_index(v: KVal) -> i32 {
 pub(crate) unsafe fn variant_fields<'a>(v: KVal) -> &'a [KVal] {
     &(*(v.payload as *const KVariant)).fields
 }
+pub(crate) unsafe fn tcp_state<'a>(v: KVal) -> &'a mut KTcp {
+    &mut *(v.payload as *mut KTcp)
+}
 
 fn is_heap(v: KVal) -> bool {
-    matches!(v.tag, K_STR | K_LIST | K_MAP | K_STRUCT | K_VARIANT)
+    matches!(v.tag, K_STR | K_LIST | K_MAP | K_STRUCT | K_VARIANT | K_TCP)
 }
 
 pub(crate) unsafe fn release(v: KVal) {
@@ -248,6 +264,9 @@ pub(crate) unsafe fn release(v: KVal) {
                 release(f);
             }
             drop(b);
+        }
+        K_TCP => {
+            drop(Box::from_raw(v.payload as *mut KTcp));
         }
         _ => {}
     }

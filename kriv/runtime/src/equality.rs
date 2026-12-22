@@ -5,7 +5,7 @@ use crate::runtime::fail_at;
 use crate::value::{
     k_bool, list_items, map_entries, str_ref, struct_fields, struct_type_id, variant_fields,
     variant_index, variant_type_id, KVal, K_BOOL, K_INT, K_LIST, K_MAP, K_NULL, K_STR, K_STRUCT,
-    K_VARIANT,
+    K_TCP, K_VARIANT,
 };
 
 fn check_cycle(a: KVal, b: KVal, visiting: &mut Vec<(i64, i64)>, line: i32) {
@@ -98,6 +98,7 @@ pub(crate) unsafe fn eq_val(a: KVal, b: KVal, visiting: &mut Vec<(i64, i64)>, li
             visiting.pop();
             ok
         }
+        K_TCP => a.payload == b.payload,
         _ => false,
     }
 }

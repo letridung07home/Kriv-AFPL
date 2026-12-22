@@ -15,6 +15,7 @@ use crate::loader::{self, LoadResult};
 const RUNTIME_HEADER: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../runtime/src/kriv_runtime.h"));
 const REFERENCE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../spec/reference.md"));
 const RUNTIME_A: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libkriv_runtime.a"));
+const RUNTIME_A_FAKE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libkriv_runtime_fake.a"));
 
 static BUILD_COUNTER: AtomicU32 = AtomicU32::new(1);
 
@@ -301,11 +302,12 @@ fn temp_build_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn compile_c(dir: &Path, c_source: &str, out_bin: &Path) -> Result<(), String> {
+fn compile_c(dir: &Path, c_source: &str, out_bin: &Path, fake: bool) -> Result<(), String> {
     std::fs::write(dir.join("program.c"), c_source).map_err(|e| format!("cannot write C output: {}", e))?;
     std::fs::write(dir.join("kriv_runtime.h"), RUNTIME_HEADER).map_err(|e| format!("cannot write runtime header: {}", e))?;
     let rt = dir.join("libkriv_runtime.a");
-    std::fs::write(&rt, RUNTIME_A).map_err(|e| format!("cannot write runtime library: {}", e))?;
+    let runtime_bytes: &[u8] = if fake { RUNTIME_A_FAKE } else { RUNTIME_A };
+    std::fs::write(&rt, runtime_bytes).map_err(|e| format!("cannot write runtime library: {}", e))?;
     let cc = std::env::var("KRIV_CC").unwrap_or_else(|_| "cc".to_string());
     let mut cmd = Command::new(&cc);
     cmd.arg("-std=c11").arg("-O2").arg("-I").arg(dir).arg(dir.join("program.c")).arg(&rt).arg("-lm").arg("-lpthread");
@@ -324,7 +326,8 @@ fn compile_c(dir: &Path, c_source: &str, out_bin: &Path) -> Result<(), String> {
 fn emit_and_compile(fe: &FrontEnd, mode: &GenMode, out_bin: &Path) -> Result<(), String> {
     let c = codegen::generate(&fe.load.sources, &fe.load.modules, &fe.check.fn_sigs, &fe.check.type_defs, mode)?;
     let dir = temp_build_dir()?;
-    let res = compile_c(&dir, &c, out_bin);
+    let fake = matches!(mode, GenMode::Test(_));
+    let res = compile_c(&dir, &c, out_bin, fake);
     let _ = std::fs::remove_dir_all(&dir);
     res
 }
@@ -487,7 +490,7 @@ fn cmd_test(args: &[String]) -> u8 {
         }
     };
     let bin = dir.join("program");
-    if let Err(e) = compile_c(&dir, &c, &bin) {
+    if let Err(e) = compile_c(&dir, &c, &bin, true) {
         eprintln!("error: {}", e);
         let _ = std::fs::remove_dir_all(&dir);
         return 1;

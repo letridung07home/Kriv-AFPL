@@ -100,7 +100,7 @@ impl Runtime {
     }
 }
 
-fn pass_result() -> TestResult {
+pub(crate) fn pass_result() -> TestResult {
     TestResult {
         status: "pass",
         code: String::new(),
