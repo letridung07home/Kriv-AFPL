@@ -228,6 +228,7 @@ impl<'a> Checker<'a> {
         let table: Option<(&str, Vec<Type>, Type)> = match name {
             "clock" | "seed" => Some((name, vec![Type::Int], Type::Null)),
             "file" => Some((name, vec![Type::String, Type::String], Type::Null)),
+            "missing_file" => Some((name, vec![Type::String], Type::Null)),
             "http" => Some((name, vec![Type::String, Type::String, Type::Int, Type::String], Type::Null)),
             "output" => Some((name, vec![], Type::List(Box::new(Type::String)))),
             "requests" => Some((name, vec![], Type::List(Box::new(Type::HttpRequest)))),

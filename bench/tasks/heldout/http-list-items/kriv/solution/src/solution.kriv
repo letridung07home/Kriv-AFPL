@@ -1,0 +1,93 @@
+type Item = { id: String, name: String }
+
+fn fetch_all_items(start_url: String) -> [Item] needs { http } {
+  let all: [Item] = []
+  let url: String | Null = start_url
+  for _ in 0..100 {
+    if url == null {
+      break
+    }
+    let current = url
+    let headers: Map<String> = { "accept": "application/json" }
+    let response = http.request(HttpRequest { method: "GET", url: current, headers: headers, body: null })
+    if response.status != 200 {
+      fail "http " + str.from_int(response.status)
+    }
+    let parsed = json.parse(response.body)
+    if parsed == null {
+      fail "invalid page"
+    }
+    match parsed {
+      Json.Obj(obj) => {
+        let raw_items = obj.get("items")
+        if raw_items == null {
+          fail "invalid page"
+        }
+        match raw_items {
+          Json.Arr(entries) => {
+            for entry in entries {
+              match entry {
+                Json.Obj(item_obj) => {
+                  let raw_id = item_obj.get("id")
+                  if raw_id == null {
+                    fail "invalid page"
+                  }
+                  let raw_name = item_obj.get("name")
+                  if raw_name == null {
+                    fail "invalid page"
+                  }
+                  match raw_id {
+                    Json.Str(id_text) => {
+                      match raw_name {
+                        Json.Str(name_text) => {
+                          all.push(Item { id: id_text, name: name_text })
+                        },
+                        _ => {
+                          fail "invalid page"
+                        },
+                      }
+                    },
+                    _ => {
+                      fail "invalid page"
+                    },
+                  }
+                },
+                _ => {
+                  fail "invalid page"
+                },
+              }
+            }
+          },
+          _ => {
+            fail "invalid page"
+          },
+        }
+        let raw_next = obj.get("next")
+        if raw_next == null {
+          fail "invalid page"
+        }
+        match raw_next {
+          Json.Null => {
+            url = null
+          },
+          Json.Str(next_text) => {
+            if next_text.len == 0 {
+              fail "invalid page"
+            }
+            url = next_text
+          },
+          _ => {
+            fail "invalid page"
+          },
+        }
+      },
+      _ => {
+        fail "invalid page"
+      },
+    }
+  }
+  if url != null {
+    fail "too many pages"
+  }
+  return all
+}

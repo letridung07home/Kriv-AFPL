@@ -1,0 +1,74 @@
+import { write_word_counts } from "../src/solution.kriv"
+
+fn input_path() -> String {
+  return "logs/words.txt"
+}
+
+fn output_path() -> String {
+  return "logs/counts.txt"
+}
+
+test "counts words case-insensitively and writes sorted lines" {
+  fake.file(input_path(), "Hello, hello WORLD!\n")
+  let counts = write_word_counts(input_path(), output_path())
+  let expected: Map<Int> = { "hello": 2, "world": 1 }
+  expect counts == expected
+  expect counts.keys() == ["hello", "world"]
+  let written = fs.read_text(output_path())
+  if written == null {
+    fail "expected the counts file to exist"
+  }
+  expect written == "hello: 2\nworld: 1\n"
+}
+
+test "uses letters and digits as word characters" {
+  fake.file(input_path(), "abc-def a1 b2 A1 abc.def\n")
+  let counts = write_word_counts(input_path(), output_path())
+  let expected: Map<Int> = { "a1": 2, "abc": 2, "b2": 1, "def": 2 }
+  expect counts == expected
+  expect counts.keys() == ["a1", "abc", "b2", "def"]
+  let written = fs.read_text(output_path())
+  if written == null {
+    fail "expected the counts file to exist"
+  }
+  expect written == "a1: 2\nabc: 2\nb2: 1\ndef: 2\n"
+}
+
+test "handles empty input and writes an empty file" {
+  fake.file(input_path(), "   \n\t\r\n")
+  let counts = write_word_counts(input_path(), output_path())
+  let empty: Map<Int> = {}
+  expect counts == empty
+  expect counts.keys().len == 0
+  expect fs.exists(output_path()) == true
+  let written = fs.read_text(output_path())
+  if written == null {
+    fail "expected the counts file to exist"
+  }
+  expect written == ""
+  let second = write_word_counts(input_path(), output_path())
+  expect second == empty
+  let again = fs.read_text(output_path())
+  if again == null {
+    fail "expected the counts file to exist"
+  }
+  expect again == ""
+}
+
+test "writes sorted keys and returns them in order" {
+  fake.file(input_path(), "b a b c a b")
+  let counts = write_word_counts(input_path(), output_path())
+  let expected: Map<Int> = { "a": 2, "b": 3, "c": 1 }
+  expect counts == expected
+  expect counts.keys() == ["a", "b", "c"]
+  let written = fs.read_text(output_path())
+  if written == null {
+    fail "expected the counts file to exist"
+  }
+  expect written == "a: 2\nb: 3\nc: 1\n"
+}
+
+test "rejects a missing input without writing" {
+  expect_fail write_word_counts(input_path(), output_path()), "file not found"
+  expect fs.exists(output_path()) == false
+}

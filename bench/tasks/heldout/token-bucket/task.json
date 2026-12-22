@@ -1,0 +1,6 @@
+{
+  "id": "token-bucket",
+  "title": "Token bucket",
+  "difficulty": "medium",
+  "needs": ["time"]
+}

@@ -1,0 +1,5 @@
+type Item = { id: String, name: String }
+
+fn fetch_all_items(start_url: String) -> [Item] {
+  return []
+}

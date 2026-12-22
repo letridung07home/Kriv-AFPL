@@ -1,0 +1,41 @@
+type QueueItem = { name: String, due_ms: Int }
+type DeadlineQueue = { items: [QueueItem] }
+
+fn add_deadline(queue: DeadlineQueue, name: String, delay_ms: Int) needs { time } {
+  if delay_ms < 0 {
+    fail "invalid delay"
+  }
+  queue.items.push(QueueItem { name: name, due_ms: time.now_ms() + delay_ms })
+}
+
+fn pop_due(queue: DeadlineQueue) -> [String] needs { time } {
+  let now = time.now_ms()
+  let due: [QueueItem] = []
+  let remaining: [QueueItem] = []
+  for item in queue.items {
+    if item.due_ms <= now {
+      due.push(item)
+    } else {
+      remaining.push(item)
+    }
+  }
+  for i in 0..due.len {
+    let best = i
+    for j in i + 1..due.len {
+      if due[j].due_ms < due[best].due_ms or (due[j].due_ms == due[best].due_ms and due[j].name < due[best].name) {
+        best = j
+      }
+    }
+    if best != i {
+      let temp = due[i]
+      due[i] = due[best]
+      due[best] = temp
+    }
+  }
+  let names: [String] = []
+  for item in due {
+    names.push(item.name)
+  }
+  queue.items = remaining
+  return names
+}
