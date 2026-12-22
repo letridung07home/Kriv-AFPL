@@ -1,17 +1,17 @@
 # M1 decisions: Kriv v0 spec
 
-Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records the settled decisions and the M1 outputs; the language itself is [spec/reference.md](../spec/reference.md).
+Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records the settled decisions and the M1 outputs; the language itself is [kriv/spec/reference.md](../kriv/spec/reference.md).
 
 ## M1 outputs
 
 | Output | Where | Result |
 | --- | --- | --- |
-| Reference within the 2,000-token budget | [spec/reference.md](../spec/reference.md) | 1,882 `cl100k_base` tokens (1,886 `o200k_base`), 6,668 characters, 1,094 words. CI gate `ceil(chars / 3.4)` = 1,962 ≤ 2,000. |
-| Error catalog | [spec/errors.md](../spec/errors.md) | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test. Every code is defined once. |
-| Error list for the top M0 error classes | [spec/m0-errors.md](../spec/m0-errors.md) | All 20 classes from the hosted baseline, in cost order, each mapped to a Kriv class or marked gone. |
-| 10 broken programs with repairs | [spec/repairs/](../spec/repairs/README.md) | 10 fixtures, 10 codes, 12 edits across 10 patches; the chain repair (06) inserts `needs { time }` in one 3-edit patch and fixture 03 deletes a whole `needs` clause. |
-| Stdlib signatures | [spec/stdlib.md](../spec/stdlib.md) | 53 one-line signatures with rules (RNG algorithm, JSON pretty format, fake call logs pinned). |
-| Checks | [spec/verify.mjs](../spec/verify.mjs) | 18/18 pass: budget, keywords, catalog, stdlib, M0 coverage and table shape, fixture patches and message templates, example consistency, docs numbers, links and table shapes. |
+| Reference within the 2,000-token budget | [kriv/spec/reference.md](../kriv/spec/reference.md) | 1,882 `cl100k_base` tokens (1,886 `o200k_base`), 6,668 characters, 1,094 words. CI gate `ceil(chars / 3.4)` = 1,962 ≤ 2,000. |
+| Error catalog | [kriv/spec/errors.md](../kriv/spec/errors.md) | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test. Every code is defined once. |
+| Error list for the top M0 error classes | [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md) | All 20 classes from the hosted baseline, in cost order, each mapped to a Kriv class or marked gone. |
+| 10 broken programs with repairs | [kriv/spec/repairs/](../kriv/spec/repairs/README.md) | 10 fixtures, 10 codes, 12 edits across 10 patches; the chain repair (06) inserts `needs { time }` in one 3-edit patch and fixture 03 deletes a whole `needs` clause. |
+| Stdlib signatures | [kriv/spec/stdlib.md](../kriv/spec/stdlib.md) | 53 one-line signatures with rules (RNG algorithm, JSON pretty format, fake call logs pinned). |
+| Checks | [kriv/spec/verify.mjs](../kriv/spec/verify.mjs) | 18/18 pass: budget, keywords, catalog, stdlib, M0 coverage and table shape, fixture patches and message templates, example consistency, docs numbers, links and table shapes. |
 
 ## Settled questions
 
@@ -70,7 +70,7 @@ Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records t
 
 ### 7. Stdlib and the world
 
-- 53 one-line signatures in [spec/stdlib.md](../spec/stdlib.md): pure `min`, `max`, `json.parse`/`json.stringify`, `str.from_int`/`str.parse_int`; built-in methods on String (including `to_lower`/`to_upper`), List and Map; capability namespaces `console`, `fs`, `http`, `time`, `random`, `net`; test setup `fake` (`clock`, `seed`, `file`, `http` queue, `output`, `requests`, `sleeps`, `random` script, `random_calls`).
+- 53 one-line signatures in [kriv/spec/stdlib.md](../kriv/spec/stdlib.md): pure `min`, `max`, `json.parse`/`json.stringify`, `str.from_int`/`str.parse_int`; built-in methods on String (including `to_lower`/`to_upper`), List and Map; capability namespaces `console`, `fs`, `http`, `time`, `random`, `net`; test setup `fake` (`clock`, `seed`, `file`, `http` queue, `output`, `requests`, `sleeps`, `random` script, `random_calls`).
 - **No async in v0.** The plan excludes threads and async. World operations are plain calls gated by `needs`; tests fake the world instead of injecting promises. In the TypeScript baseline, side effects arrive as interface arguments (`Clock`, `Rng`, `Http`, `FileSystem`); the Kriv translation replaces each with its capability and built-in namespace, and tests configure the fake providers and read their call logs instead of passing objects:
 
 | TypeScript baseline | Kriv v0 |
@@ -91,7 +91,7 @@ Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records t
 
 ### 8. M0 error classes
 
-The hosted baseline put 42% of fix rounds on `test:assertion`. M1 does not invent a patch for a wrong value; it answers with structured test feedback (expected, actual, first difference path), exhaustive matches, explicit types and deterministic stdlib behavior. Three Ts classes cannot occur in Kriv by design (`TS2459` missing export, `TS2588` const reassignment, `TS2451` block redeclaration; 3.2 shared rounds in M0), and new safe fixes cover habitual errors (`KRV-E308` `.length`, `KRV-E103` missing import name, `KRV-E318` String+Int, `KRV-E306` nullable condition). The full mapping is [spec/m0-errors.md](../spec/m0-errors.md).
+The hosted baseline put 42% of fix rounds on `test:assertion`. M1 does not invent a patch for a wrong value; it answers with structured test feedback (expected, actual, first difference path), exhaustive matches, explicit types and deterministic stdlib behavior. Three Ts classes cannot occur in Kriv by design (`TS2459` missing export, `TS2588` const reassignment, `TS2451` block redeclaration; 3.2 shared rounds in M0), and new safe fixes cover habitual errors (`KRV-E308` `.length`, `KRV-E103` missing import name, `KRV-E318` String+Int, `KRV-E306` nullable condition). The full mapping is [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md).
 
 ## Pinned grammar and semantic details for M2
 
@@ -122,7 +122,7 @@ Float and decimals; regex literals; closures and first-class functions; user met
 
 ## Notes for M2
 
-- `spec/stdlib.md` and the code tables in `spec/errors.md` are hand-kept tables for M1. M2 generates both one-line lists from the compiler's tables, and `kriv spec` prints `spec/reference.md` followed by those lists. `node spec/verify.mjs` is the regression gate.
-- The CI token gate uses `ceil(chars / 3.4)` because the repo has no tokenizer dependency; it is about 4% above the measured `cl100k_base` count on the frozen reference. If the reference changes, re-measure with a real tokenizer and update the numbers in this file, `docs/plan-visual.md`, `docs/core-plan.md` and `spec/verify.mjs`.
-- `spec/repairs/` becomes the first 10 compiler fix tests: compile `broken/`, compare error data with `error.json`, apply the patch, confirm the error is gone and no new error appears. Fixture 03 covers deleting a whole `needs` clause (with the leading space); fixture 06 covers one chain patch inserting `needs { time }` on three functions that have no clause. Until the compiler exists, `node spec/verify.mjs` checks each fixture's patch textually and its `message` against the catalog template.
+- `kriv/spec/stdlib.md` and the code tables in `kriv/spec/errors.md` are hand-kept tables for M1. M2 generates both one-line lists from the compiler's tables, and `kriv spec` prints `kriv/spec/reference.md` followed by those lists. `node kriv/spec/verify.mjs` is the regression gate.
+- The CI token gate uses `ceil(chars / 3.4)` because the repo has no tokenizer dependency; it is about 4% above the measured `cl100k_base` count on the frozen reference. If the reference changes, re-measure with a real tokenizer and update the numbers in this file, `docs/plan-visual.md`, `docs/core-plan.md` and `kriv/spec/verify.mjs`.
+- `kriv/spec/repairs/` becomes the first 10 compiler fix tests: compile `broken/`, compare error data with `error.json`, apply the patch, confirm the error is gone and no new error appears. Fixture 03 covers deleting a whole `needs` clause (with the leading space); fixture 06 covers one chain patch inserting `needs { time }` on three functions that have no clause. Until the compiler exists, `node kriv/spec/verify.mjs` checks each fixture's patch textually and its `message` against the catalog template.
 - The dev and held-out bench tasks are TypeScript today. M2/M3 add the Kriv task files using the mapping in section 7; the TypeScript baseline stays as the comparison.

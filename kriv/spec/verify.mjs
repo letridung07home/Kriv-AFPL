@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// M1 spec checks. Run from anywhere: node spec/verify.mjs
+// M1 spec checks. Run from anywhere: node kriv/spec/verify.mjs
 // No dependencies. Checks the reference budget, keyword list, error catalog,
 // stdlib list, M0 error-class coverage, and the 10 broken/repair fixtures.
 
@@ -8,7 +8,8 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 const HERE = import.meta.dirname;
-const ROOT = path.resolve(HERE, "..");
+const LANG = path.resolve(HERE, "..");
+const ROOT = path.resolve(LANG, "..");
 const failures = [];
 const checks = [];
 
@@ -73,7 +74,7 @@ const REFERENCE = readText(path.join(HERE, "reference.md"));
 
 // Deterministic, dependency-free approximation used as the CI gate. It is
 // slightly conservative on English + code prose: ceil(chars / 3.4) is about
-// 4% above the cl100k_base count on spec/reference.md. The exact cl100k_base
+// 4% above the cl100k_base count on kriv/spec/reference.md. The exact cl100k_base
 // and o200k_base counts are recorded in docs/m1-decisions.md and checked below;
 // re-measure with a real tokenizer whenever reference.md changes.
 const MEASURED_CL100K = 1882;
@@ -457,8 +458,8 @@ check("docs: relative markdown links resolve", () => {
     "docs/m2-decisions.md",
     "docs/core-plan.md",
     "docs/plan-visual.md",
-    "spec/README.md",
-    "spec/repairs/README.md",
+    "kriv/spec/README.md",
+    "kriv/spec/repairs/README.md",
   ];
   const broken = [];
   let count = 0;
@@ -484,13 +485,13 @@ check("docs: relative markdown links resolve", () => {
 // ---------------------------------------------------------------------------
 
 check("m2: kriv spec prints the reference and generated tables", () => {
-  const candidates = [path.join(ROOT, "target", "release", "kriv"), path.join(ROOT, "target", "debug", "kriv")];
+  const candidates = [path.join(LANG, "target", "release", "kriv"), path.join(LANG, "target", "debug", "kriv")];
   const bin = candidates.find((p) => existsSync(p));
   if (!bin) return "skipped: no built kriv binary";
   const res = spawnSync(bin, ["spec"], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
   assert(res.status === 0, `kriv spec exited ${res.status}: ${res.stderr || res.error}`);
   const out = res.stdout;
-  assert(out.startsWith(REFERENCE.trimEnd()), "kriv spec does not start with spec/reference.md");
+  assert(out.startsWith(REFERENCE.trimEnd()), "kriv spec does not start with kriv/spec/reference.md");
   for (const s of SIGNATURES) {
     assert(out.includes(`- \`${s.sig}\` — ${s.rule}`), `kriv spec is missing stdlib line: ${s.sig}`);
   }

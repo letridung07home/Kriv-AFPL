@@ -1,6 +1,6 @@
 # Kriv core plan
 
-Status: M2 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [spec/](../spec/README.md). The Rust compiler and runtime build pure programs end to end. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md).
+Status: M2 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs end to end. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md).
 
 ## 1. Decisions so far
 
@@ -90,7 +90,7 @@ kriv-runtime (Rust library with a C interface)
   values    strings, lists, maps, JSON
   world     clock, random, HTTP, network, files, console
   modes     run = real providers, test = fake providers
-spec/       reference, error catalog, generated one-line lists
+kriv/spec/  reference, error catalog, generated one-line lists
 bench/      harness, dev set, held-out set, TypeScript baseline
 ```
 
@@ -118,7 +118,7 @@ Write the reference (2,000-token budget), the error list for the top error class
 
 Settle the remaining language questions: syntax, core types, memory model, error model, modules, and the first stdlib signatures.
 
-Done (2026-12-21). Output: [spec/reference.md](../spec/reference.md) (1,882 `cl100k_base` tokens, CI gate 1,962 ≤ 2,000), [spec/errors.md](../spec/errors.md) (81 codes, 11 fix classes), [spec/m0-errors.md](../spec/m0-errors.md) (all 20 M0 classes), [spec/repairs/](../spec/repairs/README.md) (10 broken programs with one-patch repairs), [spec/stdlib.md](../spec/stdlib.md) (53 one-line signatures). `node spec/verify.mjs` passes every check. See [m1-decisions.md](m1-decisions.md).
+Done (2026-12-21). Output: [kriv/spec/reference.md](../kriv/spec/reference.md) (1,882 `cl100k_base` tokens, CI gate 1,962 ≤ 2,000), [kriv/spec/errors.md](../kriv/spec/errors.md) (81 codes, 11 fix classes), [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md) (all 20 M0 classes), [kriv/spec/repairs/](../kriv/spec/repairs/README.md) (10 broken programs with one-patch repairs), [kriv/spec/stdlib.md](../kriv/spec/stdlib.md) (53 one-line signatures). `node kriv/spec/verify.mjs` passes every check. See [m1-decisions.md](m1-decisions.md).
 
 ### M2: Walking skeleton
 
@@ -126,7 +126,7 @@ Build the Rust compiler and runtime: syntax, checker, formatter, fixer, C output
 
 Done when one sample program becomes a native binary and passes its tests, and a broken version is repaired by one patch.
 
-Done (2026-12-22). Output: Rust workspace with `compiler/` (`kriv` binary: `check`, `fix`, `fmt`, `test`, `build`, `run`, `spec`) and `runtime/` (`kriv-runtime` static library with a C interface); C output linked with the system C compiler; errors as JSON data; `compiler/tests/m2.rs` covers the 10 repair fixtures, the sample, and `kriv spec`; [examples/sample/](../examples/sample/app.kriv) passes 4 tests in both pass orders, builds a native binary, and its [broken copy](../examples/sample-broken/app.kriv) is repaired by one `kriv fix` patch. See [m2-decisions.md](m2-decisions.md). `node spec/verify.mjs` still passes every check.
+Done (2026-12-22). Output: Rust workspace with `kriv/compiler/` (`kriv` binary: `check`, `fix`, `fmt`, `test`, `build`, `run`, `spec`) and `kriv/runtime/` (`kriv-runtime` static library with a C interface); C output linked with the system C compiler; errors as JSON data; `kriv/compiler/tests/m2.rs` covers the 10 repair fixtures, the sample, and `kriv spec`; [kriv/examples/sample/](../kriv/examples/sample/app.kriv) passes 4 tests in both pass orders, builds a native binary, and its [broken copy](../kriv/examples/sample-broken/app.kriv) is repaired by one `kriv fix` patch. See [m2-decisions.md](m2-decisions.md). `node kriv/spec/verify.mjs` still passes every check.
 
 ### M3: World and fake tests
 
@@ -150,7 +150,7 @@ Each of these can return later. Each one must show that it lowers fix rounds.
 
 ## 9. M1 decisions (settled)
 
-Settled in [m1-decisions.md](m1-decisions.md) and [spec/reference.md](../spec/reference.md):
+Settled in [m1-decisions.md](m1-decisions.md) and [kriv/spec/reference.md](../kriv/spec/reference.md):
 
 - Syntax: brace-based, newline-terminated, no semicolons; one loop form (`for`), `match` for unions, top-level functions, `test` blocks.
 - Core types: Int (no Float), Bool, String, Null, `[T]`, `Map<V>`, nominal structs and tagged unions, `T | Null`, built-in `Json`; no user generics, closures, regex or async.
@@ -158,6 +158,6 @@ Settled in [m1-decisions.md](m1-decisions.md) and [spec/reference.md](../spec/re
 - Error model: compile errors as data with `fix` or `no-fix`; runtime failures `KRV-Rxxx`; test failures `KRV-Txxx` with first difference.
 - Modules: one file = one module; `import { names } from "./path.kriv"`; all top-level names exported; acyclic.
 - Needs: closed ordered list `console, fs, http, net, random, time`; test blocks are roots and must use fakeable capabilities.
-- Stdlib: [spec/stdlib.md](../spec/stdlib.md).
+- Stdlib: [kriv/spec/stdlib.md](../kriv/spec/stdlib.md).
 
 M2 (walking skeleton) is next.

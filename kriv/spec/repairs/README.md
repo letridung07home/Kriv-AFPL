@@ -24,6 +24,6 @@ NN-name/
 | 09-nullable-condition | KRV-E306 | `if v {` where `v: String \| Null` | `if v != null {` |
 | 10-dot-length | KRV-E308 | `xs.length` | `xs.len` |
 
-`node spec/verify.mjs` checks every fixture: the code is a `fix` class in the catalog, `message` matches the catalog template for that code, `found` starts at `line:column` in the broken file, every edit matches its exact `old` text at its place, the patched files equal `fixed/`, and `needed` appears in `fixed/`.
+`node kriv/spec/verify.mjs` checks every fixture: the code is a `fix` class in the catalog, `message` matches the catalog template for that code, `found` starts at `line:column` in the broken file, every edit matches its exact `old` text at its place, the patched files equal `fixed/`, and `needed` appears in `fixed/`.
 
 These are spec fixtures, not compiler tests: the compiler arrives in M2. In M2 the repair runner compiles each `broken/` program and compares the emitted error object with `error.json`, then applies the patch and checks that the error is gone and no new one appears.

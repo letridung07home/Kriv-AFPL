@@ -1,6 +1,6 @@
 # M0 error classes and their Kriv treatment
 
-Source: `bench/results/baseline-typescript-fresh.json` (hosted `nvidia/nemotron-3.5-lightning:free`, fresh context per task, 25 dev tasks, 4 fix rounds). The table lists every error class that occurred, in cost order (rounds shared cost). "Kriv class" names the v0 error class in `spec/errors.md`; "gone" means the class cannot occur by design.
+Source: `bench/results/baseline-typescript-fresh.json` (hosted `nvidia/nemotron-3.5-lightning:free`, fresh context per task, 25 dev tasks, 4 fix rounds). The table lists every error class that occurred, in cost order (rounds shared cost). "Kriv class" names the v0 error class in `kriv/spec/errors.md`; "gone" means the class cannot occur by design.
 
 | M0 error class | Rounds cost | Primary rounds | Kriv class or treatment | State |
 | --- | ---: | ---: | --- | --- |
@@ -33,4 +33,4 @@ Source: `bench/results/baseline-typescript-fresh.json` (hosted `nvidia/nemotron-
 
 ## Coverage check
 
-Every error class that occurred in M0 maps to at least one Kriv class or is marked gone. The full Kriv catalog (including classes the TypeScript baseline could not show, such as capabilities and tests) is `spec/errors.md`.
+Every error class that occurred in M0 maps to at least one Kriv class or is marked gone. The full Kriv catalog (including classes the TypeScript baseline could not show, such as capabilities and tests) is `kriv/spec/errors.md`.
