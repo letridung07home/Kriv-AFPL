@@ -2,6 +2,16 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-22 — Add the while no-fix diagnostic (KRV-E344)
+
+- **Goal:** add a clear no-fix error for `while` that says Kriv uses `for`, recover at the loop so it does not cascade into `KRV-E007`, run the spec checks, workspace tests, and 25 dev tasks at the M5 setting, and record the results.
+- **Done:** added `KRV-E344` (`Kriv uses for loops, not while`, found `while`, needed `for`, state `no-fix`) to `errors.md` and regenerated `catalog.rs` and `no-fix.md`; added parser recovery that scans wrapped header lines and skips the balanced body block so later statements parse normally; added an m4 test for nested loops, parenthesized and wrapped conditions, top-level `while`, and later functions; updated counts to 88 codes (73 compile: 17 `fix`, 56 `no-fix`; 9 runtime; 6 test) and 19 fixtures; added the dev report to [dev-results.md](dev-results.md).
+- **Checks:** `node kriv/spec/verify.mjs` passed 21/21; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline` passed (14 m2, 13 m3, 14 m4); release build passed; `git diff --check` clean.
+- **Dev run at the M5 setting:** one-try 60.0% (15/25), final pass 96.0% (24/25), first draft 32.0% (8/25), mean fix rounds 1.36, fix success 55.9% (19/34); top classes E007 4.7, E324 4.4, E344 4.1, E303 3.1, T001 3.0, E319 2.7. No `while is not declared` (baseline 33 errors); E344 cleared after one edit in all 9 tasks that hit it; E007 cost 5.5 to 4.7 and E101 cost 4.1 to 1.6. `http-create-order` and `json-patch-apply` recovered; `eval-expr` is a new failure.
+- **Decision:** keep the diagnostic; no held-out run (no fix class, net final pass +1 task, one new failure noted).
+- **Audit follow-up:** fixed unparenthesized multi-line `while` conditions (`and` at line end or start) so they also skip the header and body without E007/E303; extended the m4 test to five loops (nested, parenthesized, two wrapped forms, top-level) and an exact error count. No dev check had a wrapped-header cascade, so the dev results stand.
+- **Next:** reassess E319 (planned `KRV-E345`) or inspect the remaining top classes; run the 25 dev tasks after each fix.
+
 ## 2026-12-22 — Revert the E007 narrow fix
 
 - **Goal:** remove `KRV-E343` from the working line on a fresh branch from `main`, and keep the pushed experiment branch as the record.

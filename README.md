@@ -19,6 +19,6 @@ Agent-first Programming Language
 - [TypeScript baseline report](bench/results/baseline-typescript-hy4-flash-nothinking.md): TypeScript run on the 25 dev tasks with the same `hy4-flash` model and setting (one-try rate 96.0%, final pass 96.0%).
 - [Held-out TypeScript report](bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md): TypeScript run on the 25 held-out tasks with the same model and setting (final revised tests; one-try rate 100.0%, final pass 100.0%; 25/25 one-try).
 - [Held-out Kriv report](bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md): Kriv v0 run on the same 25 held-out tasks (final revised tests; one-try rate 88.0%, final pass 96.0%).
-- [No-fix list](kriv/spec/no-fix.md): the 55 compile error classes without a safe patch, each with its stored reason.
+- [No-fix list](kriv/spec/no-fix.md): the 56 compile error classes without a safe patch, each with its stored reason.
 
 The language is in `kriv/` (`compiler`, `runtime`, `spec`, and `examples`). `bench/` holds the benchmark harness, and `docs/` holds the plans, decisions, the M5 final short report, and progress notes. Run commands with `--manifest-path kriv/Cargo.toml`, for example `cargo test --workspace --manifest-path kriv/Cargo.toml`, or run Cargo from inside `kriv/`. Run the spec checks with `node kriv/spec/verify.mjs`.

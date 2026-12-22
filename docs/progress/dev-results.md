@@ -50,6 +50,22 @@ The E007 run compared with the M5 Kriv baseline:
 - The baseline used the 53-signature benchmark reference; this run used the 54-signature reference with `fake.missing_file`. This does not change the reject decision.
 - **Decision: reject (do not keep).** New failures appeared and final pass dropped, so the keep rule fails. Do not run the held-out set. The pushed `experiment/e007-narrow-fix` branch at `e3138c1` is the record for the code, fixtures, report, and full results.
 
+## Diagnostic experiments
+
+These runs add no fix class. Judge them by the target cascade and the net dev result, not by the fix keep rule.
+
+| Date | Change | One-try | Final pass | First draft | Mean fix rounds | Fix success | Top classes (cost) | Decision | Notes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 2026-12-22 | `KRV-E344` `while` no-fix error with loop recovery (no fix class) | 60.0% (15/25) | 96.0% (24/25) | 32.0% (8/25) | 1.36 | 55.9% (19/34) | E007 4.7, E324 4.4, E344 4.1, E303 3.1, T001 3.0, E319 2.7, E101 1.6 | keep (diagnostic; no held-out run) | [report](../../bench/results/while-diagnostic-hy4-flash-nothinking.md); no `while is not declared`; `http-create-order` and `json-patch-apply` recovered; `eval-expr` is a new failure |
+
+Compared with the M5 Kriv baseline:
+
+- One-try rose by 1 task (56.0% to 60.0%) and final pass rose by 1 task (92.0% to 96.0%). First-draft pass fell from 40.0% (10/25) to 32.0% (8/25); mean fix rounds stayed at 1.36; fix rounds stayed at 34; fix success rose from 41.2% (14/34) to 55.9% (19/34). Round causes moved from no-fix 24 / test 6 / with-fix 3 / runtime 1 to no-fix 28 / test 3 / with-fix 1 / runtime 2.
+- Nine tasks hit `KRV-E344` in check 1, with 30 errors across 9 failed checks. `KRV-E344` was gone from all later checks. No check had `while is not declared` (baseline: 33 errors across 11 checks in 7 tasks; the new run also had two extra tasks use `while`: `poker-eval` and `rle-codec`). Shared round cost fell for `KRV-E007` (5.5 to 4.7) and `KRV-E101` (4.1 to 1.6). The remaining E007 rounds come from other forms (`expected expression, found if/return`, `expected newline, found as`, function signatures, and other syntax), not from `while`.
+- `http-create-order` improved from fail at the limit (4 rounds) to pass (1 round), and `json-patch-apply` improved from fail at the limit (4 rounds) to pass (4 rounds). New failure: `eval-expr`, from pass (2 rounds) to fail at the limit (3 rounds). Its check 1 had `KRV-E344` plus type errors `KRV-E305`, `KRV-E328`, `KRV-E301`, and `KRV-E323`; its final failure had `KRV-E324`, `KRV-E306`, `KRV-E305`, `KRV-E301`, `KRV-E328`, and `KRV-E323` (cause `compile-error-with-fix`), with no `KRV-E007`.
+- The baseline used the 53-signature benchmark reference; this run used the 54-signature reference with `fake.missing_file`. The net gain is one task, with run variance as large as the gap.
+- **Decision: keep the diagnostic (not a fix class).** It meets its goal: `while` gives one clear no-fix error, no `while` E101/E007 cascade, and E344 clears after one edit in all 9 tasks. It is not a fix class, so the fix keep rule does not apply; the new `eval-expr` failure and lower first-draft pass stay as caveats. Do not run the held-out set: this adds no fix class and the dev gain is small.
+
 ## Held-out reference
 
 The held-out set is run once after dev improves; do not use it to choose a fix.

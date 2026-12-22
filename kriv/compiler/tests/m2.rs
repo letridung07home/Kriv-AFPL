@@ -241,7 +241,7 @@ fn spec_command_prints_reference_and_generated_tables() {
         let expected = format!("- `{}` {} — `{}`", code, state, template);
         assert!(text.contains(&expected), "kriv spec is missing error line: {}", expected);
     }
-    assert_eq!(code_count, 87, "expected 87 error codes");
+    assert_eq!(code_count, 88, "expected 88 error codes");
 }
 
 #[test]

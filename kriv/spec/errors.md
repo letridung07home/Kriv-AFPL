@@ -113,6 +113,7 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E340 | `missing field {field} of {type}; add {field}: null` | literal → literal with `{field}: null` | fix | When the missing field has type `T \| Null`, insert `{field}: null` right after the last field value (a trailing comma stays before the new field; comments and line breaks stay as written). Other missing fields stay KRV-E310; a literal span that does not close with `}` (for example because of a comment) is KRV-E310 no-fix. |
 | KRV-E341 | `{type} is not a Kriv type; use {needed}` | `number`/`string`/`boolean` → `Int`/`String`/`Bool` | fix | Place: the type name. Replace `number` with `Int`, `string` with `String`, `boolean` with `Bool`. Other unknown types stay KRV-E110. |
 | KRV-E342 | `cannot import {path}; use {needed}` | path string → corrected path string | fix | Place: the import path string. Add a missing `./` prefix and/or `.kriv` suffix when the corrected path names an existing file next to the importing file. Other invalid paths stay KRV-E104. |
+| KRV-E344 | `Kriv uses for loops, not while` | `while` → `for` loop | no-fix | v0 has no `while` loop. Rewriting the condition and loop state with `for` needs the author's logic. |
 
 ## Compile errors: tests (E4xx)
 

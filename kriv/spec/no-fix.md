@@ -2,7 +2,7 @@
 
 Generated from [errors.md](errors.md) by `kriv/compiler/tools/gen_tables.mjs`. Do not edit by hand.
 
-17 of 72 compile classes have a safe one-patch fix (repair fixtures in [repairs/](repairs/README.md)); 55 have no safe one-patch repair. Each row gives the stored reason. `kriv spec` prints the same list.
+17 of 73 compile classes have a safe one-patch fix (repair fixtures in [repairs/](repairs/README.md)); 56 have no safe one-patch repair. Each row gives the stored reason. `kriv spec` prints the same list.
 
 | Code | Message template | Why there is no safe patch |
 | --- | --- | --- |
@@ -57,6 +57,7 @@ Generated from [errors.md](errors.md) by `kriv/compiler/tools/gen_tables.mjs`. D
 | `KRV-E334` | `{name} is not a struct` | Struct literals need a struct type; variants use `Type.Variant { ... }`. |
 | `KRV-E335` | `duplicate binding {name} in pattern` | One pattern cannot bind the same name twice. |
 | `KRV-E336` | `{kind} literal needs one type, found {first} and {second}` | All elements of a list literal and all values of a map literal must share one type; the right type or conversion needs the author. |
+| `KRV-E344` | `Kriv uses for loops, not while` | v0 has no `while` loop. Rewriting the condition and loop state with `for` needs the author's logic. |
 | `KRV-E401` | `test needs {cap}, which has no fake provider` | Test mode links only fake providers; `net` is real-only in v0. |
 | `KRV-E402` | `fake.{fn} is only allowed in a test block` | Test setup does not exist at run time. |
 | `KRV-E403` | `expect needs Bool, found {found}` | Write `expect actual == expected` or another Bool condition. |
