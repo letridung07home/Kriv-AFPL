@@ -216,6 +216,17 @@ export function parseKrivCompileErrors(output: string): CompileError[] {
   return errors;
 }
 
+export function stripKrivFixes(errors: CompileError[]): CompileError[] {
+  return errors.map((e) => ({
+    code: e.code,
+    file: e.file,
+    line: e.line,
+    column: e.column,
+    message: e.message,
+    fixState: "no-fix",
+  }));
+}
+
 export interface KrivTestFailureJson {
   code?: string;
   message?: string;
