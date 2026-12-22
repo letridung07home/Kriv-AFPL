@@ -11,9 +11,9 @@ Agent-first Programming Language
 - [M3 decisions](docs/m3-decisions.md): real and fake world providers, test isolation and timeout, and the M3 world example.
 - [M3 world example](kriv/examples/world/app.kriv): a program with HTTP retry, files, clock, and random, with 7 tests that pass twice and a real build.
 - [M4 decisions](docs/m4-decisions.md): fix coverage — six new safe fix classes, a repair fixture for every fix class, one patch across files, and the visible no-fix list.
-- [M5 decisions](docs/m5-decisions.md): the Kriv dev-set task files, the first Kriv baseline, the model-matched TypeScript baseline, and what is still open for M5.
-- [Kriv baseline report](bench/results/baseline-kriv.md): first Kriv v0 run on the 25 dev tasks with `hy4-flash` (one-try rate 92.0%).
-- [Model-matched TypeScript baseline report](bench/results/baseline-typescript-hy4-flash-default.md): TypeScript run on the 25 dev tasks with the same `hy4-flash` model and settings (one-try rate 100.0%).
+- [M5 decisions](docs/m5-decisions.md): the Kriv dev-set task files, the dev-set TypeScript and Kriv baselines at one fixed model and setting (`hy4-flash`, thinking off), and what is still open for M5.
+- [Kriv baseline report](bench/results/baseline-kriv-hy4-flash-nothinking.md): Kriv v0 run on the 25 dev tasks with `hy4-flash` and no thinking (`reasoning_effort=none`; one-try rate 56.0%, final pass 92.0%).
+- [TypeScript baseline report](bench/results/baseline-typescript-hy4-flash-nothinking.md): TypeScript run on the 25 dev tasks with the same `hy4-flash` model and setting (one-try rate 96.0%, final pass 96.0%).
 - [No-fix list](kriv/spec/no-fix.md): the 55 compile error classes without a safe patch, each with its stored reason.
 
 The language is in `kriv/` (`compiler`, `runtime`, `spec`, and `examples`). `bench/` holds the benchmark harness, and `docs/` holds the plans and decisions. Run commands with `--manifest-path kriv/Cargo.toml`, for example `cargo test --workspace --manifest-path kriv/Cargo.toml`, or run Cargo from inside `kriv/`. Run the spec checks with `node kriv/spec/verify.mjs`.

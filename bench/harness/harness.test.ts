@@ -11,7 +11,7 @@ import {
   parseTscOutput,
 } from "./classify.ts";
 import { computeMetrics, renderMarkdown, type TaskReport } from "./metrics.ts";
-import { normalizeBaseUrl } from "./agent-openai.ts";
+import { manifestMismatches, normalizeBaseUrl } from "./agent-openai.ts";
 import type { Cause, CheckLogEntry } from "./types.ts";
 
 function makeEntry(
@@ -505,6 +505,65 @@ test("renderMarkdown labels the Kriv language baseline", () => {
   assert.match(markdown, /Language baseline \| Kriv v0/);
   assert.match(markdown, /Kriv baseline/);
   assert.doesNotMatch(markdown, /TypeScript \(Node\.js 24/);
+});
+
+test("renderMarkdown records the reasoning effort and concurrency", () => {
+  const task = makeTaskReport("a", {});
+  const baseMeta = {
+    title: "t",
+    runId: "r",
+    suite: "dev",
+    agent: "a",
+    maxFixRounds: 4,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    collectedAt: "2026-01-01T00:00:01.000Z",
+    notes: [],
+  };
+  const withSettings = renderMarkdown({
+    meta: { ...baseMeta, reasoningEffort: "none", concurrency: 4 },
+    metrics: computeMetrics([task]),
+    tasks: [task],
+  });
+  assert.match(withSettings, /\| Reasoning effort \| none \|/);
+  assert.match(withSettings, /\| Concurrency \| 4 \|/);
+  const unset = renderMarkdown({
+    meta: { ...baseMeta, reasoningEffort: null },
+    metrics: computeMetrics([task]),
+    tasks: [task],
+  });
+  assert.match(unset, /\| Reasoning effort \| unset \(provider default\) \|/);
+  assert.match(unset, /\| Concurrency \| n\/a \|/);
+});
+
+test("manifestMismatches enforces run settings and accepts old manifests without new fields", () => {
+  const prior = {
+    runId: "kriv-dev-hy4-flash-nothinking",
+    suite: "dev",
+    language: "kriv" as const,
+    agent: "openai-compatible",
+    model: "hy4-flash",
+    reasoningEffort: "none",
+    concurrency: 4,
+    maxFixRounds: 4,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    tasks: [],
+  };
+  const current = {
+    runId: "kriv-dev-hy4-flash-nothinking",
+    suite: "dev",
+    language: "kriv" as const,
+    model: "hy4-flash",
+    reasoningEffort: "none",
+    concurrency: 4,
+    maxFixRounds: 4,
+  };
+  assert.deepEqual(manifestMismatches(prior, current), []);
+  assert.deepEqual(
+    manifestMismatches(prior, { ...current, model: "other-model", reasoningEffort: null, concurrency: 2 }),
+    ["model hy4-flash != other-model", "reasoningEffort none != (unset)", "concurrency 4 != 2"],
+  );
+  const legacy = { ...prior, reasoningEffort: undefined, concurrency: undefined };
+  assert.deepEqual(manifestMismatches(legacy, { ...current, reasoningEffort: null }), []);
 });
 
 test("computeMetrics splits round cost across error classes", () => {
