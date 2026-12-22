@@ -14,7 +14,7 @@ Use the 25-task dev set to find error classes and test fixes. Run the 25-task he
 - Pure code plus world capabilities (`console`, `fs`, `http`, `net`, `random`, `time`). No closures, user generics, threads, or servers in v0.
 - One loop form: `for x in list` and `for i in a..b`. There is no `while`.
 - Every compile error is structured data: code, place, found text, needed text, state, and one patch when state is `fix`. Every no-fix class stores a reason. If two repairs are plausible, the class is no-fix.
-- M5 counts: 87 codes (72 compile: 17 `fix`, 55 `no-fix` with reasons; 9 runtime; 6 test) and 19 repair fixtures. Every `fix` class has at least one fixture.
+- Current counts: 88 codes (73 compile: 17 `fix`, 56 `no-fix` with reasons; 9 runtime; 6 test) and 19 repair fixtures. Every `fix` class has at least one fixture. `KRV-E344` is the `while` no-fix diagnostic with loop recovery.
 
 Spec links: [reference.md](../../kriv/spec/reference.md), [stdlib.md](../../kriv/spec/stdlib.md), [errors.md](../../kriv/spec/errors.md), [no-fix.md](../../kriv/spec/no-fix.md), and [repairs](../../kriv/spec/repairs/README.md).
 

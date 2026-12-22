@@ -579,14 +579,88 @@ fn spec_prints_the_no_fix_list_matching_the_generated_doc() {
         assert!(section.contains(&expected), "kriv spec is missing no-fix line: {}", expected);
         rows += 1;
     }
-    assert_eq!(rows, 55, "expected 55 no-fix compile codes in no-fix.md");
-    assert!(doc.contains("17 of 72 compile classes have a safe one-patch fix"), "counts in no-fix.md");
+    assert_eq!(rows, 56, "expected 56 no-fix compile codes in no-fix.md");
+    assert!(doc.contains("17 of 73 compile classes have a safe one-patch fix"), "counts in no-fix.md");
     for code in catalog_fix_codes() {
         assert!(
             !section.contains(&format!("- `{}` —", code)),
             "fix code {} must not appear in the no-fix list",
             code
         );
+    }
+}
+
+#[test]
+fn while_loop_reports_no_fix_and_recovers() {
+    let work = work_dir("m4-while");
+    fs::write(
+        work.join("app.kriv"),
+        r#"fn first(n: Int) -> Int {
+  let i = 0
+  while i < n {
+    while i < 2 {
+      i = i + 1
+    }
+    i = i + 1
+  }
+  return i
+}
+
+fn second(n: Int) -> Int {
+  let i = 0
+  while (i < n) {
+    i = i + 1
+  }
+  return i
+}
+
+fn wrapped(n: Int, m: Int) -> Int {
+  let i = 0
+  while i < n and
+        i < m {
+    i = i + 1
+  }
+  return i
+}
+
+fn wrapped_leading(n: Int, m: Int) -> Int {
+  let i = 0
+  while i < n
+    and i < m {
+    i = i + 1
+  }
+  return i
+}
+
+while first(3) < 10 {
+  let _ = first(2)
+}
+
+fn main() {
+  let _ = first(3)
+  let _ = second(3)
+  let _ = wrapped(3, 4)
+  let _ = wrapped_leading(3, 4)
+}
+"#,
+    )
+    .unwrap();
+    let out = run(&["check", "--json", "app.kriv"], &work);
+    assert_eq!(out.status.code(), Some(1), "while must fail check: {}{}", stdout(&out), stderr(&out));
+    let txt = stdout(&out);
+    assert_eq!(txt.matches("\"code\":\"KRV-E344\"").count(), 5, "expected five E344 errors: {}", txt);
+    assert_eq!(txt.matches("\"code\":\"KRV-").count(), 5, "expected no other compile errors: {}", txt);
+    for expected in [
+        r#"{"code":"KRV-E344","file":"app.kriv","line":3,"column":3,"state":"no-fix","message":"Kriv uses for loops, not while","found":"while","needed":"for"}"#,
+        r#"{"code":"KRV-E344","file":"app.kriv","line":14,"column":3,"state":"no-fix","message":"Kriv uses for loops, not while","found":"while","needed":"for"}"#,
+        r#"{"code":"KRV-E344","file":"app.kriv","line":22,"column":3,"state":"no-fix","message":"Kriv uses for loops, not while","found":"while","needed":"for"}"#,
+        r#"{"code":"KRV-E344","file":"app.kriv","line":31,"column":3,"state":"no-fix","message":"Kriv uses for loops, not while","found":"while","needed":"for"}"#,
+        r#"{"code":"KRV-E344","file":"app.kriv","line":38,"column":1,"state":"no-fix","message":"Kriv uses for loops, not while","found":"while","needed":"for"}"#,
+    ] {
+        assert!(txt.contains(expected), "E344 data differs: {}\noutput: {}", expected, txt);
+    }
+    for bad in ["KRV-E007", "KRV-E101", "KRV-E303"] {
+        assert!(!txt.contains(bad), "while must not report {} or break later statements: {}", bad, txt);
     }
 }
 

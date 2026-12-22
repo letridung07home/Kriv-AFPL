@@ -184,6 +184,11 @@ impl<'a> Parser<'a> {
                         items.push(Item::Test(td));
                     }
                 }
+                Tok::Ident(name) if name == "while" => {
+                    seen_non_import = true;
+                    let start = self.cur().clone();
+                    self.parse_while_stmt(&start);
+                }
                 _ => {
                     seen_non_import = true;
                     self.expected("top-level declaration");
@@ -597,6 +602,10 @@ impl<'a> Parser<'a> {
                 Stmt { kind: StmtKind::Fail(e), span: self.span_from(&start) }
             }
             Tok::Kw(Kw::Match) => self.parse_match_stmt(&start)?,
+            Tok::Ident(name) if name == "while" => {
+                self.parse_while_stmt(&start);
+                return None;
+            }
             Tok::Kw(Kw::Expect) => {
                 self.advance();
                 let e = self.parse_expr();
@@ -714,6 +723,76 @@ impl<'a> Parser<'a> {
             kind: StmtKind::For { var, iter, body },
             span: self.span_from(start),
         })
+    }
+
+    fn parse_while_stmt(&mut self, start: &Token) {
+        let span = self.span_tok(start);
+        let found = self.tok_text(start);
+        let needed = "for";
+        let err = make_error(self.sources, "KRV-E344", &span, &found, needed, &[]);
+        self.errors.push(err);
+        self.advance(); // while
+        let mut parens = 0usize;
+        let mut brackets = 0usize;
+        let mut prev_line = start.line;
+        let mut prev_continues = true;
+        loop {
+            if self.at_eof() {
+                break;
+            }
+            let at_top = parens == 0 && brackets == 0;
+            if at_top && self.at_punct("{") {
+                self.skip_balanced_block();
+                break;
+            }
+            let t = self.cur().clone();
+            if at_top && t.line > prev_line {
+                if self.at_punct("}") {
+                    break;
+                }
+                if !prev_continues && !self.continues_while_header(&t) {
+                    break;
+                }
+            }
+            match &t.kind {
+                Tok::Punct(p) if p == "(" => parens += 1,
+                Tok::Punct(p) if p == ")" => parens = parens.saturating_sub(1),
+                Tok::Punct(p) if p == "[" => brackets += 1,
+                Tok::Punct(p) if p == "]" => brackets = brackets.saturating_sub(1),
+                _ => {}
+            }
+            prev_continues = self.continues_while_header(&t);
+            prev_line = t.line;
+            self.advance();
+        }
+        self.end_stmt();
+    }
+
+    fn continues_while_header(&self, t: &Token) -> bool {
+        match &t.kind {
+            Tok::Kw(Kw::And | Kw::Or | Kw::Not) => true,
+            Tok::Punct(p) => matches!(
+                p.as_str(),
+                "==" | "!=" | "<" | "<=" | ">" | ">=" | "+" | "-" | "*" | "/" | "%" | "." | "," | "=" | "=>" | "(" | "["
+            ),
+            _ => false,
+        }
+    }
+
+    fn skip_balanced_block(&mut self) {
+        let mut depth = 0usize;
+        while !self.at_eof() {
+            if self.at_punct("{") {
+                depth += 1;
+            } else if self.at_punct("}") {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    self.advance();
+                    return;
+                }
+            }
+            self.advance();
+        }
     }
 
     fn parse_match_stmt(&mut self, start: &Token) -> Option<Stmt> {

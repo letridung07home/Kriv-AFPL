@@ -119,12 +119,13 @@ Fix coverage is complete. Full decisions: [m4-decisions.md](m4-decisions.md).
 
 | Measure | Result |
 | --- | ---: |
-| Compile classes with a safe fix | 17 of 72 (23.6%), up from 11 of 66 (16.7%) at M1 |
+| Compile classes with a safe fix | 17 of 73 (23.3%), up from 11 of 66 (16.7%) at M1 |
 | New fix classes | `KRV-E337` TypeScript members, `KRV-E338` `.len()`, `KRV-E339` Int for String at a call, `KRV-E340` missing nullable field, `KRV-E341` TypeScript type names, `KRV-E342` import path form |
-| Error catalog | 87 codes: 72 compile (17 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test |
+| Error catalog | 88 codes: 73 compile (17 `fix`, 56 `no-fix` with reasons), 9 runtime, 6 test |
+| New no-fix diagnostic | `KRV-E344`: `while` loops; says Kriv uses `for` and recovers at the loop |
 | Repair fixtures | 19 in [kriv/spec/repairs/](../kriv/spec/repairs/README.md); every fix class covered; E204 spans files in fixture 19 |
-| Visible no-fix list | [kriv/spec/no-fix.md](../kriv/spec/no-fix.md), generated from the catalog: 55 codes with reasons; `kriv spec` prints the same list |
-| M4 compiler tests | `kriv/compiler/tests/m4.rs`: 13 integration tests; `m2.rs`: 14; `m3.rs`: 13 |
+| Visible no-fix list | [kriv/spec/no-fix.md](../kriv/spec/no-fix.md), generated from the catalog: 56 codes with reasons; `kriv spec` prints the same list |
+| Compiler tests | `kriv/compiler/tests/m4.rs`: 14 integration tests; `m2.rs`: 14; `m3.rs`: 13 |
 | Scope | six new safe fix classes, one patch across files, fixture for every fix class; test and runtime failures stay no-fix feedback |
 
 ## M5 in numbers (dev-set and held-out baselines at one setting)
