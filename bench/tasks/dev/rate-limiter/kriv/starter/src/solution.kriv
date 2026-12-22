@@ -1,5 +1,0 @@
-type Limiter = { hits: [Int] }
-
-fn allow_request(limiter: Limiter, limit: Int, window_ms: Int) -> Bool {
-  return false
-}

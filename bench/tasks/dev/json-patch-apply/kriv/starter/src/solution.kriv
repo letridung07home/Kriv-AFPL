@@ -1,7 +1,0 @@
-type PatchOp = { op: String, path: String, from_path: String | Null, value: Json | Null }
-
-type PatchResult = Ok { value: Json } | Err(String)
-
-fn apply_patch(doc: Json, ops: [PatchOp]) -> PatchResult {
-  return PatchResult.Ok { value: doc }
-}

@@ -1,4 +1,4 @@
-import type { Cause, CheckLogEntry, Language } from "./types.ts";
+import type { Cause, CheckLogEntry } from "./types.ts";
 import type { RoundRecord, RunAnalysis } from "./rounds.ts";
 
 export interface TaskReport {
@@ -70,12 +70,8 @@ export interface ReportMeta {
   title?: string;
   runId: string;
   suite: string;
-  language?: Language;
   agent: string;
   model?: string;
-  reasoningEffort?: string | null;
-  concurrency?: number;
-  noFix?: boolean;
   maxFixRounds: number;
   createdAt: string;
   collectedAt: string;
@@ -244,7 +240,6 @@ function tableCell(text: string): string {
 
 export function renderMarkdown(summary: BenchSummary): string {
   const { meta, metrics, tasks } = summary;
-  const language: Language = meta.language ?? "typescript";
   const lines: string[] = [];
   lines.push(`# ${meta.title ?? "Kriv benchmark report"}`);
   lines.push("");
@@ -258,25 +253,8 @@ export function renderMarkdown(summary: BenchSummary): string {
   lines.push("| --- | --- |");
   lines.push(`| Run ID | ${tableCell(meta.runId)} |`);
   lines.push(`| Suite | ${tableCell(meta.suite)} (${metrics.tasks} tasks) |`);
-  lines.push(
-    `| Language baseline | ${
-      language === "kriv"
-        ? "Kriv v0 (kriv check + kriv test, gcc backend)"
-        : "TypeScript (Node.js 24, tsc strict)"
-    } |`,
-  );
+  lines.push(`| Language baseline | TypeScript (Node.js 24, tsc strict) |`);
   lines.push(`| Agent | ${tableCell(meta.agent)}${meta.model ? ` (${tableCell(meta.model)})` : ""} |`);
-  const reasoning =
-    meta.reasoningEffort === undefined
-      ? "n/a"
-      : meta.reasoningEffort === null || meta.reasoningEffort === ""
-        ? "unset (provider default)"
-        : meta.reasoningEffort;
-  lines.push(`| Reasoning effort | ${tableCell(reasoning)} |`);
-  lines.push(`| Concurrency | ${meta.concurrency ?? "n/a"} |`);
-  const fixPatches =
-    meta.noFix === undefined ? "n/a" : meta.noFix ? "removed (no-fix run)" : "offered";
-  lines.push(`| Fix patches | ${fixPatches} |`);
   lines.push(`| Fix-round limit | ${meta.maxFixRounds} (up to ${meta.maxFixRounds + 1} checks per task) |`);
   lines.push(`| Started | ${meta.createdAt} |`);
   lines.push(`| Collected | ${meta.collectedAt} |`);
@@ -432,15 +410,9 @@ export function renderMarkdown(summary: BenchSummary): string {
   lines.push(
     "- **Round attribution:** each round is labeled by the failing check that triggered the edit. The shared cost splits one round evenly over the error classes in that feedback. Primary cost counts only the first error class of that feedback. Failed-check occurrences count every failing check that contains the class.",
   );
-  if (language === "kriv") {
-    lines.push(
-      "- **Kriv baseline:** compile errors carry a `state` (`fix` or `no-fix`). Feedback with any safe fix is labeled `compile-error-with-fix` and shows the exact patch. Test failures use `KRV-T001`..`KRV-T006` codes; an uncaught runtime failure in a test is labeled with its `KRV-Rxxx` code.",
-    );
-  } else {
-    lines.push(
-      "- **TypeScript baseline:** the compiler errors carry no structured fix, so compile errors are `compile-error-no-fix`; the `compile-error-with-fix` cause is reserved for Kriv runs.",
-    );
-  }
+  lines.push(
+    "- **TypeScript baseline:** the compiler errors carry no structured fix, so compile errors are `compile-error-no-fix`; the `compile-error-with-fix` cause is reserved for Kriv runs.",
+  );
   lines.push("");
   return lines.join("\n");
 }

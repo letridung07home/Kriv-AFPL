@@ -1,3 +1,0 @@
-fn compare_versions(a: String, b: String) -> Int {
-  return 0
-}

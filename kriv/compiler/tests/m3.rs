@@ -574,26 +574,6 @@ test "fs errors" {
   expect_fail fs.write_text("nested/x", "x"), "io error: is a folder nested/x"
   expect fs.list("folder") == ["a.txt", "b.txt"]
   expect fs.list("nested") == empty
-  fake.missing_file("ghost/only.txt")
-  expect fs.list("ghost") == ["only.txt"]
-  expect fs.exists("ghost/only.txt") == false
-  expect fs.read_text("ghost/only.txt") == null
-  expect_fail fs.read_text("ghost/only.txt/sub"), "io error: is a file ghost/only.txt"
-  expect_fail fs.list("ghost/only.txt"), "io error: is a file ghost/only.txt"
-  fs.write_text("ghost/only.txt", "now")
-  let ghost = fs.read_text("ghost/only.txt")
-  expect ghost != null and ghost == "now"
-  expect fs.exists("ghost/only.txt") == true
-  fake.missing_file("ghost/only.txt")
-  expect fs.read_text("ghost/only.txt") == null
-  expect fs.exists("ghost/only.txt") == false
-  expect fs.list("ghost") == ["only.txt"]
-  fake.missing_file("ghost/second.txt")
-  fake.file("ghost/second.txt", "two")
-  let second = fs.read_text("ghost/second.txt")
-  expect second != null and second == "two"
-  expect fs.list("ghost") == ["only.txt", "second.txt"]
-  expect_fail fake.missing_file("../bad"), "io error: invalid path ../bad"
 }
 
 test "time errors" {

@@ -1,6 +1,0 @@
-{
-  "id": "business-hours",
-  "title": "Wait until a business-hours window opens",
-  "difficulty": "hard",
-  "needs": ["time"]
-}

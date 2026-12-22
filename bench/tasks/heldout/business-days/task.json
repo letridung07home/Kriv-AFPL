@@ -1,6 +1,0 @@
-{
-  "id": "business-days",
-  "title": "Add business days to a date",
-  "difficulty": "hard",
-  "needs": ["pure"]
-}

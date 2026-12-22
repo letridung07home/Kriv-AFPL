@@ -1,6 +1,0 @@
-type RunResult = Ok { output: [String], vars: Map<Int> }
-  | Err { error: String, line: Int, output: [String], vars: Map<Int> }
-
-fn run_program(source: String) -> RunResult {
-  return RunResult.Ok { output: [], vars: {} }
-}

@@ -1,4 +1,0 @@
-fn parse_query(query: String) -> Map<String> {
-  let out: Map<String> = {}
-  return out
-}

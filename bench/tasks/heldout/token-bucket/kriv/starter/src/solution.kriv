@@ -1,5 +1,0 @@
-type Bucket = { tokens: Int, last_refill_ms: Int }
-
-fn take_token(bucket: Bucket, capacity: Int, refill_per_tick: Int, tick_ms: Int) -> Bool {
-  return false
-}

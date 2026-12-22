@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Task } from "./types.ts";
 import { benchRoot } from "./tasks.ts";
-import { prepareWorkspace, taskSourceRoot } from "./workspace.ts";
+import { prepareWorkspace } from "./workspace.ts";
 import { executeCheck } from "./checker.ts";
 
 export interface ValidationResult {
@@ -24,31 +24,25 @@ export async function validateTask(task: Task): Promise<ValidationResult> {
   let referenceDurationMs = 0;
   let starterDurationMs = 0;
   try {
-    const base = taskSourceRoot(task);
-    const specPath = task.language === "kriv" ? path.join(base, "spec.md") : path.join(task.dir, "spec.md");
-    if (!existsSync(specPath) || !task.spec.trim()) reasons.push("spec.md is empty or missing");
-    const starterDir = path.join(base, "starter");
-    if (!existsSync(starterDir)) reasons.push("starter/ is missing");
-    const testsDir = path.join(base, "tests");
+    if (!task.spec.trim()) reasons.push("spec.md is empty");
+    const testsDir = path.join(task.dir, "tests");
     if (!existsSync(testsDir)) reasons.push("tests/ is missing");
-    const solutionSrc = path.join(base, "solution", "src");
+    const solutionSrc = path.join(task.dir, "solution", "src");
     if (!existsSync(solutionSrc)) reasons.push("solution/src/ is missing");
 
-    if (existsSync(starterDir)) {
-      const starterWs = path.join(tmpRoot, "starter");
-      prepareWorkspace(task, starterWs, 4);
-      const starterExec = await executeCheck(task, starterWs, { benchRoot: benchRoot(), checkNumber: 1 });
-      starterDurationMs = starterExec.result.totalDurationMs;
-      starterCause = starterExec.result.cause;
-      if (!starterExec.result.compile.ok) {
-        const first = starterExec.result.compile.errors[0];
-        reasons.push(
-          `starter does not compile: ${first ? `${first.code} ${first.message}` : "unknown compile error"}`,
-        );
-      }
-      if (starterExec.result.pass) {
-        reasons.push("starter already passes all tests");
-      }
+    const starterWs = path.join(tmpRoot, "starter");
+    prepareWorkspace(task, starterWs, 4);
+    const starterExec = await executeCheck(task, starterWs, { benchRoot: benchRoot(), checkNumber: 1 });
+    starterDurationMs = starterExec.result.totalDurationMs;
+    starterCause = starterExec.result.cause;
+    if (!starterExec.result.compile.ok) {
+      const first = starterExec.result.compile.errors[0];
+      reasons.push(
+        `starter does not compile: ${first ? `${first.code} ${first.message}` : "unknown compile error"}`,
+      );
+    }
+    if (starterExec.result.pass) {
+      reasons.push("starter already passes all tests");
     }
 
     if (existsSync(solutionSrc)) {

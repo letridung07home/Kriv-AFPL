@@ -1,5 +1,0 @@
-type DiffOp = Equal { line: String } | Delete { line: String } | Insert { line: String }
-
-fn diff_lines(a: [String], b: [String]) -> [DiffOp] {
-  return []
-}

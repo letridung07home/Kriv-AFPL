@@ -1,4 +1,0 @@
-fn write_word_counts(input_path: String, output_path: String) -> Map<Int> {
-  let empty: Map<Int> = {}
-  return empty
-}

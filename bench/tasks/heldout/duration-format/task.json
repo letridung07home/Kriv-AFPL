@@ -1,6 +1,0 @@
-{
-  "id": "duration-format",
-  "title": "Format a duration",
-  "difficulty": "easy",
-  "needs": ["pure"]
-}

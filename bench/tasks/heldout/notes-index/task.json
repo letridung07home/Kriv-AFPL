@@ -1,6 +1,0 @@
-{
-  "id": "notes-index",
-  "title": "Build an index of note files",
-  "difficulty": "medium",
-  "needs": ["fs"]
-}

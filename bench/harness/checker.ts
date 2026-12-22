@@ -6,7 +6,6 @@ import type {
   CheckResult,
   CompileError,
   CompileResult,
-  Language,
   Task,
   TestFailure,
   TestsResult,
@@ -14,12 +13,8 @@ import type {
 import { benchRoot, listFiles, toPosix } from "./tasks.ts";
 import {
   classifyFailureCause,
-  failuresFromKrivReport,
   failureFromEvent,
-  parseKrivCompileErrors,
-  parseKrivTestReport,
   parseTscOutput,
-  stripKrivFixes,
   syntheticRuntimeFailure,
   type ReporterReport,
 } from "./classify.ts";
@@ -139,7 +134,6 @@ function formatFailure(index: number, failure: TestFailure, workspaceDir: string
   if (failure.expected !== undefined) lines.push(`     expected: ${formatValue(failure.expected)}`);
   if (failure.actual !== undefined) lines.push(`     actual: ${formatValue(failure.actual)}`);
   if (failure.operator) lines.push(`     operator: ${failure.operator}`);
-  if (failure.path) lines.push(`     path: ${failure.path}`);
   const at = shortStack(failure.stack, workspaceDir);
   if (at) {
     lines.push(`     at: ${at.split("\n")[0]}`);
@@ -150,28 +144,15 @@ function formatFailure(index: number, failure: TestFailure, workspaceDir: string
   return lines.join("\n");
 }
 
-function formatCompileFeedback(
-  checkNumber: number,
-  cause: string,
-  errors: CompileError[],
-  raw: string,
-  language: Language = "typescript",
-): string {
+function formatCompileFeedback(checkNumber: number, cause: string, errors: CompileError[], raw: string): string {
   const lines: string[] = [];
-  const withFix = cause === "compile-error-with-fix";
-  lines.push(
-    `CHECK ${checkNumber}: FAIL - compile error ${withFix ? "with fix" : "without fix"} (${errors.length} error${errors.length === 1 ? "" : "s"})`,
-  );
+  lines.push(`CHECK ${checkNumber}: FAIL - compile error without fix (${errors.length} error${errors.length === 1 ? "" : "s"})`);
   const shown = errors.slice(0, 40);
   for (let i = 0; i < shown.length; i += 1) {
     const e = shown[i];
     const where = e.line > 0 ? `${e.file}:${e.line}:${e.column}` : e.file;
     const msg = e.message.replace(/\n/g, " ");
     lines.push(`  ${i + 1}. ${where} [${e.code}] ${msg}`);
-    if (language === "kriv") {
-      lines.push(`     state: ${e.fixState}`);
-      if (e.fix) lines.push(`     fix: ${e.fix}`);
-    }
   }
   if (errors.length > shown.length) {
     lines.push(`  ... and ${errors.length - shown.length} more errors`);
@@ -190,7 +171,7 @@ function formatTestFeedback(checkNumber: number, cause: string, tests: TestsResu
     `CHECK ${checkNumber}: FAIL - ${label} (${tests.failed} of ${tests.total} tests failed)`,
   );
   if (tests.timedOut) {
-    lines.push("  The test run timed out. Check for infinite loops.");
+    lines.push("  The test run timed out. Check for infinite loops or unresolved promises.");
   }
   if (tests.failures.length > 0) {
     lines.push("Failed tests:");
@@ -210,232 +191,16 @@ export interface ExecutedCheck {
   testsRestored: boolean;
 }
 
-function resolveKrivBinary(root: string): { path: string | null; hint: string } {
-  const envBin = process.env.KRIV_BIN?.trim();
-  if (envBin) {
-    return { path: existsSync(envBin) ? envBin : null, hint: `KRIV_BIN=${envBin}` };
-  }
-  const repo = path.resolve(root, "..");
-  const candidates = [
-    path.join(repo, "kriv", "target", "release", "kriv"),
-    path.join(repo, "kriv", "target", "debug", "kriv"),
-  ];
-  const found = candidates.find((p) => existsSync(p));
-  return { path: found ?? null, hint: candidates.join(" or ") };
-}
-
-async function executeKrivCheck(
-  task: Task,
-  workspaceDir: string,
-  checkNumber: number,
-  startedAt: number,
-  testsRestored: boolean,
-  root: string,
-  noFix: boolean,
-): Promise<ExecutedCheck> {
-  const srcRel = listFiles(path.join(workspaceDir, "src"))
-    .filter((f) => f.endsWith(".kriv"))
-    .map((f) => toPosix(path.relative(workspaceDir, f)));
-  const testRel = listFiles(path.join(workspaceDir, "tests"))
-    .filter((f) => f.endsWith(".kriv"))
-    .map((f) => toPosix(path.relative(workspaceDir, f)));
-  const entryRel = testRel.includes("tests/solution.test.kriv")
-    ? "tests/solution.test.kriv"
-    : testRel[0] ?? null;
-  const binary = resolveKrivBinary(root);
-
-  let compile: CompileResult;
-  if (srcRel.length === 0) {
-    const message = "No Kriv source files found under src/.";
-    compile = {
-      ok: false,
-      errors: [{ code: "NO-SOURCE", file: "src", line: 0, column: 0, message, fixState: "no-fix" }],
-      rawOutput: message,
-      durationMs: 0,
-    };
-  } else if (!entryRel) {
-    const message = "No Kriv test files found under tests/.";
-    compile = {
-      ok: false,
-      errors: [{ code: "NO-TESTS", file: "tests", line: 0, column: 0, message, fixState: "no-fix" }],
-      rawOutput: message,
-      durationMs: 0,
-    };
-  } else if (!binary.path) {
-    const message = `Kriv compiler binary not found (${binary.hint}). Build it with "cargo build --release" in kriv/, or set KRIV_BIN.`;
-    compile = {
-      ok: false,
-      errors: [{ code: "KRIV-BIN", file: "<compiler>", line: 0, column: 0, message, fixState: "no-fix" }],
-      rawOutput: message,
-      durationMs: 0,
-    };
-  } else {
-    const proc = await runProcess(binary.path, ["check", "--json", entryRel], {
-      cwd: workspaceDir,
-      timeoutMs: 30000,
-    });
-    const raw = `${proc.stdout}\n${proc.stderr}`.trim();
-    let errors = parseKrivCompileErrors(proc.stdout);
-    if (proc.timedOut) {
-      errors = [
-        {
-          code: "KRIV-TIMEOUT",
-          file: "<compiler>",
-          line: 0,
-          column: 0,
-          message: "Type check did not finish within 30 seconds.",
-          fixState: "no-fix",
-        },
-      ];
-    } else if (proc.code !== 0 && errors.length === 0) {
-      errors = [
-        {
-          code: "KRIV-ERROR",
-          file: "<compiler>",
-          line: 0,
-          column: 0,
-          message: trimText(raw, 800) || `kriv check exited with code ${proc.code}`,
-          fixState: "no-fix",
-        },
-      ];
-    }
-    if (noFix) errors = stripKrivFixes(errors);
-    compile = {
-      ok: proc.code === 0 && !proc.timedOut && errors.length === 0,
-      errors,
-      rawOutput: noFix && errors.length > 0 ? JSON.stringify(errors) : raw,
-      durationMs: proc.durationMs,
-    };
-  }
-
-  const tests: TestsResult = {
-    ran: false,
-    total: 0,
-    passed: 0,
-    failed: 0,
-    failures: [],
-    rawSummary: "",
-    durationMs: 0,
-    timedOut: false,
-  };
-
-  let cause: CheckResult["cause"] = null;
-  let primaryErrorClass: string | null = null;
-  let errorClasses: string[] = [];
-  let feedback: string;
-
-  if (!compile.ok) {
-    cause = compile.errors.some((e) => e.fixState === "fix")
-      ? "compile-error-with-fix"
-      : "compile-error-no-fix";
-    errorClasses = uniqueInOrder(compile.errors.map((e) => e.code));
-    primaryErrorClass = compile.errors[0]?.code ?? null;
-    feedback = formatCompileFeedback(checkNumber, cause, compile.errors, compile.rawOutput, "kriv");
-  } else {
-    const timeoutMs = task.config.timeoutMs ?? 30000;
-    const proc = await runProcess(binary.path!, ["test", "--json", entryRel!], {
-      cwd: workspaceDir,
-      timeoutMs,
-    });
-    tests.ran = true;
-    tests.durationMs = proc.durationMs;
-    tests.timedOut = proc.timedOut;
-    const raw = `${proc.stdout}\n${proc.stderr}`.trim();
-    tests.rawSummary = raw.length > 8000 ? raw.slice(0, 8000) + "\n..." : raw;
-    const report = parseKrivTestReport(proc.stdout);
-    let failures: TestFailure[] = [];
-    if (report) {
-      failures = failuresFromKrivReport(report);
-      const entries = report.tests ?? [];
-      tests.total = entries.length;
-      tests.passed = entries.filter((t) => t.status === "pass").length;
-      tests.failed = entries.filter((t) => t.status !== "pass").length;
-    }
-    if (proc.timedOut && failures.length === 0) {
-      failures.push(syntheticRuntimeFailure("Timeout", `Tests did not finish within ${timeoutMs} ms.`));
-    }
-    if (!proc.timedOut && proc.code !== 0 && failures.length === 0) {
-      failures.push(
-        syntheticRuntimeFailure(
-          "TestRunner",
-          `kriv test exited with code ${proc.code}.\n${trimText(raw, 800)}`,
-        ),
-      );
-    }
-    if (report && report.ok === false && failures.length === 0 && tests.total > 0) {
-      failures.push(
-        syntheticRuntimeFailure("TestRunner", "kriv test reported a failure without a failing test.", "tests"),
-      );
-    }
-    if (failures.length === 0 && report && proc.code === 0 && report.ok !== false && tests.total === 0) {
-      failures.push(syntheticRuntimeFailure("NoTests", "No tests ran."));
-    }
-    if (failures.length > tests.failed) tests.failed = failures.length;
-    if (tests.total < tests.failed) tests.total = tests.failed;
-    tests.failures = failures;
-    const passed =
-      proc.code === 0 && !proc.timedOut && failures.length === 0 && tests.total > 0 && report?.ok !== false;
-    if (passed) {
-      cause = null;
-      primaryErrorClass = null;
-      errorClasses = [];
-      feedback = `CHECK ${checkNumber}: PASS - all ${tests.total} tests passed.`;
-    } else {
-      cause = classifyFailureCause(failures);
-      errorClasses = uniqueInOrder(failures.map((f) => f.errorClass));
-      primaryErrorClass = failures[0]?.errorClass ?? null;
-      feedback = formatTestFeedback(checkNumber, cause, tests, workspaceDir);
-    }
-  }
-
-  const pass =
-    compile.ok && cause === null && tests.ran && !tests.timedOut && tests.failures.length === 0 && tests.total > 0;
-  const result: CheckResult = {
-    pass,
-    cause,
-    primaryErrorClass,
-    errorClasses,
-    compile,
-    tests,
-    feedback,
-    totalDurationMs: Date.now() - startedAt,
-  };
-  return { result, solutionHash: solutionHash(workspaceDir), testsRestored };
-}
-
-function workspaceNoFix(workspaceDir: string): boolean {
-  const metaPath = path.join(workspaceDir, ".bench", "meta.json");
-  if (!existsSync(metaPath)) return false;
-  try {
-    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as { noFix?: unknown };
-    return meta.noFix === true;
-  } catch {
-    return false;
-  }
-}
-
 export async function executeCheck(
   task: Task,
   workspaceDir: string,
-  options: { benchRoot?: string; checkNumber?: number; noFix?: boolean } = {},
+  options: { benchRoot?: string; checkNumber?: number } = {},
 ): Promise<ExecutedCheck> {
   const root = options.benchRoot ?? benchRoot();
   const checkNumber = options.checkNumber ?? 0;
   const startedAt = Date.now();
   mkdirSync(path.join(workspaceDir, ".bench"), { recursive: true });
-  const testsRestored = restoreTests(task, workspaceDir);
-  if (task.language === "kriv") {
-    const noFix = options.noFix ?? workspaceNoFix(workspaceDir);
-    return executeKrivCheck(
-      task,
-      workspaceDir,
-      checkNumber,
-      startedAt,
-      testsRestored,
-      root,
-      noFix,
-    );
-  }
+  const testsRestored = restoreTests(task.dir, workspaceDir);
 
   const srcDir = path.join(workspaceDir, "src");
   const srcRel = listFiles(srcDir)
@@ -670,7 +435,7 @@ export async function performLoggedCheck(
   workspaceDir: string,
   logPath: string,
   maxFixRounds: number,
-  options: { benchRootDir?: string; noFix?: boolean } = {},
+  benchRootDir?: string,
 ): Promise<LoggedCheckOutcome> {
   const existing = readCheckLog(logPath);
   if (existing.some((e) => e.pass)) {
@@ -691,9 +456,8 @@ export async function performLoggedCheck(
   }
   const checkNumber = existing.length + 1;
   const executed = await executeCheck(task, workspaceDir, {
-    benchRoot: options.benchRootDir,
+    benchRoot: benchRootDir,
     checkNumber,
-    noFix: options.noFix,
   });
   const entry: CheckLogEntry = {
     ...executed.result,
