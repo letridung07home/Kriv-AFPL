@@ -119,6 +119,7 @@ void kriv_tcp_close(KVal tcp, int32_t line);
 void kriv_fake_clock(KVal ms, int32_t line);
 void kriv_fake_seed(KVal seed, int32_t line);
 void kriv_fake_file(KVal path, KVal text, int32_t line);
+void kriv_fake_missing_file(KVal path, int32_t line);
 void kriv_fake_http(KVal method, KVal url, KVal status, KVal body, int32_t line);
 KVal kriv_fake_output(void);
 KVal kriv_fake_requests(void);

@@ -1,0 +1,6 @@
+{
+  "id": "query-parse",
+  "title": "Parse a query string",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

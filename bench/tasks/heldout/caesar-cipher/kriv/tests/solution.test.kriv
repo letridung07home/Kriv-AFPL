@@ -1,0 +1,29 @@
+import { shift_text } from "../src/solution.kriv"
+
+test "shifts letters and keeps case" {
+  expect shift_text("Attack at Dawn", 3) == "Dwwdfn dw Gdzq"
+  expect shift_text("Hello, World!", 1) == "Ifmmp, Xpsme!"
+  expect shift_text("zZ", 1) == "aA"
+}
+
+test "handles negative and large shifts" {
+  expect shift_text("abc", -1) == "zab"
+  expect shift_text("abc", -27) == "zab"
+  expect shift_text("xyz", 3) == "abc"
+  expect shift_text("ABC", 52) == "ABC"
+  expect shift_text("AbC", -28) == "YzA"
+}
+
+test "leaves other characters unchanged" {
+  expect shift_text("Hi, 42! _-", 5) == "Mn, 42! _-"
+  expect shift_text("1234567890", 17) == "1234567890"
+  expect shift_text("", 9) == ""
+  expect shift_text("a b\tc\nd", 1) == "b c\td\ne"
+}
+
+test "zero and full rotations return the same text" {
+  expect shift_text("Hi, 42!", 0) == "Hi, 42!"
+  expect shift_text("Hello, World!", 26) == "Hello, World!"
+  expect shift_text("abcXYZ", 52) == "abcXYZ"
+  expect shift_text("abcXYZ", -26) == "abcXYZ"
+}

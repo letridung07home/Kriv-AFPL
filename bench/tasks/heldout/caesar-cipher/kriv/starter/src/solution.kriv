@@ -1,0 +1,3 @@
+fn shift_text(text: String, shift: Int) -> String {
+  return text
+}

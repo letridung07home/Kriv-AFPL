@@ -1,0 +1,6 @@
+{
+  "id": "game-of-life",
+  "title": "Conway's Game of Life step",
+  "difficulty": "medium",
+  "needs": ["pure"]
+}

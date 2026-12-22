@@ -1,0 +1,25 @@
+type Timer = { duration_ms: Int, remaining_ms: Int, running: Bool, started_at_ms: Int }
+
+fn create_timer(duration_ms: Int) -> Timer {
+  return Timer { duration_ms: duration_ms, remaining_ms: 0, running: false, started_at_ms: 0 }
+}
+
+fn start_timer(timer: Timer) {
+  return
+}
+
+fn pause_timer(timer: Timer) {
+  return
+}
+
+fn reset_timer(timer: Timer) {
+  return
+}
+
+fn time_left(timer: Timer) -> Int {
+  return 0
+}
+
+fn is_finished(timer: Timer) -> Bool {
+  return false
+}

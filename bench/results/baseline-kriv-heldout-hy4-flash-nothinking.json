@@ -1,0 +1,3181 @@
+{
+  "meta": {
+    "title": "Kriv baseline on the held-out set (Kriv v0, Hy4 Flash, no thinking)",
+    "runId": "kriv-heldout-hy4-flash-nothinking",
+    "suite": "heldout",
+    "language": "kriv",
+    "agent": "openai-compatible",
+    "model": "hy4-flash",
+    "reasoningEffort": "none",
+    "concurrency": 4,
+    "noFix": false,
+    "maxFixRounds": 4,
+    "createdAt": "2026-12-22T16:41:05.665Z",
+    "collectedAt": "2026-12-22T16:42:22.947Z",
+    "notes": []
+  },
+  "metrics": {
+    "tasks": 25,
+    "passed": 24,
+    "finalPassRate": 0.96,
+    "oneTryRate": 0.96,
+    "oneTryCount": 24,
+    "firstDraftPassRate": 0.8,
+    "meanFixRounds": 0.24,
+    "medianFixRounds": 0,
+    "meanFixRoundsPassed": 0.16666666666666666,
+    "shareZeroRounds": 0.8,
+    "shareOneRound": 0.16,
+    "shareTwoPlusRounds": 0.04,
+    "fixRoundsApplied": 6,
+    "fixRoundsSucceeded": 4,
+    "fixSuccessRate": 0.6666666666666666,
+    "roundCauses": {
+      "compile-error-no-fix": 3,
+      "test-failure": 3
+    },
+    "firstDraftCauses": {
+      "pass": 20,
+      "compile-error-no-fix": 3,
+      "test-failure": 2
+    },
+    "errorClassCosts": [
+      {
+        "errorClass": "KRV-T001",
+        "causes": [
+          "test-failure"
+        ],
+        "roundsCost": 2,
+        "roundsPrimary": 2,
+        "occurrences": 5,
+        "tasks": 2,
+        "shareOfFixRounds": 0.3333333333333333
+      },
+      {
+        "errorClass": "KRV-E324",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 1,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.16666666666666666
+      },
+      {
+        "errorClass": "KRV-T002",
+        "causes": [
+          "test-failure"
+        ],
+        "roundsCost": 1,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.16666666666666666
+      },
+      {
+        "errorClass": "KRV-E007",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.5833333333333333,
+        "roundsPrimary": 2,
+        "occurrences": 2,
+        "tasks": 2,
+        "shareOfFixRounds": 0.09722222222222221
+      },
+      {
+        "errorClass": "KRV-E101",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.5833333333333333,
+        "roundsPrimary": 0,
+        "occurrences": 2,
+        "tasks": 2,
+        "shareOfFixRounds": 0.09722222222222221
+      },
+      {
+        "errorClass": "KRV-E303",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.5833333333333333,
+        "roundsPrimary": 0,
+        "occurrences": 2,
+        "tasks": 2,
+        "shareOfFixRounds": 0.09722222222222221
+      },
+      {
+        "errorClass": "KRV-E319",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.25,
+        "roundsPrimary": 0,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.041666666666666664
+      }
+    ],
+    "wallClockMs": {
+      "count": 25,
+      "total": 227430,
+      "mean": 9097.2,
+      "median": 4895
+    },
+    "checkTimeMs": {
+      "count": 25,
+      "total": 6781,
+      "mean": 271.24,
+      "median": 216
+    }
+  },
+  "tasks": [
+    {
+      "id": "alarm-clock",
+      "title": "Alarm clock",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:05.667Z",
+        "lastCheckAt": "2026-12-22T16:41:09.823Z",
+        "wallClockMs": 4156,
+        "checkTimeMs": 238,
+        "verifyDurationMs": 178
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn ms_until_next_alarm(alarms: [String]) -> Int | Null needs { time } {\n  if alarms.len == 0 {\n    return null\n  }\n  let now = time.now_ms()\n  let tod = now % 86400000\n  if tod < 0 {\n    tod = tod + 86400000\n  }\n  let best = 86400000\n  for alarm in alarms {\n    if alarm.len != 5 or alarm[2] != \":\" {\n      fail \"invalid alarm\"\n    }\n    let h = str.parse_int(alarm[0] + alarm[1])\n    let m = str.parse_int(alarm[3] + alarm[4])\n    if h == null or m == null {\n      fail \"invalid alarm\"\n    }\n    if h < 0 or h > 23 or m < 0 or m > 59 {\n      fail \"invalid alarm\"\n    }\n    let candidate = (h * 60 + m) * 60000\n    let wait = candidate - tod\n    if wait <= 0 {\n      wait = wait + 86400000\n    }\n    if wait < best {\n      best = wait\n    }\n  }\n  return best\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 5
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns the wait to a later alarm today\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"wraps to tomorrow after the last alarm\",\"file\":\"tests/solution.test.kriv\",\"line\":26,\"status\":\"pass\"},{\"name\":\"uses the next day when now equals an alarm\",\"file\":\"tests/solution.test.kriv\",\"line\":34,\"status\":\"pass\"},{\"name\":\"picks the nearest of several alarms\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"},{\"name\":\"returns null for no alarms\",\"file\":\"tests/solution.test.kriv\",\"line\":51,\"status\":\"pass\"},{\"name\":\"rejects malformed alarms\",\"file\":\"tests/solution.test.kriv\",\"line\":57,\"status\":\"pass\"}]}",
+            "durationMs": 232,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 238,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:09.823Z",
+          "solutionHash": "429fc7269771bd40590959836466a05e6260e05b59bf81cb4ae72aad523ea490",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns the wait to a later alarm today\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"wraps to tomorrow after the last alarm\",\"file\":\"tests/solution.test.kriv\",\"line\":26,\"status\":\"pass\"},{\"name\":\"uses the next day when now equals an alarm\",\"file\":\"tests/solution.test.kriv\",\"line\":34,\"status\":\"pass\"},{\"name\":\"picks the nearest of several alarms\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"},{\"name\":\"returns null for no alarms\",\"file\":\"tests/solution.test.kriv\",\"line\":51,\"status\":\"pass\"},{\"name\":\"rejects malformed alarms\",\"file\":\"tests/solution.test.kriv\",\"line\":57,\"status\":\"pass\"}]}",
+            "durationMs": 176,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 178,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:18.445Z",
+          "solutionHash": "429fc7269771bd40590959836466a05e6260e05b59bf81cb4ae72aad523ea490",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "balanced-brackets",
+      "title": "Check balanced brackets",
+      "difficulty": "easy",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:05.690Z",
+        "lastCheckAt": "2026-12-22T16:41:13.329Z",
+        "wallClockMs": 7639,
+        "checkTimeMs": 190,
+        "verifyDurationMs": 159
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn is_balanced(text: String) -> Bool {\n  let stack: [String] = []\n  for i in 0..text.len {\n    let c = text[i]\n    if c == \" \" or c == \"\\t\" or c == \"\\n\" or c == \"\\r\" {\n      continue\n    }\n    if c == \"(\" or c == \"[\" or c == \"{\" {\n      stack.push(c)\n      continue\n    }\n    if c == \")\" {\n      if stack.len == 0 or stack[stack.len - 1] != \"(\" {\n        return false\n      }\n      stack.pop()\n      continue\n    }\n    if c == \"]\" {\n      if stack.len == 0 or stack[stack.len - 1] != \"[\" {\n        return false\n      }\n      stack.pop()\n      continue\n    }\n    if c == \"}\" {\n      if stack.len == 0 or stack[stack.len - 1] != \"{\" {\n        return false\n      }\n      stack.pop()\n      continue\n    }\n    return false\n  }\n  return stack.len == 0\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"accepts empty and whitespace-only input\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"accepts balanced pairs and nesting\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"pass\"},{\"name\":\"rejects mismatched or early closers\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"rejects unclosed openers\",\"file\":\"tests/solution.test.kriv\",\"line\":27,\"status\":\"pass\"},{\"name\":\"rejects non-bracket characters\",\"file\":\"tests/solution.test.kriv\",\"line\":35,\"status\":\"pass\"}]}",
+            "durationMs": 187,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 190,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:13.329Z",
+          "solutionHash": "ded385e804a65acc5cb500fdf8ad879037090c7a702aeba4b76f0b2f52766a87",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"accepts empty and whitespace-only input\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"accepts balanced pairs and nesting\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"pass\"},{\"name\":\"rejects mismatched or early closers\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"rejects unclosed openers\",\"file\":\"tests/solution.test.kriv\",\"line\":27,\"status\":\"pass\"},{\"name\":\"rejects non-bracket characters\",\"file\":\"tests/solution.test.kriv\",\"line\":35,\"status\":\"pass\"}]}",
+            "durationMs": 156,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 159,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:18.624Z",
+          "solutionHash": "ded385e804a65acc5cb500fdf8ad879037090c7a702aeba4b76f0b2f52766a87",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "base-convert",
+      "title": "Convert numbers between bases",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:05.692Z",
+        "lastCheckAt": "2026-12-22T16:41:12.162Z",
+        "wallClockMs": 6470,
+        "checkTimeMs": 210,
+        "verifyDurationMs": 175
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn convert_base(text: String, from_base: Int, to_base: Int) -> String {\n  if from_base < 2 or from_base > 36 or to_base < 2 or to_base > 36 {\n    fail \"invalid base\"\n  }\n  let digits = \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n  let i = 0\n  let negative = false\n  if text.len > 0 and text[0] == \"-\" {\n    negative = true\n    i = 1\n  }\n  if i >= text.len {\n    fail \"invalid digits\"\n  }\n  let value = 0\n  for c in i..text.len {\n    let ch = text[c]\n    let upper = ch.to_upper()\n    let d = digits.index_of(upper)\n    if d < 0 or d >= from_base {\n      fail \"invalid digits\"\n    }\n    value = value * from_base + d\n  }\n  if value == 0 {\n    return \"0\"\n  }\n  let out = \"\"\n  for _ in 0..64 {\n    if value == 0 {\n      break\n    }\n    out = digits[value % to_base] + out\n    value = value / to_base\n  }\n  if negative {\n    return \"-\" + out\n  }\n  return out\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"converts between bases with uppercase output\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"handles negative values and zero\",\"file\":\"tests/solution.test.kriv\",\"line\":12,\"status\":\"pass\"},{\"name\":\"accepts lowercase and uppercase digits\",\"file\":\"tests/solution.test.kriv\",\"line\":20,\"status\":\"pass\"},{\"name\":\"rejects invalid bases\",\"file\":\"tests/solution.test.kriv\",\"line\":27,\"status\":\"pass\"},{\"name\":\"rejects malformed digits\",\"file\":\"tests/solution.test.kriv\",\"line\":36,\"status\":\"pass\"}]}",
+            "durationMs": 206,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 210,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:12.162Z",
+          "solutionHash": "203d8e33781b4b51b7320e3797611cf85a5673ba1499b7720aedb2fbd3dd37c5",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"converts between bases with uppercase output\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"handles negative values and zero\",\"file\":\"tests/solution.test.kriv\",\"line\":12,\"status\":\"pass\"},{\"name\":\"accepts lowercase and uppercase digits\",\"file\":\"tests/solution.test.kriv\",\"line\":20,\"status\":\"pass\"},{\"name\":\"rejects invalid bases\",\"file\":\"tests/solution.test.kriv\",\"line\":27,\"status\":\"pass\"},{\"name\":\"rejects malformed digits\",\"file\":\"tests/solution.test.kriv\",\"line\":36,\"status\":\"pass\"}]}",
+            "durationMs": 173,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 175,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:18.783Z",
+          "solutionHash": "203d8e33781b4b51b7320e3797611cf85a5673ba1499b7720aedb2fbd3dd37c5",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "business-days",
+      "title": "Add business days to a date",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": false,
+      "fixRounds": 2,
+      "versions": 3,
+      "checks": 5,
+      "firstDraft": {
+        "pass": false,
+        "cause": "compile-error-no-fix",
+        "primaryErrorClass": "KRV-E007",
+        "errorClasses": [
+          "KRV-E007",
+          "KRV-E319",
+          "KRV-E101",
+          "KRV-E303"
+        ]
+      },
+      "finalCause": "test-failure",
+      "finalErrorClasses": [
+        "KRV-T001"
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "KRV-E007",
+          "errorClasses": [
+            "KRV-E007",
+            "KRV-E319",
+            "KRV-E101",
+            "KRV-E303"
+          ],
+          "fixSuccess": false,
+          "resultPass": false,
+          "resultCause": "test-failure",
+          "resultErrorClasses": [
+            "KRV-T001"
+          ],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        },
+        {
+          "round": 2,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "fixSuccess": false,
+          "resultPass": false,
+          "resultCause": "test-failure",
+          "resultErrorClasses": [
+            "KRV-T001"
+          ],
+          "postPassEdit": false,
+          "checkNumber": 2,
+          "nextCheckNumber": 3
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:05.693Z",
+        "lastCheckAt": "2026-12-22T16:41:55.915Z",
+        "wallClockMs": 50222,
+        "checkTimeMs": 1121,
+        "verifyDurationMs": 232
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn is_digit(s: String) -> Bool {\n  if s.len != 1 {\n    return false\n  }\n  let c = s[0]\n  return c >= \"0\" and c <= \"9\"\n}\n\nfn parse_part(s: String) -> Int | Null {\n  if s.len != 2 {\n    return null\n  }\n  if not is_digit(s[0]) or not is_digit(s[1]) {\n    return null\n  }\n  let n = str.parse_int(s)\n  return n\n}\n\nfn is_leap(year: Int) -> Bool {\n  return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n}\n\nfn days_in_month(year: Int, month: Int) -> Int {\n  if month == 2 {\n    if is_leap(year) {\n      return 29\n    }\n    return 28\n  }\n  if month == 4 or month == 6 or month == 9 or month == 11 {\n    return 30\n  }\n  return 31\n}\n\nfn pad2(n: Int) -> String {\n  let s = str.from_int(n)\n  if s.len == 1 {\n    return \"0\" + s\n  }\n  return s\n}\n\nfn pad4(n: Int) -> String {\n  let s = str.from_int(n)\n  let out = s\n  for _ in 0..(4 - s.len) {\n    out = \"0\" + out\n  }\n  return out\n}\n\nfn format_date(year: Int, month: Int, day: Int) -> String {\n  return pad4(year) + \"-\" + pad2(month) + \"-\" + pad2(day)\n}\n\nfn next_date(year: Int, month: Int, day: Int) -> [Int] {\n  let dim = days_in_month(year, month)\n  if day < dim {\n    return [year, month, day + 1]\n  }\n  if month < 12 {\n    return [year, month + 1, 1]\n  }\n  return [year + 1, 1, 1]\n}\n\nfn weekday(year: Int, month: Int, day: Int) -> Int {\n  let y = year\n  let m = month\n  if m < 3 {\n    y = y - 1\n    m = m + 12\n  }\n  let century = y / 100\n  let yofc = y % 100\n  let h = (day + (13 * (m + 1)) / 5 + yofc + yofc / 4 + century / 4 + 5 * century) % 7\n  if h < 0 {\n    h = h + 7\n  }\n  return h\n}\n\nfn is_weekend(year: Int, month: Int, day: Int) -> Bool {\n  let w = weekday(year, month, day)\n  return w == 0 or w == 6\n}\n\nfn add_business_days(date: String, days: Int) -> String {\n  if days < 0 {\n    fail \"invalid days\"\n  }\n  if date.len != 10 {\n    fail \"invalid date\"\n  }\n  if date[4] != \"-\" or date[7] != \"-\" {\n    fail \"invalid date\"\n  }\n  let ys = date.slice(0, 4)\n  let ms = date.slice(5, 7)\n  let ds = date.slice(8, 10)\n  if not is_digit(ys[0]) or not is_digit(ys[1]) or not is_digit(ys[2]) or not is_digit(ys[3]) {\n    fail \"invalid date\"\n  }\n  let year = str.parse_int(ys)\n  if year == null {\n    fail \"invalid date\"\n  }\n  let month = parse_part(ms)\n  if month == null {\n    fail \"invalid date\"\n  }\n  let day = parse_part(ds)\n  if day == null {\n    fail \"invalid date\"\n  }\n  if year < 1 or year > 9999 or month < 1 or month > 12 {\n    fail \"invalid date\"\n  }\n  if day < 1 or day > days_in_month(year, month) {\n    fail \"invalid date\"\n  }\n  let y = year\n  let m = month\n  let d = day\n  for _ in 0..days {\n    let nd = next_date(y, m, d)\n    y = nd[0]\n    m = nd[1]\n    d = nd[2]\n    for _ in 0..7 {\n      if not is_weekend(y, m, d) {\n        break\n      }\n      nd = next_date(y, m, d)\n      y = nd[0]\n      m = nd[1]\n      d = nd[2]\n    }\n  }\n  return format_date(y, m, d)\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "KRV-E007",
+          "errorClasses": [
+            "KRV-E007",
+            "KRV-E319",
+            "KRV-E101",
+            "KRV-E303"
+          ],
+          "compile": {
+            "ok": false,
+            "errors": [
+              {
+                "code": "KRV-E007",
+                "file": "src/solution.kriv",
+                "line": 135,
+                "column": 11,
+                "message": "expected newline, found is_weekend",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E007",
+                "file": "src/solution.kriv",
+                "line": 142,
+                "column": 3,
+                "message": "expected top-level declaration, found return",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E007",
+                "file": "src/solution.kriv",
+                "line": 143,
+                "column": 1,
+                "message": "expected top-level declaration, found }",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E319",
+                "file": "src/solution.kriv",
+                "line": 118,
+                "column": 6,
+                "message": "cannot compare Int with Null",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E319",
+                "file": "src/solution.kriv",
+                "line": 118,
+                "column": 22,
+                "message": "cannot compare Int with Null",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E319",
+                "file": "src/solution.kriv",
+                "line": 118,
+                "column": 39,
+                "message": "cannot compare Int with Null",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E101",
+                "file": "src/solution.kriv",
+                "line": 135,
+                "column": 5,
+                "message": "while is not declared",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E303",
+                "file": "src/solution.kriv",
+                "line": 141,
+                "column": 3,
+                "message": "function can finish without returning String",
+                "fixState": "no-fix"
+              }
+            ],
+            "rawOutput": "[{\"code\":\"KRV-E007\",\"file\":\"src/solution.kriv\",\"line\":135,\"column\":11,\"state\":\"no-fix\",\"message\":\"expected newline, found is_weekend\",\"found\":\"is_weekend\",\"needed\":\"newline\"},{\"code\":\"KRV-E007\",\"file\":\"src/solution.kriv\",\"line\":142,\"column\":3,\"state\":\"no-fix\",\"message\":\"expected top-level declaration, found return\",\"found\":\"return\",\"needed\":\"top-level declaration\"},{\"code\":\"KRV-E007\",\"file\":\"src/solution.kriv\",\"line\":143,\"column\":1,\"state\":\"no-fix\",\"message\":\"expected top-level declaration, found }\",\"found\":\"}\",\"needed\":\"top-level declaration\"},{\"code\":\"KRV-E319\",\"file\":\"src/solution.kriv\",\"line\":118,\"column\":6,\"state\":\"no-fix\",\"message\":\"cannot compare Int with Null\",\"found\":\"Int\",\"needed\":\"Null\"},{\"code\":\"KRV-E319\",\"file\":\"src/solution.kriv\",\"line\":118,\"column\":22,\"state\":\"no-fix\",\"message\":\"cannot compare Int with Null\",\"found\":\"Int\",\"needed\":\"Null\"},{\"code\":\"KRV-E319\",\"file\":\"src/solution.kriv\",\"line\":118,\"column\":39,\"state\":\"no-fix\",\"message\":\"cannot compare Int with Null\",\"found\":\"Int\",\"needed\":\"Null\"},{\"code\":\"KRV-E101\",\"file\":\"src/solution.kriv\",\"line\":135,\"column\":5,\"state\":\"no-fix\",\"message\":\"while is not declared\",\"found\":\"while\",\"needed\":\"declared name\"},{\"code\":\"KRV-E303\",\"file\":\"src/solution.kriv\",\"line\":141,\"column\":3,\"state\":\"no-fix\",\"message\":\"function can finish without returning String\",\"found\":\"end of function\",\"needed\":\"return String\"}]",
+            "durationMs": 4
+          },
+          "tests": {
+            "ran": false,
+            "total": 0,
+            "passed": 0,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "",
+            "durationMs": 0,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - compile error without fix (8 errors)\n  1. src/solution.kriv:135:11 [KRV-E007] expected newline, found is_weekend\n     state: no-fix\n  2. src/solution.kriv:142:3 [KRV-E007] expected top-level declaration, found return\n     state: no-fix\n  3. src/solution.kriv:143:1 [KRV-E007] expected top-level declaration, found }\n     state: no-fix\n  4. src/solution.kriv:118:6 [KRV-E319] cannot compare Int with Null\n     state: no-fix\n  5. src/solution.kriv:118:22 [KRV-E319] cannot compare Int with Null\n     state: no-fix\n  6. src/solution.kriv:118:39 [KRV-E319] cannot compare Int with Null\n     state: no-fix\n  7. src/solution.kriv:135:5 [KRV-E101] while is not declared\n     state: no-fix\n  8. src/solution.kriv:141:3 [KRV-E303] function can finish without returning String\n     state: no-fix\nFix the compile errors and run ./check.sh again.",
+          "totalDurationMs": 4,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:13.494Z",
+          "solutionHash": "59b9084052c1e1eda3cd47e55538cf4434e01f9b81359ef894f4494fd7defbd7",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 4
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 2,
+            "failed": 3,
+            "failures": [
+              {
+                "name": "adds business days across a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:4",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "skips weekends when starting on a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:10",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "handles month and year boundaries with leap years",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:16",
+                "expected": "\"2024-03-01\"",
+                "actual": "\"2024-03-03\"",
+                "path": "index 9"
+              }
+            ],
+            "rawSummary": "{\"ok\":false,\"tests\":[{\"name\":\"adds business days across a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":4,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"skips weekends when starting on a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":10,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"handles month and year boundaries with leap years\",\"file\":\"tests/solution.test.kriv\",\"line\":15,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":16,\"expected\":\"\\\"2024-03-01\\\"\",\"actual\":\"\\\"2024-03-03\\\"\",\"path\":\"index 9\"}]},{\"name\":\"returns the same date for zero days\",\"file\":\"tests/solution.test.kriv\",\"line\":23,\"status\":\"pass\"},{\"name\":\"rejects invalid dates and day counts\",\"file\":\"tests/solution.test.kriv\",\"line\":29,\"status\":\"pass\"}]}",
+            "durationMs": 290,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: FAIL - test failure (3 of 5 tests failed)\nFailed tests:\n  1. adds business days across a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:4\n  2. skips weekends when starting on a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:10\n  3. handles month and year boundaries with leap years\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-03-01\\\"\"\n     actual: \"\\\"2024-03-03\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:16\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 294,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:41:20.635Z",
+          "solutionHash": "0c3f7d68cf4f5f449bd5dc8da9520565fb836308f8791211ffd9c40f506f1711",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 2,
+            "failed": 3,
+            "failures": [
+              {
+                "name": "adds business days across a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:4",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "skips weekends when starting on a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:10",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "handles month and year boundaries with leap years",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:16",
+                "expected": "\"2024-03-01\"",
+                "actual": "\"2024-03-03\"",
+                "path": "index 9"
+              }
+            ],
+            "rawSummary": "{\"ok\":false,\"tests\":[{\"name\":\"adds business days across a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":4,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"skips weekends when starting on a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":10,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"handles month and year boundaries with leap years\",\"file\":\"tests/solution.test.kriv\",\"line\":15,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":16,\"expected\":\"\\\"2024-03-01\\\"\",\"actual\":\"\\\"2024-03-03\\\"\",\"path\":\"index 9\"}]},{\"name\":\"returns the same date for zero days\",\"file\":\"tests/solution.test.kriv\",\"line\":23,\"status\":\"pass\"},{\"name\":\"rejects invalid dates and day counts\",\"file\":\"tests/solution.test.kriv\",\"line\":29,\"status\":\"pass\"}]}",
+            "durationMs": 287,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: FAIL - test failure (3 of 5 tests failed)\nFailed tests:\n  1. adds business days across a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:4\n  2. skips weekends when starting on a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:10\n  3. handles month and year boundaries with leap years\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-03-01\\\"\"\n     actual: \"\\\"2024-03-03\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:16\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 291,
+          "checkNumber": 3,
+          "at": "2026-12-22T16:41:26.877Z",
+          "solutionHash": "975968a1930e06750fa268aa9bcaab6c340388f4fd677ed2edaf73aa3ea5a18f",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 2,
+            "failed": 3,
+            "failures": [
+              {
+                "name": "adds business days across a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:4",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "skips weekends when starting on a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:10",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "handles month and year boundaries with leap years",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:16",
+                "expected": "\"2024-03-01\"",
+                "actual": "\"2024-03-03\"",
+                "path": "index 9"
+              }
+            ],
+            "rawSummary": "{\"ok\":false,\"tests\":[{\"name\":\"adds business days across a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":4,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"skips weekends when starting on a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":10,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"handles month and year boundaries with leap years\",\"file\":\"tests/solution.test.kriv\",\"line\":15,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":16,\"expected\":\"\\\"2024-03-01\\\"\",\"actual\":\"\\\"2024-03-03\\\"\",\"path\":\"index 9\"}]},{\"name\":\"returns the same date for zero days\",\"file\":\"tests/solution.test.kriv\",\"line\":23,\"status\":\"pass\"},{\"name\":\"rejects invalid dates and day counts\",\"file\":\"tests/solution.test.kriv\",\"line\":29,\"status\":\"pass\"}]}",
+            "durationMs": 254,
+            "timedOut": false
+          },
+          "feedback": "CHECK 4: FAIL - test failure (3 of 5 tests failed)\nFailed tests:\n  1. adds business days across a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:4\n  2. skips weekends when starting on a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:10\n  3. handles month and year boundaries with leap years\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-03-01\\\"\"\n     actual: \"\\\"2024-03-03\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:16\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 258,
+          "checkNumber": 4,
+          "at": "2026-12-22T16:41:49.469Z",
+          "solutionHash": "975968a1930e06750fa268aa9bcaab6c340388f4fd677ed2edaf73aa3ea5a18f",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 2,
+            "failed": 3,
+            "failures": [
+              {
+                "name": "adds business days across a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:4",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "skips weekends when starting on a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:10",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "handles month and year boundaries with leap years",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:16",
+                "expected": "\"2024-03-01\"",
+                "actual": "\"2024-03-03\"",
+                "path": "index 9"
+              }
+            ],
+            "rawSummary": "{\"ok\":false,\"tests\":[{\"name\":\"adds business days across a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":4,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"skips weekends when starting on a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":10,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"handles month and year boundaries with leap years\",\"file\":\"tests/solution.test.kriv\",\"line\":15,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":16,\"expected\":\"\\\"2024-03-01\\\"\",\"actual\":\"\\\"2024-03-03\\\"\",\"path\":\"index 9\"}]},{\"name\":\"returns the same date for zero days\",\"file\":\"tests/solution.test.kriv\",\"line\":23,\"status\":\"pass\"},{\"name\":\"rejects invalid dates and day counts\",\"file\":\"tests/solution.test.kriv\",\"line\":29,\"status\":\"pass\"}]}",
+            "durationMs": 272,
+            "timedOut": false
+          },
+          "feedback": "CHECK 5: FAIL - test failure (3 of 5 tests failed)\nFailed tests:\n  1. adds business days across a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:4\n  2. skips weekends when starting on a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:10\n  3. handles month and year boundaries with leap years\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-03-01\\\"\"\n     actual: \"\\\"2024-03-03\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:16\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 274,
+          "checkNumber": 5,
+          "at": "2026-12-22T16:41:55.915Z",
+          "solutionHash": "975968a1930e06750fa268aa9bcaab6c340388f4fd677ed2edaf73aa3ea5a18f",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 2,
+            "failed": 3,
+            "failures": [
+              {
+                "name": "adds business days across a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:4",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "skips weekends when starting on a weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:10",
+                "expected": "\"2024-01-08\"",
+                "actual": "\"2024-01-07\"",
+                "path": "index 9"
+              },
+              {
+                "name": "handles month and year boundaries with leap years",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:16",
+                "expected": "\"2024-03-01\"",
+                "actual": "\"2024-03-03\"",
+                "path": "index 9"
+              }
+            ],
+            "rawSummary": "{\"ok\":false,\"tests\":[{\"name\":\"adds business days across a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":4,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"skips weekends when starting on a weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":10,\"expected\":\"\\\"2024-01-08\\\"\",\"actual\":\"\\\"2024-01-07\\\"\",\"path\":\"index 9\"}]},{\"name\":\"handles month and year boundaries with leap years\",\"file\":\"tests/solution.test.kriv\",\"line\":15,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":16,\"expected\":\"\\\"2024-03-01\\\"\",\"actual\":\"\\\"2024-03-03\\\"\",\"path\":\"index 9\"}]},{\"name\":\"returns the same date for zero days\",\"file\":\"tests/solution.test.kriv\",\"line\":23,\"status\":\"pass\"},{\"name\":\"rejects invalid dates and day counts\",\"file\":\"tests/solution.test.kriv\",\"line\":29,\"status\":\"pass\"}]}",
+            "durationMs": 230,
+            "timedOut": false
+          },
+          "feedback": "CHECK 6: FAIL - test failure (3 of 5 tests failed)\nFailed tests:\n  1. adds business days across a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:4\n  2. skips weekends when starting on a weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-01-08\\\"\"\n     actual: \"\\\"2024-01-07\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:10\n  3. handles month and year boundaries with leap years\n     class: KRV-T001\n     error: assertion failed\n     expected: \"\\\"2024-03-01\\\"\"\n     actual: \"\\\"2024-03-03\\\"\"\n     path: index 9\n     at: tests/solution.test.kriv:16\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 232,
+          "checkNumber": 6,
+          "at": "2026-12-22T16:42:18.959Z",
+          "solutionHash": "975968a1930e06750fa268aa9bcaab6c340388f4fd677ed2edaf73aa3ea5a18f",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "business-hours",
+      "title": "Wait until a business-hours window opens",
+      "difficulty": "hard",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 1,
+      "versions": 2,
+      "checks": 2,
+      "firstDraft": {
+        "pass": false,
+        "cause": "test-failure",
+        "primaryErrorClass": "KRV-T001",
+        "errorClasses": [
+          "KRV-T001"
+        ]
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "fixSuccess": true,
+          "resultPass": true,
+          "resultCause": null,
+          "resultErrorClasses": [],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:09.824Z",
+        "lastCheckAt": "2026-12-22T16:41:18.316Z",
+        "wallClockMs": 8492,
+        "checkTimeMs": 508,
+        "verifyDurationMs": 218
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type WeeklyWindow = { day: Int, start_minute: Int, end_minute: Int }\n\nfn wait_until_open(windows: [WeeklyWindow]) -> Int needs { time } {\n  if windows.len == 0 {\n    fail \"invalid schedule\"\n  }\n  for w in windows {\n    if w.day < 1 or w.day > 7 or w.start_minute < 0 or w.start_minute > 1440 or w.end_minute < 0 or w.end_minute > 1440 or w.start_minute >= w.end_minute {\n      fail \"invalid schedule\"\n    }\n  }\n  let now = time.now_ms()\n  let day_ms = 86400000\n  let week_ms = 604800000\n  let tod = now % day_ms\n  let today = (now / day_ms + 3) % 7 + 1\n  for w in windows {\n    if w.day == today and w.start_minute * 60000 <= tod and tod < w.end_minute * 60000 {\n      return 0\n    }\n  }\n  let best = week_ms + 1\n  for w in windows {\n    for offset in 0..8 {\n      let target_day = (today - 1 + offset) % 7 + 1\n      if w.day == target_day {\n        let start = offset * day_ms + w.start_minute * 60000 - tod\n        if start > 0 and start < best {\n          best = start\n        }\n      }\n    }\n  }\n  return best\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T001",
+          "errorClasses": [
+            "KRV-T001"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 4,
+            "failed": 2,
+            "failures": [
+              {
+                "name": "wraps across the weekend",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:43",
+                "expected": "576000000",
+                "actual": "604800001"
+              },
+              {
+                "name": "handles midnight boundaries",
+                "kind": "assertion",
+                "errorClass": "KRV-T001",
+                "errorName": "KRV-T001",
+                "message": "assertion failed",
+                "stack": "tests/solution.test.kriv:62",
+                "expected": "601200000",
+                "actual": "604800001"
+              }
+            ],
+            "rawSummary": "{\"ok\":false,\"tests\":[{\"name\":\"returns zero while a window is open\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"waits until a later window today\",\"file\":\"tests/solution.test.kriv\",\"line\":22,\"status\":\"pass\"},{\"name\":\"skips a gap and closed days\",\"file\":\"tests/solution.test.kriv\",\"line\":33,\"status\":\"pass\"},{\"name\":\"wraps across the weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":41,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":43,\"expected\":\"576000000\",\"actual\":\"604800001\",\"path\":\"\"}]},{\"name\":\"handles midnight boundaries\",\"file\":\"tests/solution.test.kriv\",\"line\":52,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T001\",\"message\":\"assertion failed\",\"line\":62,\"expected\":\"601200000\",\"actual\":\"604800001\",\"path\":\"\"}]},{\"name\":\"rejects an empty or malformed schedule\",\"file\":\"tests/solution.test.kriv\",\"line\":65,\"status\":\"pass\"}]}",
+            "durationMs": 245,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - test failure (2 of 6 tests failed)\nFailed tests:\n  1. wraps across the weekend\n     class: KRV-T001\n     error: assertion failed\n     expected: \"576000000\"\n     actual: \"604800001\"\n     at: tests/solution.test.kriv:43\n  2. handles midnight boundaries\n     class: KRV-T001\n     error: assertion failed\n     expected: \"601200000\"\n     actual: \"604800001\"\n     at: tests/solution.test.kriv:62\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 249,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:14.707Z",
+          "solutionHash": "3ae395cc123331da728743ab67dc936a5513eeea50868b1b689aa58c902c15c2",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 4
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns zero while a window is open\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"waits until a later window today\",\"file\":\"tests/solution.test.kriv\",\"line\":22,\"status\":\"pass\"},{\"name\":\"skips a gap and closed days\",\"file\":\"tests/solution.test.kriv\",\"line\":33,\"status\":\"pass\"},{\"name\":\"wraps across the weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":41,\"status\":\"pass\"},{\"name\":\"handles midnight boundaries\",\"file\":\"tests/solution.test.kriv\",\"line\":52,\"status\":\"pass\"},{\"name\":\"rejects an empty or malformed schedule\",\"file\":\"tests/solution.test.kriv\",\"line\":65,\"status\":\"pass\"}]}",
+            "durationMs": 254,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 259,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:41:18.316Z",
+          "solutionHash": "b0194375a38e60e76d1ba1b8b07de3938087ad56c083e7df9a834f9e54635d3c",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns zero while a window is open\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"waits until a later window today\",\"file\":\"tests/solution.test.kriv\",\"line\":22,\"status\":\"pass\"},{\"name\":\"skips a gap and closed days\",\"file\":\"tests/solution.test.kriv\",\"line\":33,\"status\":\"pass\"},{\"name\":\"wraps across the weekend\",\"file\":\"tests/solution.test.kriv\",\"line\":41,\"status\":\"pass\"},{\"name\":\"handles midnight boundaries\",\"file\":\"tests/solution.test.kriv\",\"line\":52,\"status\":\"pass\"},{\"name\":\"rejects an empty or malformed schedule\",\"file\":\"tests/solution.test.kriv\",\"line\":65,\"status\":\"pass\"}]}",
+            "durationMs": 214,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: PASS - all 6 tests passed.",
+          "totalDurationMs": 218,
+          "checkNumber": 3,
+          "at": "2026-12-22T16:42:19.192Z",
+          "solutionHash": "b0194375a38e60e76d1ba1b8b07de3938087ad56c083e7df9a834f9e54635d3c",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "caesar-cipher",
+      "title": "Caesar cipher shift",
+      "difficulty": "easy",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:12.163Z",
+        "lastCheckAt": "2026-12-22T16:41:15.541Z",
+        "wallClockMs": 3378,
+        "checkTimeMs": 216,
+        "verifyDurationMs": 138
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn shift_text(text: String, shift: Int) -> String {\n  let lower = \"abcdefghijklmnopqrstuvwxyz\"\n  let upper = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n  let n = shift % 26\n  if n < 0 {\n    n = n + 26\n  }\n  let result = \"\"\n  for i in 0..text.len {\n    let ch = text[i]\n    let idx = lower.index_of(ch)\n    if idx >= 0 {\n      result = result + lower[(idx + n) % 26]\n      continue\n    }\n    idx = upper.index_of(ch)\n    if idx >= 0 {\n      result = result + upper[(idx + n) % 26]\n      continue\n    }\n    result = result + ch\n  }\n  return result\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 5
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"shifts letters and keeps case\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"handles negative and large shifts\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"pass\"},{\"name\":\"leaves other characters unchanged\",\"file\":\"tests/solution.test.kriv\",\"line\":17,\"status\":\"pass\"},{\"name\":\"zero and full rotations return the same text\",\"file\":\"tests/solution.test.kriv\",\"line\":24,\"status\":\"pass\"}]}",
+            "durationMs": 211,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 4 tests passed.",
+          "totalDurationMs": 216,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:15.541Z",
+          "solutionHash": "c8f3fd58412a2aaa7bdcb2fa51db854546954ca3f89ec05d8d1ecfdc869b7aa7",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"shifts letters and keeps case\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"handles negative and large shifts\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"pass\"},{\"name\":\"leaves other characters unchanged\",\"file\":\"tests/solution.test.kriv\",\"line\":17,\"status\":\"pass\"},{\"name\":\"zero and full rotations return the same text\",\"file\":\"tests/solution.test.kriv\",\"line\":24,\"status\":\"pass\"}]}",
+            "durationMs": 136,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 4 tests passed.",
+          "totalDurationMs": 138,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:19.410Z",
+          "solutionHash": "c8f3fd58412a2aaa7bdcb2fa51db854546954ca3f89ec05d8d1ecfdc869b7aa7",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "countdown-timer",
+      "title": "Countdown timer",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:13.330Z",
+        "lastCheckAt": "2026-12-22T16:41:18.126Z",
+        "wallClockMs": 4796,
+        "checkTimeMs": 195,
+        "verifyDurationMs": 162
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type Timer = { duration_ms: Int, remaining_ms: Int, running: Bool, started_at_ms: Int }\n\nfn create_timer(duration_ms: Int) -> Timer {\n  if duration_ms < 0 {\n    fail \"invalid duration\"\n  }\n  return Timer { duration_ms: duration_ms, remaining_ms: duration_ms, running: false, started_at_ms: 0 }\n}\n\nfn start_timer(timer: Timer) needs { time } {\n  if not timer.running {\n    timer.running = true\n    timer.started_at_ms = time.now_ms()\n  }\n}\n\nfn pause_timer(timer: Timer) needs { time } {\n  if timer.running {\n    let elapsed = time.now_ms() - timer.started_at_ms\n    timer.remaining_ms = max(0, timer.remaining_ms - elapsed)\n    timer.running = false\n  }\n}\n\nfn reset_timer(timer: Timer) {\n  timer.running = false\n  timer.remaining_ms = timer.duration_ms\n  timer.started_at_ms = 0\n}\n\nfn time_left(timer: Timer) -> Int needs { time } {\n  if timer.running {\n    return max(0, timer.remaining_ms - (time.now_ms() - timer.started_at_ms))\n  }\n  return timer.remaining_ms\n}\n\nfn is_finished(timer: Timer) -> Bool needs { time } {\n  return time_left(timer) == 0\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"starts paused with the full duration\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"counts down while running\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"pause freezes the remaining time\",\"file\":\"tests/solution.test.kriv\",\"line\":33,\"status\":\"pass\"},{\"name\":\"resume continues from the paused time\",\"file\":\"tests/solution.test.kriv\",\"line\":46,\"status\":\"pass\"},{\"name\":\"clamps at zero and reports finished\",\"file\":\"tests/solution.test.kriv\",\"line\":63,\"status\":\"pass\"},{\"name\":\"reset restores the initial state\",\"file\":\"tests/solution.test.kriv\",\"line\":79,\"status\":\"pass\"},{\"name\":\"rejects an invalid duration\",\"file\":\"tests/solution.test.kriv\",\"line\":92,\"status\":\"pass\"}]}",
+            "durationMs": 191,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 7 tests passed.",
+          "totalDurationMs": 195,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:18.126Z",
+          "solutionHash": "c114ea500000e1046e23bb074d067d2ffe2f541a9c6c8a6c65c141a1e09530c3",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"starts paused with the full duration\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"counts down while running\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"pause freezes the remaining time\",\"file\":\"tests/solution.test.kriv\",\"line\":33,\"status\":\"pass\"},{\"name\":\"resume continues from the paused time\",\"file\":\"tests/solution.test.kriv\",\"line\":46,\"status\":\"pass\"},{\"name\":\"clamps at zero and reports finished\",\"file\":\"tests/solution.test.kriv\",\"line\":63,\"status\":\"pass\"},{\"name\":\"reset restores the initial state\",\"file\":\"tests/solution.test.kriv\",\"line\":79,\"status\":\"pass\"},{\"name\":\"rejects an invalid duration\",\"file\":\"tests/solution.test.kriv\",\"line\":92,\"status\":\"pass\"}]}",
+            "durationMs": 160,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 7 tests passed.",
+          "totalDurationMs": 162,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:19.549Z",
+          "solutionHash": "c114ea500000e1046e23bb074d067d2ffe2f541a9c6c8a6c65c141a1e09530c3",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "deadline-queue",
+      "title": "Deadline queue",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:15.542Z",
+        "lastCheckAt": "2026-12-22T16:41:22.464Z",
+        "wallClockMs": 6922,
+        "checkTimeMs": 221,
+        "verifyDurationMs": 186
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type QueueItem = { name: String, due_ms: Int }\n\ntype DeadlineQueue = { items: [QueueItem] }\n\nfn add_deadline(queue: DeadlineQueue, name: String, delay_ms: Int) needs { time } {\n  if delay_ms < 0 {\n    fail \"invalid delay\"\n  }\n  let due_ms = time.now_ms() + delay_ms\n  queue.items.push(QueueItem { name: name, due_ms: due_ms })\n}\n\nfn pop_due(queue: DeadlineQueue) -> [String] needs { time } {\n  let now = time.now_ms()\n  let due: [QueueItem] = []\n  let rest: [QueueItem] = []\n  for item in queue.items {\n    if item.due_ms <= now {\n      due.push(item)\n    } else {\n      rest.push(item)\n    }\n  }\n  if due.len == 0 {\n    return []\n  }\n  let n = due.len\n  for i in 0..n {\n    for j in i + 1..n {\n      if due[j].due_ms < due[i].due_ms or (due[j].due_ms == due[i].due_ms and due[j].name < due[i].name) {\n        let tmp = due[i]\n        due[i] = due[j]\n        due[j] = tmp\n      }\n    }\n  }\n  queue.items = rest\n  let names: [String] = []\n  for item in due {\n    names.push(item.name)\n  }\n  return names\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"adds items relative to the current time\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"pops due items in deadline order\",\"file\":\"tests/solution.test.kriv\",\"line\":17,\"status\":\"pass\"},{\"name\":\"breaks deadline ties by name\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"},{\"name\":\"keeps future items and uses an inclusive boundary\",\"file\":\"tests/solution.test.kriv\",\"line\":56,\"status\":\"pass\"},{\"name\":\"rejects negative delays\",\"file\":\"tests/solution.test.kriv\",\"line\":75,\"status\":\"pass\"}]}",
+            "durationMs": 218,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 221,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:22.464Z",
+          "solutionHash": "54b3eec2c20cb1e296a6738f839b3a41df59c84c80e96cc26ebc858b4d83303f",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"adds items relative to the current time\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"pops due items in deadline order\",\"file\":\"tests/solution.test.kriv\",\"line\":17,\"status\":\"pass\"},{\"name\":\"breaks deadline ties by name\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"},{\"name\":\"keeps future items and uses an inclusive boundary\",\"file\":\"tests/solution.test.kriv\",\"line\":56,\"status\":\"pass\"},{\"name\":\"rejects negative delays\",\"file\":\"tests/solution.test.kriv\",\"line\":75,\"status\":\"pass\"}]}",
+            "durationMs": 184,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 186,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:19.711Z",
+          "solutionHash": "54b3eec2c20cb1e296a6738f839b3a41df59c84c80e96cc26ebc858b4d83303f",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "duration-format",
+      "title": "Format a duration",
+      "difficulty": "easy",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:18.126Z",
+        "lastCheckAt": "2026-12-22T16:41:21.577Z",
+        "wallClockMs": 3451,
+        "checkTimeMs": 165,
+        "verifyDurationMs": 136
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn format_duration(total_seconds: Int) -> String {\n  if total_seconds < 0 {\n    fail \"invalid seconds\"\n  }\n  let parts: [String] = []\n  let days = total_seconds / 86400\n  let hours = (total_seconds % 86400) / 3600\n  let minutes = (total_seconds % 3600) / 60\n  let seconds = total_seconds % 60\n  if days != 0 {\n    parts.push(str.from_int(days) + \"d\")\n  }\n  if hours != 0 {\n    parts.push(str.from_int(hours) + \"h\")\n  }\n  if minutes != 0 {\n    parts.push(str.from_int(minutes) + \"m\")\n  }\n  if seconds != 0 {\n    parts.push(str.from_int(seconds) + \"s\")\n  }\n  if parts.len == 0 {\n    return \"0s\"\n  }\n  return parts.join(\" \")\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 6
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"formats zero and single units\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"formats combined units\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"omits zero units\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"rejects invalid seconds\",\"file\":\"tests/solution.test.kriv\",\"line\":26,\"status\":\"pass\"}]}",
+            "durationMs": 159,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 4 tests passed.",
+          "totalDurationMs": 165,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:21.577Z",
+          "solutionHash": "7c1e6792fbdff89d54ae7510ea3bc3f58abe10cdced594519a9f1117c51e9be8",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"formats zero and single units\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"formats combined units\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"omits zero units\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"rejects invalid seconds\",\"file\":\"tests/solution.test.kriv\",\"line\":26,\"status\":\"pass\"}]}",
+            "durationMs": 134,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 4 tests passed.",
+          "totalDurationMs": 136,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:19.898Z",
+          "solutionHash": "7c1e6792fbdff89d54ae7510ea3bc3f58abe10cdced594519a9f1117c51e9be8",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "edit-distance",
+      "title": "Levenshtein edit distance",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:18.316Z",
+        "lastCheckAt": "2026-12-22T16:41:21.833Z",
+        "wallClockMs": 3517,
+        "checkTimeMs": 181,
+        "verifyDurationMs": 147
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn edit_distance(a: String, b: String) -> Int {\n  let n = a.len\n  let m = b.len\n  let prev: [Int] = []\n  let curr: [Int] = []\n  for j in 0..m + 1 {\n    prev.push(j)\n    curr.push(0)\n  }\n  for i in 1..n + 1 {\n    curr[0] = i\n    for j in 1..m + 1 {\n      let cost = 1\n      if a[i - 1] == b[j - 1] {\n        cost = 0\n      }\n      let del = prev[j] + 1\n      let ins = curr[j - 1] + 1\n      let sub = prev[j - 1] + cost\n      let best = min(del, ins)\n      curr[j] = min(best, sub)\n    }\n    for j in 0..m + 1 {\n      prev[j] = curr[j]\n    }\n  }\n  return prev[m]\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns zero for identical strings\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"counts edits between words\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"pass\"},{\"name\":\"handles empty strings\",\"file\":\"tests/solution.test.kriv\",\"line\":14,\"status\":\"pass\"},{\"name\":\"prefers substitutions and combinations\",\"file\":\"tests/solution.test.kriv\",\"line\":20,\"status\":\"pass\"},{\"name\":\"handles repeated characters\",\"file\":\"tests/solution.test.kriv\",\"line\":26,\"status\":\"pass\"}]}",
+            "durationMs": 178,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 181,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:21.833Z",
+          "solutionHash": "37a8df56b2c2935b0b583868541cb6e0c363b14bd8ec21d4724b2f211328391b",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns zero for identical strings\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"counts edits between words\",\"file\":\"tests/solution.test.kriv\",\"line\":9,\"status\":\"pass\"},{\"name\":\"handles empty strings\",\"file\":\"tests/solution.test.kriv\",\"line\":14,\"status\":\"pass\"},{\"name\":\"prefers substitutions and combinations\",\"file\":\"tests/solution.test.kriv\",\"line\":20,\"status\":\"pass\"},{\"name\":\"handles repeated characters\",\"file\":\"tests/solution.test.kriv\",\"line\":26,\"status\":\"pass\"}]}",
+            "durationMs": 144,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 147,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:20.034Z",
+          "solutionHash": "37a8df56b2c2935b0b583868541cb6e0c363b14bd8ec21d4724b2f211328391b",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "game-of-life",
+      "title": "Conway's Game of Life step",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:21.578Z",
+        "lastCheckAt": "2026-12-22T16:41:25.437Z",
+        "wallClockMs": 3859,
+        "checkTimeMs": 242,
+        "verifyDurationMs": 187
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn next_generation(grid: [[Int]]) -> [[Int]] {\n  if grid.len == 0 {\n    let empty: [[Int]] = []\n    return empty\n  }\n  let height = grid.len\n  let width = grid[0].len\n  for r in 0..height {\n    if grid[r].len != width {\n      fail \"invalid grid\"\n    }\n    for c in 0..width {\n      let cell = grid[r][c]\n      if cell != 0 and cell != 1 {\n        fail \"invalid grid\"\n      }\n    }\n  }\n  let out: [[Int]] = []\n  for r in 0..height {\n    let row: [Int] = []\n    for c in 0..width {\n      let live = 0\n      for dr in -1..2 {\n        for dc in -1..2 {\n          if dr != 0 or dc != 0 {\n            let nr = r + dr\n            let nc = c + dc\n            if nr >= 0 and nr < height and nc >= 0 and nc < width {\n              live = live + grid[nr][nc]\n            }\n          }\n        }\n      }\n      if grid[r][c] == 1 {\n        if live == 2 or live == 3 {\n          row.push(1)\n        } else {\n          row.push(0)\n        }\n      } else {\n        if live == 3 {\n          row.push(1)\n        } else {\n          row.push(0)\n        }\n      }\n    }\n    out.push(row)\n  }\n  return out\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"advances a blinker\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"keeps a block still life\",\"file\":\"tests/solution.test.kriv\",\"line\":10,\"status\":\"pass\"},{\"name\":\"handles empty and single-cell grids\",\"file\":\"tests/solution.test.kriv\",\"line\":15,\"status\":\"pass\"},{\"name\":\"births a cell with three neighbours\",\"file\":\"tests/solution.test.kriv\",\"line\":32,\"status\":\"pass\"},{\"name\":\"rejects jagged or non-binary grids\",\"file\":\"tests/solution.test.kriv\",\"line\":38,\"status\":\"pass\"},{\"name\":\"does not mutate the input\",\"file\":\"tests/solution.test.kriv\",\"line\":47,\"status\":\"pass\"}]}",
+            "durationMs": 239,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 242,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:25.437Z",
+          "solutionHash": "bf34553e59aed56782f47f9313fdcd5b8154aea1c6b3074096d3e06ed66ed23b",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"advances a blinker\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"keeps a block still life\",\"file\":\"tests/solution.test.kriv\",\"line\":10,\"status\":\"pass\"},{\"name\":\"handles empty and single-cell grids\",\"file\":\"tests/solution.test.kriv\",\"line\":15,\"status\":\"pass\"},{\"name\":\"births a cell with three neighbours\",\"file\":\"tests/solution.test.kriv\",\"line\":32,\"status\":\"pass\"},{\"name\":\"rejects jagged or non-binary grids\",\"file\":\"tests/solution.test.kriv\",\"line\":38,\"status\":\"pass\"},{\"name\":\"does not mutate the input\",\"file\":\"tests/solution.test.kriv\",\"line\":47,\"status\":\"pass\"}]}",
+            "durationMs": 184,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 187,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:20.181Z",
+          "solutionHash": "bf34553e59aed56782f47f9313fdcd5b8154aea1c6b3074096d3e06ed66ed23b",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "http-health-check",
+      "title": "Check endpoint health",
+      "difficulty": "medium",
+      "needs": [
+        "http"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:21.834Z",
+        "lastCheckAt": "2026-12-22T16:41:24.884Z",
+        "wallClockMs": 3050,
+        "checkTimeMs": 207,
+        "verifyDurationMs": 185
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type ProbeResult = { url: String, ok: Bool, status: Int }\n\nfn check_endpoints(urls: [String]) -> [ProbeResult] needs { http } {\n  let results: [ProbeResult] = []\n  for url in urls {\n    let headers: Map<String> = { \"accept\": \"text/plain\" }\n    let response = http.request(HttpRequest { method: \"GET\", url: url, headers: headers, body: null })\n    let status = response.status\n    results.push(ProbeResult { url: url, ok: 200 <= status and status < 300, status: status })\n  }\n  return results\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"reports healthy and unhealthy endpoints in order\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"sends a GET request for each URL with the accept header\",\"file\":\"tests/solution.test.kriv\",\"line\":32,\"status\":\"pass\"},{\"name\":\"treats the 200 and 299 boundaries as healthy\",\"file\":\"tests/solution.test.kriv\",\"line\":49,\"status\":\"pass\"},{\"name\":\"handles an empty URL list without requests\",\"file\":\"tests/solution.test.kriv\",\"line\":62,\"status\":\"pass\"},{\"name\":\"keeps duplicate URLs as separate probes\",\"file\":\"tests/solution.test.kriv\",\"line\":69,\"status\":\"pass\"}]}",
+            "durationMs": 203,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 207,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:24.884Z",
+          "solutionHash": "e67879acdcf7b328ec5567151d0b43ff8bd4d7fc2dc2362dd7fd30e53a7a62c1",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"reports healthy and unhealthy endpoints in order\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"sends a GET request for each URL with the accept header\",\"file\":\"tests/solution.test.kriv\",\"line\":32,\"status\":\"pass\"},{\"name\":\"treats the 200 and 299 boundaries as healthy\",\"file\":\"tests/solution.test.kriv\",\"line\":49,\"status\":\"pass\"},{\"name\":\"handles an empty URL list without requests\",\"file\":\"tests/solution.test.kriv\",\"line\":62,\"status\":\"pass\"},{\"name\":\"keeps duplicate URLs as separate probes\",\"file\":\"tests/solution.test.kriv\",\"line\":69,\"status\":\"pass\"}]}",
+            "durationMs": 182,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 185,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:20.368Z",
+          "solutionHash": "e67879acdcf7b328ec5567151d0b43ff8bd4d7fc2dc2362dd7fd30e53a7a62c1",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "http-list-items",
+      "title": "Fetch all items from a paginated API",
+      "difficulty": "hard",
+      "needs": [
+        "http"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:22.464Z",
+        "lastCheckAt": "2026-12-22T16:41:31.821Z",
+        "wallClockMs": 9357,
+        "checkTimeMs": 303,
+        "verifyDurationMs": 261
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type Item = { id: String, name: String }\n\nfn fetch_all_items(start_url: String) -> [Item] needs { http } {\n  let result: [Item] = []\n  let url = start_url\n  let done = false\n  for _ in 0..100 {\n    if done {\n      continue\n    }\n    let headers: Map<String> = { \"accept\": \"application/json\" }\n    let response = http.request(HttpRequest { method: \"GET\", url: url, headers: headers, body: null })\n    if response.status != 200 {\n      fail \"http \" + str.from_int(response.status)\n    }\n    let parsed = json.parse(response.body)\n    if parsed == null {\n      fail \"invalid page\"\n    }\n    let value = parsed\n    match value {\n      Json.Obj(fields) => {\n        let items_value = fields.get(\"items\")\n        let next_value = fields.get(\"next\")\n        if items_value == null or next_value == null {\n          fail \"invalid page\"\n        }\n        let items_json = items_value\n        let next_json = next_value\n        let items: [Json] = []\n        match items_json {\n          Json.Arr(values) => {\n            items = values\n          }\n          _ => {\n            fail \"invalid page\"\n          }\n        }\n        for item_json in items {\n          match item_json {\n            Json.Obj(item_fields) => {\n              let id_value = item_fields.get(\"id\")\n              let name_value = item_fields.get(\"name\")\n              if id_value == null or name_value == null {\n                fail \"invalid page\"\n              }\n              let id_json = id_value\n              let name_json = name_value\n              let id = \"\"\n              let name = \"\"\n              match id_json {\n                Json.Str(s) => {\n                  id = s\n                }\n                _ => {\n                  fail \"invalid page\"\n                }\n              }\n              match name_json {\n                Json.Str(s) => {\n                  name = s\n                }\n                _ => {\n                  fail \"invalid page\"\n                }\n              }\n              result.push(Item { id: id, name: name })\n            }\n            _ => {\n              fail \"invalid page\"\n            }\n          }\n        }\n        match next_json {\n          Json.Null => {\n            done = true\n          }\n          Json.Str(s) => {\n            if s.len == 0 {\n              fail \"invalid page\"\n            }\n            url = s\n          }\n          _ => {\n            fail \"invalid page\"\n          }\n        }\n      }\n      _ => {\n        fail \"invalid page\"\n      }\n    }\n  }\n  if not done {\n    fail \"too many pages\"\n  }\n  return result\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"fetches a single page\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"follows next links and keeps item order\",\"file\":\"tests/solution.test.kriv\",\"line\":20,\"status\":\"pass\"},{\"name\":\"sends the accept header on every request\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"},{\"name\":\"rejects non-200 responses\",\"file\":\"tests/solution.test.kriv\",\"line\":48,\"status\":\"pass\"},{\"name\":\"rejects invalid JSON or page shapes\",\"file\":\"tests/solution.test.kriv\",\"line\":60,\"status\":\"pass\"},{\"name\":\"rejects an empty next URL\",\"file\":\"tests/solution.test.kriv\",\"line\":80,\"status\":\"pass\"},{\"name\":\"allows exactly 100 pages\",\"file\":\"tests/solution.test.kriv\",\"line\":86,\"status\":\"pass\"},{\"name\":\"rejects a 101st page\",\"file\":\"tests/solution.test.kriv\",\"line\":101,\"status\":\"pass\"}]}",
+            "durationMs": 300,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 8 tests passed.",
+          "totalDurationMs": 303,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:31.821Z",
+          "solutionHash": "2011f8899c224ea56c19f823b88da7f5c7b3c857ca143469ebf35f5455b54da7",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"fetches a single page\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"follows next links and keeps item order\",\"file\":\"tests/solution.test.kriv\",\"line\":20,\"status\":\"pass\"},{\"name\":\"sends the accept header on every request\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"},{\"name\":\"rejects non-200 responses\",\"file\":\"tests/solution.test.kriv\",\"line\":48,\"status\":\"pass\"},{\"name\":\"rejects invalid JSON or page shapes\",\"file\":\"tests/solution.test.kriv\",\"line\":60,\"status\":\"pass\"},{\"name\":\"rejects an empty next URL\",\"file\":\"tests/solution.test.kriv\",\"line\":80,\"status\":\"pass\"},{\"name\":\"allows exactly 100 pages\",\"file\":\"tests/solution.test.kriv\",\"line\":86,\"status\":\"pass\"},{\"name\":\"rejects a 101st page\",\"file\":\"tests/solution.test.kriv\",\"line\":101,\"status\":\"pass\"}]}",
+            "durationMs": 258,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 8 tests passed.",
+          "totalDurationMs": 261,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:20.553Z",
+          "solutionHash": "2011f8899c224ea56c19f823b88da7f5c7b3c857ca143469ebf35f5455b54da7",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "idle-sessions",
+      "title": "Idle session store",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:24.885Z",
+        "lastCheckAt": "2026-12-22T16:41:28.939Z",
+        "wallClockMs": 4054,
+        "checkTimeMs": 255,
+        "verifyDurationMs": 191
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type Session = { user: String, last_seen_ms: Int }\n\ntype SessionStore = { sessions: [Session] }\n\nfn create_session(store: SessionStore, user: String) needs { time } {\n  let now = time.now_ms()\n  for s in store.sessions {\n    if s.user == user {\n      s.last_seen_ms = now\n      return\n    }\n  }\n  store.sessions.push(Session { user: user, last_seen_ms: now })\n}\n\nfn touch_session(store: SessionStore, user: String) -> Bool needs { time } {\n  let now = time.now_ms()\n  for s in store.sessions {\n    if s.user == user {\n      s.last_seen_ms = now\n      return true\n    }\n  }\n  return false\n}\n\nfn is_active(store: SessionStore, user: String, idle_timeout_ms: Int) -> Bool needs { time } {\n  if idle_timeout_ms <= 0 {\n    fail \"invalid timeout\"\n  }\n  let now = time.now_ms()\n  for s in store.sessions {\n    if s.user == user {\n      return now - s.last_seen_ms < idle_timeout_ms\n    }\n  }\n  return false\n}\n\nfn active_users(store: SessionStore, idle_timeout_ms: Int) -> [String] needs { time } {\n  if idle_timeout_ms <= 0 {\n    fail \"invalid timeout\"\n  }\n  let now = time.now_ms()\n  let result: [String] = []\n  for s in store.sessions {\n    if now - s.last_seen_ms < idle_timeout_ms {\n      result.push(s.user)\n    }\n  }\n  result.sort()\n  return result\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 19
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"creates and touches sessions\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"expires sessions at the idle boundary\",\"file\":\"tests/solution.test.kriv\",\"line\":40,\"status\":\"pass\"},{\"name\":\"lists active users in alphabetical order\",\"file\":\"tests/solution.test.kriv\",\"line\":54,\"status\":\"pass\"},{\"name\":\"touch returns false for an unknown user\",\"file\":\"tests/solution.test.kriv\",\"line\":68,\"status\":\"pass\"},{\"name\":\"create on an existing user updates the time without duplicates\",\"file\":\"tests/solution.test.kriv\",\"line\":81,\"status\":\"pass\"},{\"name\":\"rejects a non-positive timeout\",\"file\":\"tests/solution.test.kriv\",\"line\":97,\"status\":\"pass\"}]}",
+            "durationMs": 236,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 6 tests passed.",
+          "totalDurationMs": 255,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:28.939Z",
+          "solutionHash": "bf0561b6acfd5672957da3385edc2fd636bd513cd098c18b0588f1acdc39d3ab",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"creates and touches sessions\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"expires sessions at the idle boundary\",\"file\":\"tests/solution.test.kriv\",\"line\":40,\"status\":\"pass\"},{\"name\":\"lists active users in alphabetical order\",\"file\":\"tests/solution.test.kriv\",\"line\":54,\"status\":\"pass\"},{\"name\":\"touch returns false for an unknown user\",\"file\":\"tests/solution.test.kriv\",\"line\":68,\"status\":\"pass\"},{\"name\":\"create on an existing user updates the time without duplicates\",\"file\":\"tests/solution.test.kriv\",\"line\":81,\"status\":\"pass\"},{\"name\":\"rejects a non-positive timeout\",\"file\":\"tests/solution.test.kriv\",\"line\":97,\"status\":\"pass\"}]}",
+            "durationMs": 189,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 6 tests passed.",
+          "totalDurationMs": 191,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:20.814Z",
+          "solutionHash": "bf0561b6acfd5672957da3385edc2fd636bd513cd098c18b0588f1acdc39d3ab",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "luhn-validate",
+      "title": "Validate a card number with Luhn",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:25.437Z",
+        "lastCheckAt": "2026-12-22T16:41:30.332Z",
+        "wallClockMs": 4895,
+        "checkTimeMs": 204,
+        "verifyDurationMs": 136
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn luhn_check(number: String) -> Bool {\n  let digits: [Int] = []\n  for i in 0..number.len {\n    let c = number[i]\n    if c == \" \" or c == \"-\" {\n      continue\n    }\n    if c < \"0\" or c > \"9\" {\n      return false\n    }\n    let d = str.parse_int(c)\n    if d == null {\n      return false\n    }\n    digits.push(d)\n  }\n  if digits.len < 2 {\n    return false\n  }\n  let sum = 0\n  let double = false\n  for i in 0..digits.len {\n    let idx = digits.len - 1 - i\n    let d = digits[idx]\n    if double {\n      d = d * 2\n      if d > 9 {\n        d = d - 9\n      }\n    }\n    sum = sum + d\n    double = not double\n  }\n  return sum % 10 == 0\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"accepts valid card numbers\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"rejects numbers with a bad check digit\",\"file\":\"tests/solution.test.kriv\",\"line\":10,\"status\":\"pass\"},{\"name\":\"ignores spaces and hyphens\",\"file\":\"tests/solution.test.kriv\",\"line\":16,\"status\":\"pass\"},{\"name\":\"rejects non-digits and short input\",\"file\":\"tests/solution.test.kriv\",\"line\":22,\"status\":\"pass\"}]}",
+            "durationMs": 201,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 4 tests passed.",
+          "totalDurationMs": 204,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:30.332Z",
+          "solutionHash": "6c2a0099d27742cf8eabe971704a926767299b5b1747a1cc087063506418a35e",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"accepts valid card numbers\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"rejects numbers with a bad check digit\",\"file\":\"tests/solution.test.kriv\",\"line\":10,\"status\":\"pass\"},{\"name\":\"ignores spaces and hyphens\",\"file\":\"tests/solution.test.kriv\",\"line\":16,\"status\":\"pass\"},{\"name\":\"rejects non-digits and short input\",\"file\":\"tests/solution.test.kriv\",\"line\":22,\"status\":\"pass\"}]}",
+            "durationMs": 134,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 4 tests passed.",
+          "totalDurationMs": 136,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:21.005Z",
+          "solutionHash": "6c2a0099d27742cf8eabe971704a926767299b5b1747a1cc087063506418a35e",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "matrix-rotate",
+      "title": "Rotate a matrix",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 1,
+      "versions": 2,
+      "checks": 2,
+      "firstDraft": {
+        "pass": false,
+        "cause": "test-failure",
+        "primaryErrorClass": "KRV-T002",
+        "errorClasses": [
+          "KRV-T002"
+        ]
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T002",
+          "errorClasses": [
+            "KRV-T002"
+          ],
+          "fixSuccess": true,
+          "resultPass": true,
+          "resultCause": null,
+          "resultErrorClasses": [],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:28.940Z",
+        "lastCheckAt": "2026-12-22T16:41:34.625Z",
+        "wallClockMs": 5685,
+        "checkTimeMs": 407,
+        "verifyDurationMs": 168
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn rotate_right(matrix: [[Int]]) -> [[Int]] {\n  let m = matrix.len\n  if m == 0 {\n    return []\n  }\n  let n = matrix[0].len\n  for row in matrix {\n    if row.len != n {\n      fail \"invalid matrix\"\n    }\n  }\n  if n == 0 {\n    return []\n  }\n  let out: [[Int]] = []\n  for col in 0..n {\n    let new_row: [Int] = []\n    for i in 0..m {\n      new_row.push(matrix[m - 1 - i][col])\n    }\n    out.push(new_row)\n  }\n  return out\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "KRV-T002",
+          "errorClasses": [
+            "KRV-T002"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 4
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 4,
+            "failed": 1,
+            "failures": [
+              {
+                "name": "rejects jagged rows",
+                "kind": "assertion",
+                "errorClass": "KRV-T002",
+                "errorName": "KRV-T002",
+                "message": "expected failure, none raised",
+                "stack": "tests/solution.test.kriv:41",
+                "expected": "invalid matrix",
+                "actual": "[]"
+              }
+            ],
+            "rawSummary": "{\"ok\":false,\"tests\":[{\"name\":\"rotates a square matrix\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"rotates a rectangular matrix\",\"file\":\"tests/solution.test.kriv\",\"line\":14,\"status\":\"pass\"},{\"name\":\"rotates a single row and single column\",\"file\":\"tests/solution.test.kriv\",\"line\":21,\"status\":\"pass\"},{\"name\":\"handles empty and single-cell matrices\",\"file\":\"tests/solution.test.kriv\",\"line\":27,\"status\":\"pass\"},{\"name\":\"rejects jagged rows\",\"file\":\"tests/solution.test.kriv\",\"line\":37,\"status\":\"fail\",\"failures\":[{\"code\":\"KRV-T002\",\"message\":\"expected failure, none raised\",\"line\":41,\"expected\":\"invalid matrix\",\"actual\":\"[]\",\"path\":\"\"}]}]}",
+            "durationMs": 205,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - test failure (1 of 5 tests failed)\nFailed tests:\n  1. rejects jagged rows\n     class: KRV-T002\n     error: expected failure, none raised\n     expected: \"invalid matrix\"\n     actual: \"[]\"\n     at: tests/solution.test.kriv:41\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 211,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:31.858Z",
+          "solutionHash": "697acfa834f444fbf0cb5eef9a1c4f100ebdc397a8b5ca87266b77a1b33a00a1",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 6
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"rotates a square matrix\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"rotates a rectangular matrix\",\"file\":\"tests/solution.test.kriv\",\"line\":14,\"status\":\"pass\"},{\"name\":\"rotates a single row and single column\",\"file\":\"tests/solution.test.kriv\",\"line\":21,\"status\":\"pass\"},{\"name\":\"handles empty and single-cell matrices\",\"file\":\"tests/solution.test.kriv\",\"line\":27,\"status\":\"pass\"},{\"name\":\"rejects jagged rows\",\"file\":\"tests/solution.test.kriv\",\"line\":37,\"status\":\"pass\"}]}",
+            "durationMs": 188,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 196,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:41:34.625Z",
+          "solutionHash": "8d00f4b90cf8396c4bbf033ad187ac56097ae6d96bf643fec9986b5daa66e78d",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"rotates a square matrix\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"rotates a rectangular matrix\",\"file\":\"tests/solution.test.kriv\",\"line\":14,\"status\":\"pass\"},{\"name\":\"rotates a single row and single column\",\"file\":\"tests/solution.test.kriv\",\"line\":21,\"status\":\"pass\"},{\"name\":\"handles empty and single-cell matrices\",\"file\":\"tests/solution.test.kriv\",\"line\":27,\"status\":\"pass\"},{\"name\":\"rejects jagged rows\",\"file\":\"tests/solution.test.kriv\",\"line\":37,\"status\":\"pass\"}]}",
+            "durationMs": 166,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: PASS - all 5 tests passed.",
+          "totalDurationMs": 168,
+          "checkNumber": 3,
+          "at": "2026-12-22T16:42:21.142Z",
+          "solutionHash": "8d00f4b90cf8396c4bbf033ad187ac56097ae6d96bf643fec9986b5daa66e78d",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "notes-index",
+      "title": "Build an index of note files",
+      "difficulty": "medium",
+      "needs": [
+        "fs"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:30.333Z",
+        "lastCheckAt": "2026-12-22T16:41:34.166Z",
+        "wallClockMs": 3833,
+        "checkTimeMs": 225,
+        "verifyDurationMs": 198
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type NoteEntry = { name: String, lines: Int }\n\nfn count_lines(text: String) -> Int {\n  if text == \"\" {\n    return 0\n  }\n  let parts = text.split(\"\\n\")\n  if text.ends_with(\"\\n\") {\n    parts.pop()\n  }\n  let count = 0\n  for part in parts {\n    if part.ends_with(\"\\r\") {\n      part = part.slice(0, part.len - 1)\n    }\n    count = count + 1\n  }\n  return count\n}\n\nfn build_notes_index(dir: String, output_path: String) -> [NoteEntry] needs { fs } {\n  let names = fs.list(dir)\n  let kept: [String] = []\n  for name in names {\n    if name.ends_with(\".txt\") {\n      kept.push(name)\n    }\n  }\n  kept.sort()\n  let entries: [NoteEntry] = []\n  let lines: [String] = []\n  for name in kept {\n    let text = fs.read_text(dir + \"/\" + name)\n    if text == null {\n      fail \"file missing\"\n    }\n    let n = count_lines(text)\n    entries.push(NoteEntry { name: name, lines: n })\n    lines.push(name + \" \" + str.from_int(n))\n  }\n  let output = \"\"\n  if lines.len > 0 {\n    output = lines.join(\"\\n\") + \"\\n\"\n  }\n  fs.write_text(output_path, output)\n  return entries\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"indexes only txt files sorted by name\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"counts lines with and without trailing newline\",\"file\":\"tests/solution.test.kriv\",\"line\":21,\"status\":\"pass\"},{\"name\":\"writes one line per file and a trailing newline\",\"file\":\"tests/solution.test.kriv\",\"line\":32,\"status\":\"pass\"},{\"name\":\"writes an empty output for no txt files\",\"file\":\"tests/solution.test.kriv\",\"line\":44,\"status\":\"pass\"},{\"name\":\"returns entries in sorted order\",\"file\":\"tests/solution.test.kriv\",\"line\":56,\"status\":\"pass\"},{\"name\":\"fails when the output folder is missing\",\"file\":\"tests/solution.test.kriv\",\"line\":64,\"status\":\"pass\"},{\"name\":\"fails when a listed file cannot be read\",\"file\":\"tests/solution.test.kriv\",\"line\":69,\"status\":\"pass\"}]}",
+            "durationMs": 221,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 7 tests passed.",
+          "totalDurationMs": 225,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:34.166Z",
+          "solutionHash": "1dc17d1f325570f47a57ab86ce3271d45a6333d704dab19173d5fb736a8ff12d",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 7,
+            "passed": 7,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"indexes only txt files sorted by name\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"counts lines with and without trailing newline\",\"file\":\"tests/solution.test.kriv\",\"line\":21,\"status\":\"pass\"},{\"name\":\"writes one line per file and a trailing newline\",\"file\":\"tests/solution.test.kriv\",\"line\":32,\"status\":\"pass\"},{\"name\":\"writes an empty output for no txt files\",\"file\":\"tests/solution.test.kriv\",\"line\":44,\"status\":\"pass\"},{\"name\":\"returns entries in sorted order\",\"file\":\"tests/solution.test.kriv\",\"line\":56,\"status\":\"pass\"},{\"name\":\"fails when the output folder is missing\",\"file\":\"tests/solution.test.kriv\",\"line\":64,\"status\":\"pass\"},{\"name\":\"fails when a listed file cannot be read\",\"file\":\"tests/solution.test.kriv\",\"line\":69,\"status\":\"pass\"}]}",
+            "durationMs": 195,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 7 tests passed.",
+          "totalDurationMs": 198,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:21.310Z",
+          "solutionHash": "1dc17d1f325570f47a57ab86ce3271d45a6333d704dab19173d5fb736a8ff12d",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "query-parse",
+      "title": "Parse a query string",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 1,
+      "versions": 2,
+      "checks": 2,
+      "firstDraft": {
+        "pass": false,
+        "cause": "compile-error-no-fix",
+        "primaryErrorClass": "KRV-E007",
+        "errorClasses": [
+          "KRV-E007",
+          "KRV-E101",
+          "KRV-E303"
+        ]
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "KRV-E007",
+          "errorClasses": [
+            "KRV-E007",
+            "KRV-E101",
+            "KRV-E303"
+          ],
+          "fixSuccess": true,
+          "resultPass": true,
+          "resultCause": null,
+          "resultErrorClasses": [],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:31.822Z",
+        "lastCheckAt": "2026-12-22T16:42:18.439Z",
+        "wallClockMs": 46617,
+        "checkTimeMs": 212,
+        "verifyDurationMs": 201
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn hex_value(c: String) -> Int | Null {\n  if c == \"0\" { return 0 }\n  if c == \"1\" { return 1 }\n  if c == \"2\" { return 2 }\n  if c == \"3\" { return 3 }\n  if c == \"4\" { return 4 }\n  if c == \"5\" { return 5 }\n  if c == \"6\" { return 6 }\n  if c == \"7\" { return 7 }\n  if c == \"8\" { return 8 }\n  if c == \"9\" { return 9 }\n  if c == \"a\" or c == \"A\" { return 10 }\n  if c == \"b\" or c == \"B\" { return 11 }\n  if c == \"c\" or c == \"C\" { return 12 }\n  if c == \"d\" or c == \"D\" { return 13 }\n  if c == \"e\" or c == \"E\" { return 14 }\n  if c == \"f\" or c == \"F\" { return 15 }\n  return null\n}\n\nfn decode_part(raw: String) -> String {\n  let out = \"\"\n  let i = 0\n  let chars = \" !\\\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\"\n  for _ in 0..raw.len {\n    if i >= raw.len {\n      continue\n    }\n    let c = raw[i]\n    if c == \"+\" {\n      out = out + \" \"\n      i = i + 1\n    } else if c == \"%\" {\n      if i + 2 >= raw.len {\n        fail \"invalid encoding\"\n      }\n      let hi = hex_value(raw[i + 1])\n      let lo = hex_value(raw[i + 2])\n      if hi == null or lo == null {\n        fail \"invalid encoding\"\n      }\n      let byte = hi * 16 + lo\n      if byte < 32 or byte > 126 {\n        fail \"invalid encoding\"\n      }\n      out = out + chars[byte - 32]\n      i = i + 3\n    } else {\n      out = out + c\n      i = i + 1\n    }\n  }\n  return out\n}\n\nfn parse_query(query: String) -> Map<String> {\n  let out: Map<String> = {}\n  let body = query\n  if body.starts_with(\"?\") {\n    body = body.slice(1, body.len)\n  }\n  for segment in body.split(\"&\") {\n    if segment == \"\" {\n      continue\n    }\n    let eq = segment.index_of(\"=\")\n    let raw_key = segment\n    let raw_value = \"\"\n    if eq >= 0 {\n      raw_key = segment.slice(0, eq)\n      raw_value = segment.slice(eq + 1, segment.len)\n    }\n    let key = decode_part(raw_key)\n    let value = decode_part(raw_value)\n    out.set(key, value)\n  }\n  return out\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "KRV-E007",
+          "errorClasses": [
+            "KRV-E007",
+            "KRV-E101",
+            "KRV-E303"
+          ],
+          "compile": {
+            "ok": false,
+            "errors": [
+              {
+                "code": "KRV-E007",
+                "file": "src/solution.kriv",
+                "line": 24,
+                "column": 9,
+                "message": "expected newline, found i",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E007",
+                "file": "src/solution.kriv",
+                "line": 49,
+                "column": 3,
+                "message": "expected top-level declaration, found return",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E007",
+                "file": "src/solution.kriv",
+                "line": 50,
+                "column": 1,
+                "message": "expected top-level declaration, found }",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E101",
+                "file": "src/solution.kriv",
+                "line": 24,
+                "column": 3,
+                "message": "while is not declared",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E303",
+                "file": "src/solution.kriv",
+                "line": 48,
+                "column": 3,
+                "message": "function can finish without returning String",
+                "fixState": "no-fix"
+              }
+            ],
+            "rawOutput": "[{\"code\":\"KRV-E007\",\"file\":\"src/solution.kriv\",\"line\":24,\"column\":9,\"state\":\"no-fix\",\"message\":\"expected newline, found i\",\"found\":\"i\",\"needed\":\"newline\"},{\"code\":\"KRV-E007\",\"file\":\"src/solution.kriv\",\"line\":49,\"column\":3,\"state\":\"no-fix\",\"message\":\"expected top-level declaration, found return\",\"found\":\"return\",\"needed\":\"top-level declaration\"},{\"code\":\"KRV-E007\",\"file\":\"src/solution.kriv\",\"line\":50,\"column\":1,\"state\":\"no-fix\",\"message\":\"expected top-level declaration, found }\",\"found\":\"}\",\"needed\":\"top-level declaration\"},{\"code\":\"KRV-E101\",\"file\":\"src/solution.kriv\",\"line\":24,\"column\":3,\"state\":\"no-fix\",\"message\":\"while is not declared\",\"found\":\"while\",\"needed\":\"declared name\"},{\"code\":\"KRV-E303\",\"file\":\"src/solution.kriv\",\"line\":48,\"column\":3,\"state\":\"no-fix\",\"message\":\"function can finish without returning String\",\"found\":\"end of function\",\"needed\":\"return String\"}]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": false,
+            "total": 0,
+            "passed": 0,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "",
+            "durationMs": 0,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - compile error without fix (5 errors)\n  1. src/solution.kriv:24:9 [KRV-E007] expected newline, found i\n     state: no-fix\n  2. src/solution.kriv:49:3 [KRV-E007] expected top-level declaration, found return\n     state: no-fix\n  3. src/solution.kriv:50:1 [KRV-E007] expected top-level declaration, found }\n     state: no-fix\n  4. src/solution.kriv:24:3 [KRV-E101] while is not declared\n     state: no-fix\n  5. src/solution.kriv:48:3 [KRV-E303] function can finish without returning String\n     state: no-fix\nFix the compile errors and run ./check.sh again.",
+          "totalDurationMs": 2,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:42:09.244Z",
+          "solutionHash": "d31ecb536bf1791447fadd221ae8315e30d9c0988c28c356df6a033a492e7329",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"parses pairs with and without a leading question mark\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"decodes percent escapes and plus signs\",\"file\":\"tests/solution.test.kriv\",\"line\":12,\"status\":\"pass\"},{\"name\":\"treats a segment without equals as an empty value\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"},{\"name\":\"keeps the last value for duplicate keys\",\"file\":\"tests/solution.test.kriv\",\"line\":34,\"status\":\"pass\"},{\"name\":\"rejects invalid percent escapes\",\"file\":\"tests/solution.test.kriv\",\"line\":40,\"status\":\"pass\"}]}",
+            "durationMs": 206,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 210,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:18.439Z",
+          "solutionHash": "054ca3ab418d974c410f86ee48e0ee801f4fa187b180a86bc149fd3a7771c482",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"parses pairs with and without a leading question mark\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"decodes percent escapes and plus signs\",\"file\":\"tests/solution.test.kriv\",\"line\":12,\"status\":\"pass\"},{\"name\":\"treats a segment without equals as an empty value\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"},{\"name\":\"keeps the last value for duplicate keys\",\"file\":\"tests/solution.test.kriv\",\"line\":34,\"status\":\"pass\"},{\"name\":\"rejects invalid percent escapes\",\"file\":\"tests/solution.test.kriv\",\"line\":40,\"status\":\"pass\"}]}",
+            "durationMs": 199,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: PASS - all 5 tests passed.",
+          "totalDurationMs": 201,
+          "checkNumber": 3,
+          "at": "2026-12-22T16:42:21.508Z",
+          "solutionHash": "054ca3ab418d974c410f86ee48e0ee801f4fa187b180a86bc149fd3a7771c482",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "random-password",
+      "title": "Generate a random password",
+      "difficulty": "medium",
+      "needs": [
+        "random"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:34.167Z",
+        "lastCheckAt": "2026-12-22T16:41:37.381Z",
+        "wallClockMs": 3214,
+        "checkTimeMs": 174,
+        "verifyDurationMs": 147
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn generate_password(length: Int) -> String needs { random } {\n  if length < 1 or length > 64 {\n    fail \"invalid length\"\n  }\n  let lower = \"abcdefghijklmnopqrstuvwxyz\"\n  let upper = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n  let digits = \"0123456789\"\n  let symbols = \"!@#$%^&*-_=+\"\n  let result = \"\"\n  for _ in 0..length {\n    let class = random.int(4)\n    if class == 0 {\n      let i = random.int(26)\n      result = result + lower[i]\n    } else if class == 1 {\n      let i = random.int(26)\n      result = result + upper[i]\n    } else if class == 2 {\n      let i = random.int(10)\n      result = result + digits[i]\n    } else {\n      let i = random.int(12)\n      result = result + symbols[i]\n    }\n  }\n  return result\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"builds a password from the documented example\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"draws one class and one index per character\",\"file\":\"tests/solution.test.kriv\",\"line\":10,\"status\":\"pass\"},{\"name\":\"handles the minimum length and different script picks\",\"file\":\"tests/solution.test.kriv\",\"line\":17,\"status\":\"pass\"},{\"name\":\"uses every character class\",\"file\":\"tests/solution.test.kriv\",\"line\":24,\"status\":\"pass\"},{\"name\":\"rejects an invalid length\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"}]}",
+            "durationMs": 171,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 174,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:37.381Z",
+          "solutionHash": "0abbe2e359e9480e72dcf33cc098a0b7045311ce50d626cf11d7e69cb37ebcf8",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"builds a password from the documented example\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"draws one class and one index per character\",\"file\":\"tests/solution.test.kriv\",\"line\":10,\"status\":\"pass\"},{\"name\":\"handles the minimum length and different script picks\",\"file\":\"tests/solution.test.kriv\",\"line\":17,\"status\":\"pass\"},{\"name\":\"uses every character class\",\"file\":\"tests/solution.test.kriv\",\"line\":24,\"status\":\"pass\"},{\"name\":\"rejects an invalid length\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"}]}",
+            "durationMs": 145,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 147,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:21.710Z",
+          "solutionHash": "0abbe2e359e9480e72dcf33cc098a0b7045311ce50d626cf11d7e69cb37ebcf8",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "template-render",
+      "title": "Render a template",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:34.625Z",
+        "lastCheckAt": "2026-12-22T16:41:48.183Z",
+        "wallClockMs": 13558,
+        "checkTimeMs": 239,
+        "verifyDurationMs": 200
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn is_letter(c: String) -> Bool {\n  return (c >= \"A\" and c <= \"Z\") or (c >= \"a\" and c <= \"z\")\n}\n\nfn is_digit(c: String) -> Bool {\n  return c >= \"0\" and c <= \"9\"\n}\n\nfn valid_name(s: String) -> Bool {\n  if s.len == 0 {\n    return false\n  }\n  let first = s[0]\n  if not (is_letter(first) or first == \"_\") {\n    return false\n  }\n  for i in 1..s.len {\n    let c = s[i]\n    if not (is_letter(c) or is_digit(c) or c == \"_\") {\n      return false\n    }\n  }\n  return true\n}\n\nfn find_close(template: String, start: Int) -> Int {\n  let n = template.len\n  let j = start\n  for _ in 0..n {\n    if j + 1 >= n {\n      return -1\n    }\n    if template[j] == \"}\" and template[j + 1] == \"}\" {\n      return j\n    }\n    j = j + 1\n  }\n  return -1\n}\n\nfn render_template(template: String, values: Map<String>) -> String {\n  let out = \"\"\n  let i = 0\n  let n = template.len\n  for _ in 0..n {\n    if i >= n {\n      break\n    }\n    if i + 1 < n and template[i] == \"{\" and template[i + 1] == \"{\" {\n      let close = find_close(template, i + 2)\n      if close < 0 {\n        fail \"invalid template\"\n      }\n      let name = template.slice(i + 2, close)\n      if not valid_name(name) {\n        fail \"invalid template\"\n      }\n      if not values.has(name) {\n        fail \"missing value: \" + name\n      }\n      let v = values.get(name)\n      if v == null {\n        fail \"missing value: \" + name\n      }\n      out = out + v\n      i = close + 2\n    } else {\n      out = out + template[i]\n      i = i + 1\n    }\n  }\n  return out\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"replaces placeholders in one pass\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"keeps other braces as literal text\",\"file\":\"tests/solution.test.kriv\",\"line\":14,\"status\":\"pass\"},{\"name\":\"fails on a missing value\",\"file\":\"tests/solution.test.kriv\",\"line\":23,\"status\":\"pass\"},{\"name\":\"rejects invalid placeholder names\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"},{\"name\":\"rejects an unclosed placeholder\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"}]}",
+            "durationMs": 236,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 239,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:48.183Z",
+          "solutionHash": "5b77a77ead9a5113dca144dce3df93d7202337b7dc87f2d05b4c8826a4220bf8",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"replaces placeholders in one pass\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"keeps other braces as literal text\",\"file\":\"tests/solution.test.kriv\",\"line\":14,\"status\":\"pass\"},{\"name\":\"fails on a missing value\",\"file\":\"tests/solution.test.kriv\",\"line\":23,\"status\":\"pass\"},{\"name\":\"rejects invalid placeholder names\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"},{\"name\":\"rejects an unclosed placeholder\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"}]}",
+            "durationMs": 198,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 200,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:21.857Z",
+          "solutionHash": "5b77a77ead9a5113dca144dce3df93d7202337b7dc87f2d05b4c8826a4220bf8",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "token-bucket",
+      "title": "Token bucket",
+      "difficulty": "medium",
+      "needs": [
+        "time"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:37.381Z",
+        "lastCheckAt": "2026-12-22T16:41:40.322Z",
+        "wallClockMs": 2941,
+        "checkTimeMs": 210,
+        "verifyDurationMs": 173
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type Bucket = { tokens: Int, last_refill_ms: Int }\n\nfn take_token(bucket: Bucket, capacity: Int, refill_per_tick: Int, tick_ms: Int) -> Bool needs { time } {\n  if capacity <= 0 or refill_per_tick <= 0 or tick_ms <= 0 {\n    fail \"invalid bucket\"\n  }\n  let now = time.now_ms()\n  let elapsed = now - bucket.last_refill_ms\n  if elapsed >= tick_ms {\n    let ticks = elapsed / tick_ms\n    bucket.tokens = min(capacity, bucket.tokens + ticks * refill_per_tick)\n    bucket.last_refill_ms = bucket.last_refill_ms + ticks * tick_ms\n  }\n  if bucket.tokens > 0 {\n    bucket.tokens = bucket.tokens - 1\n    return true\n  }\n  return false\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"follows the documented example\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"refills on tick boundaries and caps at capacity\",\"file\":\"tests/solution.test.kriv\",\"line\":29,\"status\":\"pass\"},{\"name\":\"keeps leftover time after a refill\",\"file\":\"tests/solution.test.kriv\",\"line\":49,\"status\":\"pass\"},{\"name\":\"rejects calls when empty without changing state\",\"file\":\"tests/solution.test.kriv\",\"line\":67,\"status\":\"pass\"},{\"name\":\"rejects invalid bucket settings\",\"file\":\"tests/solution.test.kriv\",\"line\":80,\"status\":\"pass\"}]}",
+            "durationMs": 206,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 210,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:40.322Z",
+          "solutionHash": "50198b1c0e58f6553d7fa538f7610c56d22fd52c1f6e907e66a9cd4c0ba6cb5a",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"follows the documented example\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"refills on tick boundaries and caps at capacity\",\"file\":\"tests/solution.test.kriv\",\"line\":29,\"status\":\"pass\"},{\"name\":\"keeps leftover time after a refill\",\"file\":\"tests/solution.test.kriv\",\"line\":49,\"status\":\"pass\"},{\"name\":\"rejects calls when empty without changing state\",\"file\":\"tests/solution.test.kriv\",\"line\":67,\"status\":\"pass\"},{\"name\":\"rejects invalid bucket settings\",\"file\":\"tests/solution.test.kriv\",\"line\":80,\"status\":\"pass\"}]}",
+            "durationMs": 170,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 173,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:22.057Z",
+          "solutionHash": "50198b1c0e58f6553d7fa538f7610c56d22fd52c1f6e907e66a9cd4c0ba6cb5a",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "topological-sort",
+      "title": "Lexicographically smallest topological sort",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:40.323Z",
+        "lastCheckAt": "2026-12-22T16:41:47.124Z",
+        "wallClockMs": 6801,
+        "checkTimeMs": 236,
+        "verifyDurationMs": 193
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "type Edge = { from_node: Int, to_node: Int }\n\nfn topo_sort(n: Int, edges: [Edge]) -> [Int] | Null {\n  if n < 0 {\n    fail \"invalid n\"\n  }\n\n  let indeg: [Int] = []\n  for _ in 0..n {\n    indeg.push(0)\n  }\n  let adj: [[Int]] = []\n  for _ in 0..n {\n    adj.push([])\n  }\n\n  for e in edges {\n    if e.from_node < 0 or e.from_node >= n or e.to_node < 0 or e.to_node >= n {\n      fail \"invalid edge\"\n    }\n    let duplicate = false\n    for v in adj[e.from_node] {\n      if v == e.to_node {\n        duplicate = true\n      }\n    }\n    if not duplicate {\n      adj[e.from_node].push(e.to_node)\n      indeg[e.to_node] = indeg[e.to_node] + 1\n    }\n  }\n\n  let ready: [Int] = []\n  for i in 0..n {\n    if indeg[i] == 0 {\n      ready.push(i)\n    }\n  }\n\n  let result: [Int] = []\n  for _ in 0..n {\n    if ready.len == 0 {\n      return null\n    }\n    let smallest = 0\n    for i in 1..ready.len {\n      if ready[i] < ready[smallest] {\n        smallest = i\n      }\n    }\n    let node = ready.remove(smallest)\n    result.push(node)\n    for v in adj[node] {\n      indeg[v] = indeg[v] - 1\n      if indeg[v] == 0 {\n        ready.push(v)\n      }\n    }\n  }\n\n  return result\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 4
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"orders a simple graph\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"breaks ties by smallest node\",\"file\":\"tests/solution.test.kriv\",\"line\":16,\"status\":\"pass\"},{\"name\":\"ignores duplicate edges\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"},{\"name\":\"returns null on a cycle\",\"file\":\"tests/solution.test.kriv\",\"line\":34,\"status\":\"pass\"},{\"name\":\"handles empty graphs and invalid input\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"}]}",
+            "durationMs": 232,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 236,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:47.124Z",
+          "solutionHash": "3799f36c4882ff98b3a70af95d5ad023b2313589e709d7d601c2bba785649439",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"orders a simple graph\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"breaks ties by smallest node\",\"file\":\"tests/solution.test.kriv\",\"line\":16,\"status\":\"pass\"},{\"name\":\"ignores duplicate edges\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"},{\"name\":\"returns null on a cycle\",\"file\":\"tests/solution.test.kriv\",\"line\":34,\"status\":\"pass\"},{\"name\":\"handles empty graphs and invalid input\",\"file\":\"tests/solution.test.kriv\",\"line\":43,\"status\":\"pass\"}]}",
+            "durationMs": 191,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 193,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:22.230Z",
+          "solutionHash": "3799f36c4882ff98b3a70af95d5ad023b2313589e709d7d601c2bba785649439",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "version-compare",
+      "title": "Compare semantic versions",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:47.124Z",
+        "lastCheckAt": "2026-12-22T16:41:50.581Z",
+        "wallClockMs": 3457,
+        "checkTimeMs": 204,
+        "verifyDurationMs": 175
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn parse_part(part: String) -> Int {\n  if part.len == 0 {\n    fail \"invalid version\"\n  }\n  if part.len > 1 and part[0] == \"0\" {\n    fail \"invalid version\"\n  }\n  for i in 0..part.len {\n    let c = part[i]\n    if c < \"0\" or c > \"9\" {\n      fail \"invalid version\"\n    }\n  }\n  let n = str.parse_int(part)\n  if n == null {\n    fail \"invalid version\"\n  }\n  return n\n}\n\nfn parse_version(v: String) -> [Int] {\n  let parts = v.split(\".\")\n  if parts.len != 3 {\n    fail \"invalid version\"\n  }\n  let result: [Int] = []\n  for p in parts {\n    result.push(parse_part(p))\n  }\n  return result\n}\n\nfn compare_versions(a: String, b: String) -> Int {\n  let x = parse_version(a)\n  let y = parse_version(b)\n  for i in 0..3 {\n    if x[i] < y[i] {\n      return -1\n    }\n    if x[i] > y[i] {\n      return 1\n    }\n  }\n  return 0\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"orders versions by numeric parts\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"returns zero for equal versions\",\"file\":\"tests/solution.test.kriv\",\"line\":12,\"status\":\"pass\"},{\"name\":\"handles large parts without string comparison\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"rejects malformed versions\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"}]}",
+            "durationMs": 201,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 4 tests passed.",
+          "totalDurationMs": 204,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:50.581Z",
+          "solutionHash": "3c19957edc388e6735af2490b853cee8cbceca5331a6c9cb76343afc88c16017",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 1
+          },
+          "tests": {
+            "ran": true,
+            "total": 4,
+            "passed": 4,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"orders versions by numeric parts\",\"file\":\"tests/solution.test.kriv\",\"line\":3,\"status\":\"pass\"},{\"name\":\"returns zero for equal versions\",\"file\":\"tests/solution.test.kriv\",\"line\":12,\"status\":\"pass\"},{\"name\":\"handles large parts without string comparison\",\"file\":\"tests/solution.test.kriv\",\"line\":18,\"status\":\"pass\"},{\"name\":\"rejects malformed versions\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"}]}",
+            "durationMs": 173,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 4 tests passed.",
+          "totalDurationMs": 175,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:22.423Z",
+          "solutionHash": "3c19957edc388e6735af2490b853cee8cbceca5331a6c9cb76343afc88c16017",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "word-count-file",
+      "title": "Count words from a file",
+      "difficulty": "medium",
+      "needs": [
+        "fs"
+      ],
+      "finalPass": true,
+      "fixRounds": 1,
+      "versions": 2,
+      "checks": 2,
+      "firstDraft": {
+        "pass": false,
+        "cause": "compile-error-no-fix",
+        "primaryErrorClass": "KRV-E324",
+        "errorClasses": [
+          "KRV-E324"
+        ]
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "KRV-E324",
+          "errorClasses": [
+            "KRV-E324"
+          ],
+          "fixSuccess": true,
+          "resultPass": true,
+          "resultCause": null,
+          "resultErrorClasses": [],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:48.184Z",
+        "lastCheckAt": "2026-12-22T16:41:59.446Z",
+        "wallClockMs": 11262,
+        "checkTimeMs": 232,
+        "verifyDurationMs": 186
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn is_word_char(c: String) -> Bool {\n  return (c >= \"A\" and c <= \"Z\") or (c >= \"a\" and c <= \"z\") or (c >= \"0\" and c <= \"9\")\n}\n\nfn ascii_lower(c: String) -> String {\n  if c >= \"A\" and c <= \"Z\" {\n    return c.to_lower()\n  }\n  return c\n}\n\nfn add_word(counts: Map<Int>, word: String) {\n  if word.len == 0 {\n    return\n  }\n  let old = counts.get(word)\n  if old == null {\n    counts.set(word, 1)\n  } else {\n    counts.set(word, old + 1)\n  }\n}\n\nfn write_word_counts(input_path: String, output_path: String) -> Map<Int> needs { fs } {\n  let text = fs.read_text(input_path)\n  if text == null {\n    fail \"file not found\"\n  }\n  let counts: Map<Int> = {}\n  let word = \"\"\n  for i in 0..text.len {\n    let c = text[i]\n    if is_word_char(c) {\n      word = word + ascii_lower(c)\n    } else {\n      add_word(counts, word)\n      word = \"\"\n    }\n  }\n  add_word(counts, word)\n  let keys = counts.keys()\n  keys.sort()\n  let result: Map<Int> = {}\n  let lines: [String] = []\n  for k in keys {\n    let n = counts.get(k)\n    if n == null {\n      fail \"missing count\"\n    }\n    result.set(k, n)\n    lines.push(k + \": \" + str.from_int(n))\n  }\n  let output = \"\"\n  if lines.len > 0 {\n    output = lines.join(\"\\n\") + \"\\n\"\n  }\n  fs.write_text(output_path, output)\n  return result\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "KRV-E324",
+          "errorClasses": [
+            "KRV-E324"
+          ],
+          "compile": {
+            "ok": false,
+            "errors": [
+              {
+                "code": "KRV-E324",
+                "file": "src/solution.kriv",
+                "line": 49,
+                "column": 19,
+                "message": "n is nullable here; Int is needed",
+                "fixState": "no-fix"
+              },
+              {
+                "code": "KRV-E324",
+                "file": "src/solution.kriv",
+                "line": 50,
+                "column": 40,
+                "message": "n is nullable here; Int is needed",
+                "fixState": "no-fix"
+              }
+            ],
+            "rawOutput": "[{\"code\":\"KRV-E324\",\"file\":\"src/solution.kriv\",\"line\":49,\"column\":19,\"state\":\"no-fix\",\"message\":\"n is nullable here; Int is needed\",\"found\":\"n\",\"needed\":\"Int\"},{\"code\":\"KRV-E324\",\"file\":\"src/solution.kriv\",\"line\":50,\"column\":40,\"state\":\"no-fix\",\"message\":\"n is nullable here; Int is needed\",\"found\":\"n\",\"needed\":\"Int\"}]",
+            "durationMs": 3
+          },
+          "tests": {
+            "ran": false,
+            "total": 0,
+            "passed": 0,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "",
+            "durationMs": 0,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - compile error without fix (2 errors)\n  1. src/solution.kriv:49:19 [KRV-E324] n is nullable here; Int is needed\n     state: no-fix\n  2. src/solution.kriv:50:40 [KRV-E324] n is nullable here; Int is needed\n     state: no-fix\nFix the compile errors and run ./check.sh again.",
+          "totalDurationMs": 3,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:55.674Z",
+          "solutionHash": "544c14ad3d9db0b49081423d59ccb8a216c2b1913de3192204540b8703877338",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"counts words case-insensitively and writes sorted lines\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"uses letters and digits as word characters\",\"file\":\"tests/solution.test.kriv\",\"line\":24,\"status\":\"pass\"},{\"name\":\"handles empty input and writes an empty file\",\"file\":\"tests/solution.test.kriv\",\"line\":37,\"status\":\"pass\"},{\"name\":\"writes sorted keys and returns them in order\",\"file\":\"tests/solution.test.kriv\",\"line\":58,\"status\":\"pass\"},{\"name\":\"rejects a missing input without writing\",\"file\":\"tests/solution.test.kriv\",\"line\":71,\"status\":\"pass\"}]}",
+            "durationMs": 226,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 229,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:41:59.446Z",
+          "solutionHash": "a267077ea0196363c120e6fc46e929e3efe37ebbfe86129a31b52993ee92275c",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"counts words case-insensitively and writes sorted lines\",\"file\":\"tests/solution.test.kriv\",\"line\":11,\"status\":\"pass\"},{\"name\":\"uses letters and digits as word characters\",\"file\":\"tests/solution.test.kriv\",\"line\":24,\"status\":\"pass\"},{\"name\":\"handles empty input and writes an empty file\",\"file\":\"tests/solution.test.kriv\",\"line\":37,\"status\":\"pass\"},{\"name\":\"writes sorted keys and returns them in order\",\"file\":\"tests/solution.test.kriv\",\"line\":58,\"status\":\"pass\"},{\"name\":\"rejects a missing input without writing\",\"file\":\"tests/solution.test.kriv\",\"line\":71,\"status\":\"pass\"}]}",
+            "durationMs": 184,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: PASS - all 5 tests passed.",
+          "totalDurationMs": 186,
+          "checkNumber": 3,
+          "at": "2026-12-22T16:42:22.598Z",
+          "solutionHash": "a267077ea0196363c120e6fc46e929e3efe37ebbfe86129a31b52993ee92275c",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "word-wrap",
+      "title": "Wrap words to a line width",
+      "difficulty": "medium",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-22T16:41:50.581Z",
+        "lastCheckAt": "2026-12-22T16:41:56.385Z",
+        "wallClockMs": 5804,
+        "checkTimeMs": 186,
+        "verifyDurationMs": 163
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.kriv",
+          "content": "fn wrap_text(text: String, width: Int) -> [String] {\n  if width <= 0 {\n    fail \"invalid width\"\n  }\n  let words: [String] = []\n  let current = \"\"\n  for i in 0..text.len {\n    let c = text[i]\n    if c == \" \" or c == \"\\t\" or c == \"\\n\" or c == \"\\r\" {\n      if current != \"\" {\n        words.push(current)\n        current = \"\"\n      }\n    } else {\n      current = current + c\n    }\n  }\n  if current != \"\" {\n    words.push(current)\n  }\n  let lines: [String] = []\n  let parts: [String] = []\n  for word in words {\n    if parts.len == 0 {\n      parts.push(word)\n    } else {\n      let total = 0\n      for p in parts {\n        total = total + p.len\n      }\n      if total + parts.len + word.len <= width {\n        parts.push(word)\n      } else {\n        lines.push(parts.join(\" \"))\n        parts = [word]\n      }\n    }\n  }\n  if parts.len > 0 {\n    lines.push(parts.join(\" \"))\n  }\n  return lines\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns no lines for empty text\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"wraps greedily at word boundaries\",\"file\":\"tests/solution.test.kriv\",\"line\":13,\"status\":\"pass\"},{\"name\":\"keeps long words on their own line\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"handles exact width and repeated spaces\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"},{\"name\":\"rejects a non-positive width\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"}]}",
+            "durationMs": 184,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 5 tests passed.",
+          "totalDurationMs": 186,
+          "checkNumber": 1,
+          "at": "2026-12-22T16:41:56.385Z",
+          "solutionHash": "a034f27b80bb4c12c6511ae0f2474e9cb96b3f3414099b9834ad94a29fa8166a",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "[]",
+            "durationMs": 2
+          },
+          "tests": {
+            "ran": true,
+            "total": 5,
+            "passed": 5,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "{\"ok\":true,\"tests\":[{\"name\":\"returns no lines for empty text\",\"file\":\"tests/solution.test.kriv\",\"line\":7,\"status\":\"pass\"},{\"name\":\"wraps greedily at word boundaries\",\"file\":\"tests/solution.test.kriv\",\"line\":13,\"status\":\"pass\"},{\"name\":\"keeps long words on their own line\",\"file\":\"tests/solution.test.kriv\",\"line\":19,\"status\":\"pass\"},{\"name\":\"handles exact width and repeated spaces\",\"file\":\"tests/solution.test.kriv\",\"line\":25,\"status\":\"pass\"},{\"name\":\"rejects a non-positive width\",\"file\":\"tests/solution.test.kriv\",\"line\":31,\"status\":\"pass\"}]}",
+            "durationMs": 161,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 5 tests passed.",
+          "totalDurationMs": 163,
+          "checkNumber": 2,
+          "at": "2026-12-22T16:42:22.784Z",
+          "solutionHash": "a034f27b80bb4c12c6511ae0f2474e9cb96b3f3414099b9834ad94a29fa8166a",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    }
+  ]
+}

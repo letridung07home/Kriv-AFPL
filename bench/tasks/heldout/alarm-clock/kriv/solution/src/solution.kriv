@@ -1,0 +1,58 @@
+fn is_digits(text: String) -> Bool {
+  let digits = "0123456789"
+  for i in 0..text.len {
+    if not digits.contains(text[i]) {
+      return false
+    }
+  }
+  return true
+}
+
+fn parse_alarm(alarm: String) -> Int {
+  if alarm.len != 5 {
+    fail "invalid alarm"
+  }
+  if alarm[2] != ":" {
+    fail "invalid alarm"
+  }
+  let hh_text = alarm.slice(0, 2)
+  let mm_text = alarm.slice(3, 5)
+  if not is_digits(hh_text) or not is_digits(mm_text) {
+    fail "invalid alarm"
+  }
+  let hh = str.parse_int(hh_text)
+  let mm = str.parse_int(mm_text)
+  if hh == null {
+    fail "invalid alarm"
+  }
+  if mm == null {
+    fail "invalid alarm"
+  }
+  if hh > 23 or mm > 59 {
+    fail "invalid alarm"
+  }
+  return hh * 60 + mm
+}
+
+fn ms_until_next_alarm(alarms: [String]) -> Int | Null needs { time } {
+  if alarms.len == 0 {
+    return null
+  }
+  let day_ms = 86400000
+  let tod = time.now_ms() % day_ms
+  if tod < 0 {
+    tod = tod + day_ms
+  }
+  let best: Int | Null = null
+  for alarm in alarms {
+    let candidate = parse_alarm(alarm) * 60000
+    let wait = candidate - tod
+    if candidate <= tod {
+      wait = candidate + day_ms - tod
+    }
+    if best == null or wait < best {
+      best = wait
+    }
+  }
+  return best
+}

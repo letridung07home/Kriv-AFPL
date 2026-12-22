@@ -1,0 +1,105 @@
+import { Item, fetch_all_items } from "../src/solution.kriv"
+
+fn start_url() -> String {
+  return "https://api.example.test/items?page=1"
+}
+
+fn next_url() -> String {
+  return "https://api.example.test/items?page=2"
+}
+
+test "fetches a single page" {
+  fake.http("GET", start_url(), 200, "{\"items\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"extra\":true},{\"id\":\"b2\",\"name\":\"Beta\"}],\"next\":null}")
+  let items = fetch_all_items(start_url())
+  expect items == [Item { id: "a1", name: "Alpha" }, Item { id: "b2", name: "Beta" }]
+  let requests = fake.requests()
+  expect requests.len == 1
+  expect requests[0].url == start_url()
+}
+
+test "follows next links and keeps item order" {
+  fake.http("GET", start_url(), 200, "{\"items\":[{\"id\":\"i1\",\"name\":\"One\"}],\"next\":\"https://api.example.test/items?page=2\"}")
+  fake.http("GET", next_url(), 200, "{\"items\":[{\"id\":\"i2\",\"name\":\"Two\"},{\"id\":\"i3\",\"name\":\"Three\"}],\"next\":null}")
+  let items = fetch_all_items(start_url())
+  expect items == [Item { id: "i1", name: "One" }, Item { id: "i2", name: "Two" }, Item { id: "i3", name: "Three" }]
+  let requests = fake.requests()
+  expect requests.len == 2
+  expect requests[0].url == start_url()
+  expect requests[1].url == next_url()
+}
+
+test "sends the accept header on every request" {
+  fake.http("GET", start_url(), 200, "{\"items\":[{\"id\":\"i1\",\"name\":\"One\"}],\"next\":\"https://api.example.test/items?page=2\"}")
+  fake.http("GET", next_url(), 200, "{\"items\":[],\"next\":null}")
+  fetch_all_items(start_url())
+  let requests = fake.requests()
+  expect requests.len == 2
+  let expected: Map<String> = { "accept": "application/json" }
+  let req0 = requests[0]
+  expect req0.method == "GET"
+  expect req0.headers == expected
+  expect req0.body == null
+  let req1 = requests[1]
+  expect req1.method == "GET"
+  expect req1.headers == expected
+  expect req1.body == null
+}
+
+test "rejects non-200 responses" {
+  fake.http("GET", start_url(), 201, "{\"items\":[],\"next\":null}")
+  fake.http("GET", start_url(), 204, "{\"items\":[],\"next\":null}")
+  fake.http("GET", start_url(), 404, "{\"items\":[],\"next\":null}")
+  fake.http("GET", start_url(), 500, "{\"items\":[],\"next\":null}")
+  expect_fail fetch_all_items(start_url()), "http 201"
+  expect_fail fetch_all_items(start_url()), "http 204"
+  expect_fail fetch_all_items(start_url()), "http 404"
+  expect_fail fetch_all_items(start_url()), "http 500"
+  expect fake.requests().len == 4
+}
+
+test "rejects invalid JSON or page shapes" {
+  let bodies = ["not json", "null", "[]", "{}", "{\"items\":[],\"next\":7}", "{\"items\":\"x\",\"next\":null}", "{\"items\":[null],\"next\":null}", "{\"items\":[{\"id\":1,\"name\":\"x\"}],\"next\":null}", "{\"items\":[{\"id\":\"a\"}],\"next\":null}", "{\"items\":[{\"id\":\"a\",\"name\":null}],\"next\":null}", "{\"next\":null}", "{\"items\":[]}"]
+  for body in bodies {
+    fake.http("GET", start_url(), 200, body)
+  }
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect fake.requests().len == bodies.len
+}
+
+test "rejects an empty next URL" {
+  fake.http("GET", start_url(), 200, "{\"items\":[],\"next\":\"\"}")
+  expect_fail fetch_all_items(start_url()), "invalid page"
+  expect fake.requests().len == 1
+}
+
+test "allows exactly 100 pages" {
+  for i in 1..101 {
+    let next_part = "\"https://api.example.test/items?page=1\""
+    if i == 100 {
+      next_part = "null"
+    }
+    fake.http("GET", start_url(), 200, "{\"items\":[{\"id\":\"p" + str.from_int(i) + "\",\"name\":\"Page\"}],\"next\":" + next_part + "}")
+  }
+  let items = fetch_all_items(start_url())
+  expect items.len == 100
+  expect items[0].id == "p1"
+  expect items[99].id == "p100"
+  expect fake.requests().len == 100
+}
+
+test "rejects a 101st page" {
+  fake.http("GET", start_url(), 200, "{\"items\":[{\"id\":\"p\",\"name\":\"Page\"}],\"next\":\"https://api.example.test/items?page=1\"}")
+  expect_fail fetch_all_items(start_url()), "too many pages"
+  expect fake.requests().len == 100
+}

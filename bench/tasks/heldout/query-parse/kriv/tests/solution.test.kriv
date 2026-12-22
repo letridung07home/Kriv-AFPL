@@ -1,0 +1,48 @@
+import { parse_query } from "../src/solution.kriv"
+
+test "parses pairs with and without a leading question mark" {
+  let expected: Map<String> = { "a": "1", "b": "two" }
+  expect parse_query("?a=1&b=two") == expected
+  expect parse_query("a=1&b=two") == expected
+  let empty: Map<String> = {}
+  expect parse_query("") == empty
+  expect parse_query("?") == empty
+}
+
+test "decodes percent escapes and plus signs" {
+  let mixed: Map<String> = { "q": "hello world", "tag": "a&b" }
+  expect parse_query("q=hello+world&tag=a%26b") == mixed
+  let space: Map<String> = { "a": " " }
+  expect parse_query("a=%20") == space
+  let symbols: Map<String> = { "a": "~", "b": "%" }
+  expect parse_query("a=%7E&b=%25") == symbols
+  let key: Map<String> = { "hello world": "a=b" }
+  expect parse_query("hello%20world=a%3Db") == key
+  let plus: Map<String> = { "a": "+ c" }
+  expect parse_query("a=%2b+c") == plus
+}
+
+test "treats a segment without equals as an empty value" {
+  let expected: Map<String> = { "flag": "", "x": "" }
+  expect parse_query("flag&x=") == expected
+  let skipped: Map<String> = { "a": "1", "b": "2" }
+  expect parse_query("a=1&&b=2&") == skipped
+  let empty_key: Map<String> = { "": "1" }
+  expect parse_query("=1") == empty_key
+}
+
+test "keeps the last value for duplicate keys" {
+  let expected: Map<String> = { "a": "2", "b": "3" }
+  expect parse_query("a=1&b=3&a=2") == expected
+  expect parse_query("a=1&a=2").keys() == ["a"]
+}
+
+test "rejects invalid percent escapes" {
+  expect_fail parse_query("a=%ZZ"), "invalid encoding"
+  expect_fail parse_query("a=%2"), "invalid encoding"
+  expect_fail parse_query("a=%"), "invalid encoding"
+  expect_fail parse_query("a=%00"), "invalid encoding"
+  expect_fail parse_query("a=%1F"), "invalid encoding"
+  expect_fail parse_query("a=%7F"), "invalid encoding"
+  expect_fail parse_query("%G0=1"), "invalid encoding"
+}
