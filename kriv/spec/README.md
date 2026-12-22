@@ -10,7 +10,7 @@ Paths in `reference.md` that start with `spec/` are relative to the `kriv/` fold
 | [stdlib.md](stdlib.md) | One-line stdlib signatures and rules (M2 generates this list from compiler tables; `kriv spec` prints it after the reference). |
 | [errors.md](errors.md) | The error catalog: compile errors (`KRV-Exxx`), runtime failures (`KRV-Rxxx`) and test failures (`KRV-Txxx`), each with a `fix` or `no-fix` state and a reason. M4 added `KRV-E337`..`KRV-E342`. |
 | [no-fix.md](no-fix.md) | The visible no-fix list, generated from `errors.md`: every compile class without a safe patch and its stored reason (55 at M4). `kriv spec` prints the same list. |
-| [m0-errors.md](m0-errors.md) | The error list for the top error classes from the M0 TypeScript baseline, in cost order, and how Kriv answers each. |
+| [m0-errors.md](m0-errors.md) | The error list for the error classes from the kept TypeScript baseline (`hy4-flash`, no thinking), in cost order, and how Kriv answers each. |
 | [repairs/](repairs/README.md) | 19 broken programs with their exact error data and one-patch repairs; every `fix` class has at least one fixture. |
 | [verify.mjs](verify.mjs) | Checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, all 19 repairs (patches, messages, fix-class coverage), docs numbers and links. |
 
