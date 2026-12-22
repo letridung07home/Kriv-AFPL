@@ -12,7 +12,7 @@ Paths in `reference.md` that start with `spec/` are relative to the `kriv/` fold
 | [no-fix.md](no-fix.md) | The visible no-fix list, generated from `errors.md`: every compile class without a safe patch and its stored reason (55 at M4; 56 after `KRV-E344`). `kriv spec` prints the same list. |
 | [m0-errors.md](m0-errors.md) | The error list for the error classes from the kept TypeScript baseline (`hy4-flash`, no thinking), in cost order, and how Kriv answers each. |
 | [repairs/](repairs/README.md) | 19 broken programs with their exact error data and one-patch repairs; every `fix` class has at least one fixture. |
-| [verify.mjs](verify.mjs) | Checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, all 19 repairs (patches, messages, fix-class coverage), docs numbers and links. |
+| [verify.mjs](verify.mjs) | Checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, all 19 repairs (patches, messages, fix-class coverage), docs numbers, summary counts, links, and anchors. |
 
 ## Run the checks
 
@@ -20,7 +20,7 @@ Paths in `reference.md` that start with `spec/` are relative to the `kriv/` fold
 node kriv/spec/verify.mjs
 ```
 
-No dependencies. The script exits 0 when every check passes.
+No dependencies. The script exits 0 when every check passes. CI runs it on pushes and pull requests ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)).
 
 ## Token budget
 

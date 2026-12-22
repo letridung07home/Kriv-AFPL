@@ -48,7 +48,7 @@ The no-fix run removes the offered fix patch from compile feedback (`--no-fix`),
 
 ## Commands
 
-From the repo root:
+Needed tools: Node.js 24 or newer, Rust (`cargo`, `rustc`), and a C compiler (`cc`). From the repo root:
 
 ```bash
 node kriv/spec/verify.mjs
@@ -86,6 +86,9 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 
 | Path | Role |
 | --- | --- |
+| `AGENTS.md` | Agent entry point: reading order by change type, guardrails, and links to the owner docs. |
+| `.github/workflows/spec.yml` | CI on every push and pull request: spec, fixture, count, link, and anchor checks. |
+| `.github/workflows/ci.yml` | CI on changes to `kriv/`, `bench/`, and workflows: Rust tests and release build, `kriv spec` check, harness tests and typecheck, task validation. |
 | `kriv/compiler/src/parser.rs` | Parser and syntax errors (E0xx). |
 | `kriv/compiler/src/checker/` | Names, types, calls, conditions, statements, and needs checks. |
 | `kriv/compiler/src/fixer.rs` | Applies one-patch edits from errors to source files. |
@@ -94,7 +97,7 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | `kriv/spec/errors.md` | Source of truth for every error code and reason. |
 | `kriv/spec/repairs/` | Broken and fixed programs with exact `error.json` data. |
 | `kriv/compiler/tests/` | Integration tests (`m2.rs`, `m3.rs`, `m4.rs`) and fixture runner. |
-| `kriv/spec/verify.mjs` | Spec, fixture, doc number, and link checks. |
+| `kriv/spec/verify.mjs` | Spec, fixture, doc number, summary count, link, and anchor checks. |
 | `bench/tasks/` | Dev and held-out task files for TypeScript and Kriv. |
 | `bench/results/` | Kept baseline reports and JSON. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs. |

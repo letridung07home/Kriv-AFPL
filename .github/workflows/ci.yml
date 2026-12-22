@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "kriv/**"
+      - "bench/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "kriv/**"
+      - "bench/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Rust and harness checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: bench/package-lock.json
+
+      - name: Rust tests
+        run: cargo test --workspace --manifest-path kriv/Cargo.toml --offline
+
+      - name: Build the release compiler
+        run: cargo build --release --offline --manifest-path kriv/Cargo.toml
+
+      - name: Spec checks (with the built compiler)
+        run: node kriv/spec/verify.mjs
+
+      - name: Install benchmark dependencies
+        working-directory: bench
+        run: npm ci
+
+      - name: Harness tests
+        working-directory: bench
+        run: npm test
+
+      - name: Harness type check
+        working-directory: bench
+        run: npm run typecheck
+
+      - name: Validate dev tasks (TypeScript)
+        working-directory: bench
+        run: node cli.ts validate --suite dev
+
+      - name: Validate dev tasks (Kriv)
+        working-directory: bench
+        run: node cli.ts validate --suite dev --lang kriv
+
+      - name: Validate held-out tasks (TypeScript)
+        working-directory: bench
+        run: node cli.ts validate --suite heldout
+
+      - name: Validate held-out tasks (Kriv)
+        working-directory: bench
+        run: node cli.ts validate --suite heldout --lang kriv

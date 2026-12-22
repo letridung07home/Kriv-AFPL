@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-22 — Add agent guide, CI, and stronger doc checks
+
+- **Goal:** improve how AI agents work in the repo: one root entry point, automatic checks, and earlier feedback on stale docs.
+- **Done:** added [AGENTS.md](../../AGENTS.md) as a short router (reading order by change type, guardrails, links to owners); added [.github/workflows/spec.yml](../../.github/workflows/spec.yml) (spec, count, link, and anchor checks on every push and PR) and [.github/workflows/ci.yml](../../.github/workflows/ci.yml) (Rust tests and release build, `kriv spec` check, harness tests and typecheck, Kriv and TypeScript task validation on changes to `kriv/`, `bench/`, and workflows); extended `kriv/spec/verify.mjs` to check link anchors (with underscore and duplicate-heading slugs), link `AGENTS.md`, and check summary counts in README, kriv/spec/README, and context; recorded agent needs and open gaps in the [development guide](../development/README.md#agent-development-needs); updated the root README, development guide, workflow, checklists, progress-log template wording, context file map, spec README, and progress README; changed the stale verify check count in `docs/m1-decisions.md` to "passes every check".
+- **Checks:** `node kriv/spec/verify.mjs` passed 22/22; `cd bench && npm test` passed 20 with 1 skipped (no built kriv binary); `git diff --check` clean. `cargo` is not installed here, so the Rust tests, release build, and task validation were not run; CI runs them.
+- **Decision:** keep AGENTS.md as the entry router and the owner docs as the single source of rules and commands; keep count and anchor checks in `verify.mjs` so drift fails early.
+- **Next:** unchanged: reassess E319 (`KRV-E345`) or inspect the remaining top classes; run the 25 dev tasks after each fix. Open agent gaps: dev-set runs need hosted model secrets, and no single local command runs every check.
+
 ## 2026-12-22 — Add an archive folder for old plans
 
 - **Goal:** add a clear folder and index for finished, replaced, or rejected plans so current plans stay focused.

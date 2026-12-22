@@ -78,6 +78,8 @@ KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
 
 Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). Keep the report pair (`<name>.md` and `<name>.json`) in `bench/results/`.
 
+If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
+
 Compare the new report with the current baseline before deciding:
 
 - Read numbers from the JSON report. Do not copy or edit report numbers by hand.
@@ -113,6 +115,8 @@ Before commit:
 3. Confirm the change matches the request exactly: paths, names, formats, counts, and report links.
 4. For a large or risky change, run one independent audit after the edits. Fix the gaps that matter, then rerun the checks. Do not loop on audits.
 5. Check that no secret, token, API key, or raw run directory is staged.
+
+After you push, CI runs the spec checks on every branch ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)) and the Rust and harness checks on code paths ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)). Fix any failure before merge.
 
 ## 6. Commit, push, and open a PR
 

@@ -12,7 +12,7 @@ Add a new entry at the top of [progress-log.md](../progress/progress-log.md), un
 - **Goal:** <one sentence>
 - **Done:** <files, code, tests, docs, and reports added or changed>
 - **Checks:** <commands and results>
-- **Dev run at the M5 setting:** <one-try, final pass, first draft, mean rounds, target class result, new failures and recoveries> (omit if no run)
+- **Dev run at the M5 setting:** <one-try, final pass, first draft, mean rounds, target class result, new failures and recoveries; if blocked, say why and give the exact command> (omit if no run)
 - **Decision:** <keep, reject, or docs-only; held-out status; caveats>
 - **Next:** <the next target or action>
 ```
