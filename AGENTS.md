@@ -25,7 +25,7 @@ Read only the files for your change:
 ## Guardrails
 
 - The rules for targets, safe fixes, no-fix classes, fixtures, generated files, and the benchmark setting live in [context.md](docs/progress/context.md): [Frozen v0 language](docs/progress/context.md#frozen-v0-language), [Benchmark setting](docs/progress/context.md#benchmark-setting), [Rules for new fixes](docs/progress/context.md#rules-for-new-fixes). Read them before you scope a change.
-- Run the checks for your change type from [checklists.md](docs/development/checklists.md#when-to-run-which-check). Tool commands are in [context.md](docs/progress/context.md#commands). CI ([spec.yml](.github/workflows/spec.yml), [ci.yml](.github/workflows/ci.yml)) runs the same repo checks.
+- Run every required local repo check with `node check.mjs`; prerequisites and the step list are in [context.md](docs/progress/context.md#commands). For a faster focused loop while editing, run the checks for your change type from [checklists.md](docs/development/checklists.md#when-to-run-which-check). CI ([spec.yml](.github/workflows/spec.yml), [ci.yml](.github/workflows/ci.yml)) runs the same repo checks.
 - Keep secrets and raw runs out of git: raw workspaces stay in `bench/runs/`, report pairs in `bench/results/`, and no API key goes in a file or commit. A dev-set run needs `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` from the environment or project secrets.
 - If a check or dev run cannot be made (missing `cargo`, API key, or another prerequisite), do the local checks you can, say exactly what you could not run, and give the exact command from [workflow.md](docs/development/workflow.md#4-run-and-judge-the-dev-set). Do not add a placeholder report or a guessed number. A local check is not a dev result.
 - Branch policy and the PR flow are in [workflow.md](docs/development/workflow.md#6-commit-push-and-open-a-pr): fresh branch from `main`, a docs-only change in its own PR, rejected experiments on `experiment/<name>`.
@@ -33,7 +33,7 @@ Read only the files for your change:
 
 ## Before you finish
 
-- Run the checks for your change type from [checklists.md](docs/development/checklists.md#when-to-run-which-check), then `git diff --check`.
+- Run `node check.mjs` from the repository root. It runs every required repo check in order, including the whitespace check.
 - Update the records: [progress-log.md](docs/progress/progress-log.md), [docs/progress/README.md](docs/progress/README.md), [dev-results.md](docs/progress/dev-results.md) (if a run happened), and [patch-plan.md](docs/progress/patch-plan.md) (if the active plan changed). Follow [Ready to ship](docs/development/checklists.md#ready-to-ship).
 - Confirm the change matches the request: paths, names, formats, counts, and links.
 - Do not claim a check passed if you did not run it.

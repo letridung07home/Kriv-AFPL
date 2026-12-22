@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-22 — Add one local check command
+
+- **Goal:** give AI agents one local command that runs every required repo check, so they do not pick commands from checklist rows. This closes the open gap in the previous entry.
+- **Done:** added root `check.mjs`; it checks Node.js 24+ and the required tools (`git`, `cargo`, `rustc`, `npm`, and `cc` or `KRIV_CC`), then runs in order and stops at the first failure: `git diff HEAD --check`, Rust workspace tests, release compiler build, `node kriv/spec/verify.mjs`, `npm ci` in `bench/` when dependencies are missing, harness tests, harness typecheck, and Kriv and TypeScript task validation for the dev and held-out sets. `.github/workflows/ci.yml` now runs `node check.mjs` instead of repeating its steps (and triggers on `check.mjs` changes). Updated AGENTS.md, README, workflow, checklists, development README agent needs, context commands and file map, and progress README.
+- **Checks:** `node --check check.mjs` passed. `node check.mjs` stopped at the tool check here and named the missing tools (`cargo`, `rustc`). With temporary fake `cargo` and `rustc` wrappers and `bench/node_modules` installed, `node check.mjs` passed steps 1-7 (whitespace, Rust commands with the wrappers, spec checks 22/22, harness tests 20 pass and 1 skipped, typecheck, TypeScript dev validation 25/25) and stopped at step 8 with `KRIV-BIN` because no real compiler binary exists. `node kriv/spec/verify.mjs` passed 22/22; `git diff --check` clean. `cargo` is not installed here, so the real Rust tests, release build, and Kriv task validation were not run; CI runs `node check.mjs` on code changes.
+- **Decision:** keep `node check.mjs` as the single full local check command and the CI owner for code paths; use the checklist rows for a focused loop while editing.
+- **Next:** unchanged: reassess E319 (`KRV-E345`) or inspect the remaining top classes; run the 25 dev tasks after each fix.
+
 ## 2026-12-22 — Add agent guide, CI, and stronger doc checks
 
 - **Goal:** improve how AI agents work in the repo: one root entry point, automatic checks, and earlier feedback on stale docs.
