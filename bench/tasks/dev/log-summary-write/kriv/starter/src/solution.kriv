@@ -1,0 +1,4 @@
+fn summarize_log(input_path: String, output_path: String) -> Map<Int> {
+  let summary: Map<Int> = { "INFO": 0, "WARN": 0, "ERROR": 0 }
+  return summary
+}

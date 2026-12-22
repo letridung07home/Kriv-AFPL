@@ -1,0 +1,205 @@
+type EvalResult = Ok { value: Int } | Err(String)
+
+type Tok = Num(Int) | Sym(String)
+
+type Expr = Num { value: Int } | Bin { op: String, left: Expr, right: Expr }
+
+type Parser = { tokens: [Tok], pos: Int }
+
+type EvalOutcome = { value: Int, div_zero: Bool }
+
+fn is_digit(ch: String) -> Bool {
+  return "0123456789".contains(ch)
+}
+
+fn tokenize(input: String) -> [Tok] | Null {
+  let tokens: [Tok] = []
+  let i = 0
+  let n = input.len
+  let bad = false
+  for _ in 0..n + 1 {
+    if i >= n or bad {
+      break
+    }
+    let ch = input[i]
+    if ch == " " or ch == "\t" or ch == "\n" or ch == "\r" {
+      i = i + 1
+      continue
+    }
+    if is_digit(ch) {
+      let start = i
+      for _ in 0..n + 1 {
+        if i >= n or not is_digit(input[i]) {
+          break
+        }
+        i = i + 1
+      }
+      let value = str.parse_int(input.slice(start, i))
+      if value == null {
+        bad = true
+        break
+      }
+      tokens.push(Tok.Num(value))
+      continue
+    }
+    if ch == "+" or ch == "-" or ch == "*" or ch == "/" or ch == "(" or ch == ")" {
+      tokens.push(Tok.Sym(ch))
+      i = i + 1
+      continue
+    }
+    bad = true
+  }
+  if bad {
+    return null
+  }
+  return tokens
+}
+
+fn peek(p: Parser) -> Tok | Null {
+  if p.pos >= p.tokens.len {
+    return null
+  }
+  return p.tokens[p.pos]
+}
+
+fn tok_num(t: Tok) -> Int {
+  return match t {
+    Tok.Num(value) => value,
+    Tok.Sym(_) => -1,
+  }
+}
+
+fn tok_sym(t: Tok) -> String {
+  return match t {
+    Tok.Num(_) => "",
+    Tok.Sym(sym) => sym,
+  }
+}
+
+fn parse_expr(p: Parser) -> Expr | Null {
+  let left = parse_term(p)
+  if left == null {
+    return null
+  }
+  let node = left
+  for _ in 0..p.tokens.len + 1 {
+    let token = peek(p)
+    if token == null {
+      break
+    }
+    let sym = tok_sym(token)
+    if sym != "+" and sym != "-" {
+      break
+    }
+    p.pos = p.pos + 1
+    let right = parse_term(p)
+    if right == null {
+      return null
+    }
+    node = Expr.Bin { op: sym, left: node, right: right }
+  }
+  return node
+}
+
+fn parse_term(p: Parser) -> Expr | Null {
+  let left = parse_factor(p)
+  if left == null {
+    return null
+  }
+  let node = left
+  for _ in 0..p.tokens.len + 1 {
+    let token = peek(p)
+    if token == null {
+      break
+    }
+    let sym = tok_sym(token)
+    if sym != "*" and sym != "/" {
+      break
+    }
+    p.pos = p.pos + 1
+    let right = parse_factor(p)
+    if right == null {
+      return null
+    }
+    node = Expr.Bin { op: sym, left: node, right: right }
+  }
+  return node
+}
+
+fn parse_factor(p: Parser) -> Expr | Null {
+  let token = peek(p)
+  if token == null {
+    return null
+  }
+  let value = tok_num(token)
+  if value >= 0 {
+    p.pos = p.pos + 1
+    return Expr.Num { value: value }
+  }
+  if tok_sym(token) == "(" {
+    p.pos = p.pos + 1
+    let inner = parse_expr(p)
+    if inner == null {
+      return null
+    }
+    let closing = peek(p)
+    if closing == null {
+      return null
+    }
+    if tok_sym(closing) != ")" {
+      return null
+    }
+    p.pos = p.pos + 1
+    return inner
+  }
+  return null
+}
+
+fn evaluate(node: Expr) -> EvalOutcome {
+  return match node {
+    Expr.Num { value } => EvalOutcome { value: value, div_zero: false },
+    Expr.Bin { op, left, right } => eval_bin(op, left, right),
+  }
+}
+
+fn eval_bin(op: String, left: Expr, right: Expr) -> EvalOutcome {
+  let l = evaluate(left)
+  let r = evaluate(right)
+  let div_zero = l.div_zero or r.div_zero
+  if op == "+" {
+    return EvalOutcome { value: l.value + r.value, div_zero: div_zero }
+  }
+  if op == "-" {
+    return EvalOutcome { value: l.value - r.value, div_zero: div_zero }
+  }
+  if op == "*" {
+    return EvalOutcome { value: l.value * r.value, div_zero: div_zero }
+  }
+  if r.value == 0 {
+    return EvalOutcome { value: 0, div_zero: true }
+  }
+  return EvalOutcome { value: l.value / r.value, div_zero: div_zero }
+}
+
+fn eval_expr(input: String) -> EvalResult {
+  let tokens = tokenize(input)
+  if tokens == null {
+    return EvalResult.Err("syntax")
+  }
+  if tokens.len == 0 {
+    return EvalResult.Err("syntax")
+  }
+  let parser = Parser { tokens: tokens, pos: 0 }
+  let tree = parse_expr(parser)
+  if tree == null {
+    return EvalResult.Err("syntax")
+  }
+  if parser.pos != tokens.len {
+    return EvalResult.Err("syntax")
+  }
+  let result = evaluate(tree)
+  if result.div_zero {
+    return EvalResult.Err("division by zero")
+  }
+  return EvalResult.Ok { value: result.value }
+}

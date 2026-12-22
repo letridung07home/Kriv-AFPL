@@ -29,8 +29,26 @@ export function solutionHash(workspaceDir: string): string {
   return hashTree(path.join(workspaceDir, "src"));
 }
 
+export function taskSourceRoot(task: Task): string {
+  return task.language === "kriv" ? path.join(task.dir, "kriv") : task.dir;
+}
+
 export function taskMarkdown(task: Task, maxFixRounds: number): string {
   const maxChecks = maxFixRounds + 1;
+  if (task.language === "kriv") {
+    return `# Task: ${task.config.title}
+
+Read \`SPEC.md\`. Write the solution in \`src/solution.kriv\`. \`REFERENCE.md\` has the Kriv v0 rules.
+
+- Edit only files under \`src/\`.
+- Do not edit tests. \`./check.sh\` restores \`tests/\` before every run.
+- Do not define \`fn main()\`. Tests call your functions directly.
+- Run \`./check.sh\` to check your work. It runs \`kriv check\` and then \`kriv test\`. Exit code 0 means pass. Exit code 1 means fail and prints the feedback.
+- Run \`./check.sh\` at most ${maxChecks} times: the first draft plus up to ${maxFixRounds} fix rounds.
+- Stop as soon as \`./check.sh\` passes. Do not run it again after a pass.
+- If \`./check.sh\` says the limit is reached, stop and report the failure.
+`;
+  }
   return `# Task: ${task.config.title}
 
 Read \`SPEC.md\`. Write the solution in \`src/solution.ts\`. \`REFERENCE.md\` has the rules for this language.
@@ -60,59 +78,81 @@ const WORKSPACE_TSCONFIG = {
   include: ["src/**/*.ts", "tests/**/*.ts"],
 };
 
-export function prepareWorkspace(task: Task, workspaceDir: string, maxFixRounds: number): string {
-  rmSync(workspaceDir, { recursive: true, force: true });
-  mkdirSync(path.join(workspaceDir, "src"), { recursive: true });
-  mkdirSync(path.join(workspaceDir, "tests"), { recursive: true });
-  mkdirSync(path.join(workspaceDir, ".bench"), { recursive: true });
-
-  const starterDir = path.join(task.dir, "starter");
-  if (!existsSync(starterDir)) {
-    throw new Error(`Missing starter dir for task ${task.config.id}`);
-  }
-  cpSync(starterDir, workspaceDir, { recursive: true, force: true });
-  cpSync(path.join(task.dir, "tests"), path.join(workspaceDir, "tests"), {
-    recursive: true,
-    force: true,
-  });
-  cpSync(
-    path.join(benchRoot(), "reference", "typescript.md"),
-    path.join(workspaceDir, "REFERENCE.md"),
-  );
-  writeFileSync(path.join(workspaceDir, "SPEC.md"), task.spec, "utf8");
-  writeFileSync(path.join(workspaceDir, "TASK.md"), taskMarkdown(task, maxFixRounds), "utf8");
-  writeFileSync(
-    path.join(workspaceDir, "package.json"),
-    JSON.stringify({ private: true, type: "module" }, null, 2) + "\n",
-    "utf8",
-  );
-  writeFileSync(
-    path.join(workspaceDir, "tsconfig.json"),
-    JSON.stringify(WORKSPACE_TSCONFIG, null, 2) + "\n",
-    "utf8",
-  );
-
-  const nodeModulesLink = path.join(workspaceDir, "node_modules");
-  if (!existsSync(nodeModulesLink)) {
-    symlinkSync(path.join(benchRoot(), "node_modules"), nodeModulesLink, "dir");
-  }
-
+function writeCheckScript(
+  workspaceDir: string,
+  task: Task,
+  maxFixRounds: number,
+  language: "typescript" | "kriv",
+): void {
   const root = benchRoot();
+  const langFlag = language === "kriv" ? " \\\n  --lang kriv" : "";
   const checkScript = `#!/usr/bin/env bash
 set -u
 HERE="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 exec node ${JSON.stringify(path.join(root, "harness", "check-entry.ts"))} \\
   --task ${JSON.stringify(task.dir)} \\
   --workspace "$HERE" \\
-  --log "$HERE/.bench/checks.jsonl" \\
+  --log "$HERE/.bench/checks.jsonl"${langFlag} \\
   --max-fix-rounds ${maxFixRounds}
 `;
   const checkPath = path.join(workspaceDir, "check.sh");
   writeFileSync(checkPath, checkScript, "utf8");
   chmodSync(checkPath, 0o755);
+}
+
+export function prepareWorkspace(task: Task, workspaceDir: string, maxFixRounds: number): string {
+  rmSync(workspaceDir, { recursive: true, force: true });
+  mkdirSync(path.join(workspaceDir, "src"), { recursive: true });
+  mkdirSync(path.join(workspaceDir, "tests"), { recursive: true });
+  mkdirSync(path.join(workspaceDir, ".bench"), { recursive: true });
+
+  const sourceRoot = taskSourceRoot(task);
+  const starterDir = path.join(sourceRoot, "starter");
+  if (!existsSync(starterDir)) {
+    throw new Error(`Missing starter dir for task ${task.config.id} (${starterDir})`);
+  }
+  cpSync(starterDir, workspaceDir, { recursive: true, force: true });
+  cpSync(path.join(sourceRoot, "tests"), path.join(workspaceDir, "tests"), {
+    recursive: true,
+    force: true,
+  });
+
+  if (task.language === "kriv") {
+    cpSync(
+      path.join(benchRoot(), "reference", "kriv.md"),
+      path.join(workspaceDir, "REFERENCE.md"),
+    );
+    writeFileSync(path.join(workspaceDir, "SPEC.md"), task.spec, "utf8");
+    writeFileSync(path.join(workspaceDir, "TASK.md"), taskMarkdown(task, maxFixRounds), "utf8");
+    writeCheckScript(workspaceDir, task, maxFixRounds, "kriv");
+  } else {
+    cpSync(
+      path.join(benchRoot(), "reference", "typescript.md"),
+      path.join(workspaceDir, "REFERENCE.md"),
+    );
+    writeFileSync(path.join(workspaceDir, "SPEC.md"), task.spec, "utf8");
+    writeFileSync(path.join(workspaceDir, "TASK.md"), taskMarkdown(task, maxFixRounds), "utf8");
+    writeFileSync(
+      path.join(workspaceDir, "package.json"),
+      JSON.stringify({ private: true, type: "module" }, null, 2) + "\n",
+      "utf8",
+    );
+    writeFileSync(
+      path.join(workspaceDir, "tsconfig.json"),
+      JSON.stringify(WORKSPACE_TSCONFIG, null, 2) + "\n",
+      "utf8",
+    );
+
+    const nodeModulesLink = path.join(workspaceDir, "node_modules");
+    if (!existsSync(nodeModulesLink)) {
+      symlinkSync(path.join(benchRoot(), "node_modules"), nodeModulesLink, "dir");
+    }
+    writeCheckScript(workspaceDir, task, maxFixRounds, "typescript");
+  }
 
   const meta = {
     taskId: task.config.id,
+    language: task.language,
     preparedAt: new Date().toISOString(),
     maxFixRounds,
   };
@@ -124,8 +164,8 @@ exec node ${JSON.stringify(path.join(root, "harness", "check-entry.ts"))} \\
   return workspaceDir;
 }
 
-export function restoreTests(taskDir: string, workspaceDir: string): boolean {
-  const canonicalTests = path.join(taskDir, "tests");
+export function restoreTests(task: Task, workspaceDir: string): boolean {
+  const canonicalTests = path.join(taskSourceRoot(task), "tests");
   const workspaceTests = path.join(workspaceDir, "tests");
   const before = existsSync(workspaceTests) ? hashTree(workspaceTests) : "";
   const after = hashTree(canonicalTests);

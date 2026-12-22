@@ -44,7 +44,7 @@ Each test starts with fresh state: clock 0, seed 0, no script, empty files, no r
 
 ## Not done or limited
 
-- Bench Kriv task files: `docs/m1-decisions.md` notes that M2/M3 add Kriv task files for the dev and held-out sets. They are not added: the bench harness is TypeScript-only. The fake API keeps the section 7 mapping (`fake.random(values)` + `fake.random_calls()`, queued `fake.http` routes + `fake.requests()` + `fake.sleeps()`).
+- Bench Kriv task files: `docs/m1-decisions.md` notes that M2/M3 add Kriv task files for the dev and held-out sets. They are not added: the bench harness is TypeScript-only. The fake API keeps the section 7 mapping (`fake.random(values)` + `fake.random_calls()`, queued `fake.http` routes + `fake.requests()` + `fake.sleeps()`). M5 later added the dev-set Kriv task files and `--lang kriv` harness support (see [m5-decisions.md](m5-decisions.md)).
 - Real HTTP has no TLS and does not follow redirects; it is HTTP/1.1 only. Tests use a local server; the public internet was not tested.
 - Test isolation and timeout use `fork()`. On a non-Unix system, tests run in-process without a timeout.
 - There is no CLI flag for the timeout; use `KRIV_TEST_TIMEOUT_MS`.

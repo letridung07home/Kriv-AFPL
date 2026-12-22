@@ -1,0 +1,17 @@
+type CacheEntry = { value: String, expires_at: Int }
+type Cache = { entries: Map<CacheEntry> }
+
+fn cache_set(cache: Cache, key: String, value: String, ttl_ms: Int) needs { time } {
+  cache.entries.set(key, CacheEntry { value: value, expires_at: time.now_ms() + ttl_ms })
+}
+
+fn cache_get(cache: Cache, key: String) -> String | Null needs { time } {
+  let entry = cache.entries.get(key)
+  if entry == null {
+    return null
+  }
+  if time.now_ms() < entry.expires_at {
+    return entry.value
+  }
+  return null
+}

@@ -1,0 +1,39 @@
+import { parse_csv_line } from "../src/solution.kriv"
+
+test "splits unquoted fields" {
+  expect parse_csv_line("a,b,c") == ["a", "b", "c"]
+}
+
+test "keeps commas inside quotes" {
+  expect parse_csv_line("\"a,b\",c") == ["a,b", "c"]
+}
+
+test "turns doubled quotes into one quote" {
+  expect parse_csv_line("\"say \"\"hi\"\"\",x") == ["say \"hi\"", "x"]
+}
+
+test "handles an empty line and empty fields" {
+  expect parse_csv_line("") == [""]
+  expect parse_csv_line("a,") == ["a", ""]
+  expect parse_csv_line(",a") == ["", "a"]
+  expect parse_csv_line(",") == ["", ""]
+}
+
+test "keeps spaces in fields" {
+  expect parse_csv_line("a ,\" b \"") == ["a ", " b "]
+}
+
+test "reads a quoted field at the end of the line" {
+  expect parse_csv_line("a,\"b\"") == ["a", "b"]
+  expect parse_csv_line("\"\",a") == ["", "a"]
+}
+
+test "rejects an unclosed quote" {
+  expect_fail parse_csv_line("\"abc"), "unterminated quoted field"
+  expect_fail parse_csv_line("a,\"b\"\""), "unterminated quoted field"
+}
+
+test "rejects text after a closing quote" {
+  expect_fail parse_csv_line("\"a\"x,b"), "unexpected character after closing quote"
+  expect_fail parse_csv_line("\"a\" \"b\""), "unexpected character after closing quote"
+}

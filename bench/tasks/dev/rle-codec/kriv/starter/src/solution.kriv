@@ -1,0 +1,7 @@
+fn rle_encode(text: String) -> String {
+  return ""
+}
+
+fn rle_decode(encoded: String) -> String {
+  return ""
+}

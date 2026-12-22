@@ -1,0 +1,58 @@
+fn merge_intervals(intervals: [[Int]]) -> [[Int]] {
+  let sorted: [[Int]] = []
+  for interval in intervals {
+    if interval[0] > interval[1] {
+      fail "invalid interval"
+    }
+    sorted.push([interval[0], interval[1]])
+  }
+  if sorted.len > 1 {
+    for i in 1..sorted.len {
+      let cur = sorted[i]
+      let j = i
+      for _ in 0..i {
+        if j <= 0 {
+          break
+        }
+        let prev = sorted[j - 1]
+        let move = prev[0] > cur[0]
+        if prev[0] == cur[0] {
+          if prev[1] > cur[1] {
+            move = true
+          }
+        }
+        if not move {
+          break
+        }
+        sorted[j] = prev
+        j = j - 1
+      }
+      sorted[j] = cur
+    }
+  }
+  let merged: [[Int]] = []
+  let cur_start = 0
+  let cur_end = 0
+  let have = false
+  for interval in sorted {
+    if not have {
+      cur_start = interval[0]
+      cur_end = interval[1]
+      have = true
+      continue
+    }
+    if interval[0] <= cur_end {
+      if interval[1] > cur_end {
+        cur_end = interval[1]
+      }
+      continue
+    }
+    merged.push([cur_start, cur_end])
+    cur_start = interval[0]
+    cur_end = interval[1]
+  }
+  if have {
+    merged.push([cur_start, cur_end])
+  }
+  return merged
+}

@@ -1,0 +1,66 @@
+type UserInput = { name: Json, email: Json, age: Json }
+
+fn valid_name(value: Json) -> Bool {
+  return match value {
+    Json.Str(s) => s.trim().len >= 1 and s.trim().len <= 50,
+    _ => false,
+  }
+}
+
+fn has_whitespace(s: String) -> Bool {
+  return s.contains(" ") or s.contains("\t") or s.contains("\r") or s.contains("\n")
+}
+
+fn valid_email_text(s: String) -> Bool {
+  if s.len < 3 or s.len > 254 {
+    return false
+  }
+  if has_whitespace(s) {
+    return false
+  }
+  let parts = s.split("@")
+  if parts.len != 2 {
+    return false
+  }
+  if parts[0].len == 0 {
+    return false
+  }
+  let domain = parts[1]
+  if not domain.contains(".") {
+    return false
+  }
+  for label in domain.split(".") {
+    if label.len == 0 {
+      return false
+    }
+  }
+  return true
+}
+
+fn valid_email(value: Json) -> Bool {
+  return match value {
+    Json.Str(s) => valid_email_text(s),
+    _ => false,
+  }
+}
+
+fn valid_age(value: Json) -> Bool {
+  return match value {
+    Json.Int(n) => n >= 0 and n <= 150,
+    _ => false,
+  }
+}
+
+fn validate_user(user: UserInput) -> [String] {
+  let errors: [String] = []
+  if not valid_name(user.name) {
+    errors.push("name:invalid")
+  }
+  if not valid_email(user.email) {
+    errors.push("email:invalid")
+  }
+  if not valid_age(user.age) {
+    errors.push("age:invalid")
+  }
+  return errors
+}

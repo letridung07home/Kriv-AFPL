@@ -1,6 +1,6 @@
 # Kriv core plan
 
-Status: M4 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs and world programs end to end. Every fix class has a repair test, and the remaining no-fix compile classes are listed with reasons. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md), [m3-decisions.md](m3-decisions.md), [m4-decisions.md](m4-decisions.md).
+Status: M4 complete; M5 in progress (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs and world programs end to end. Every fix class has a repair test, and the remaining no-fix compile classes are listed with reasons. The 25 dev tasks now have Kriv v0 files, and the first Kriv dev-set baseline is published (one-try rate 92.0%, mean fix rounds 0.48). Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md), [m3-decisions.md](m3-decisions.md), [m4-decisions.md](m4-decisions.md), [m5-decisions.md](m5-decisions.md).
 
 ## 1. Decisions so far
 
@@ -91,7 +91,7 @@ kriv-runtime (Rust library with a C interface)
   world     clock, random, HTTP, network, files, console
   modes     run = real providers, test = fake providers
 kriv/spec/  reference, error catalog, generated one-line lists
-bench/      harness, dev set, held-out set, TypeScript baseline
+bench/      harness, dev set (TypeScript and Kriv v0 files), held-out set, baselines
 ```
 
 ## 6. Risks
@@ -146,6 +146,8 @@ Done (2026-12-22). Output: six new safe fix classes (`KRV-E337` TypeScript membe
 
 Run the held-out set. Run the TypeScript baseline and the no-fix comparison. Publish a short report. Pick the next step from the data: more fixes, faster builds, or more language.
 
+In progress (2026-12-22). The 25 dev tasks now have Kriv v0 files (`bench/tasks/dev/<id>/kriv/`: spec, starter, tests, reference solution) using the section 7 mapping, and the harness accepts `--lang kriv` for `validate`, `prepare`, and `run`. First Kriv dev-set baseline ([baseline-kriv.md](../bench/results/baseline-kriv.md)): `hy4-flash` via the project hosted endpoint, 25 tasks, fresh chat per task, 4 fix rounds; one-try rate 92.0% (23/25), final pass rate 100.0% (25/25), mean fix rounds 0.48, fix success rate 75.0% (9/12); 12 rounds (compile-error-no-fix 7, test-failure 3, runtime-error 2; compile-error-with-fix 0). Top error classes by round cost: `KRV-E007` 2.0 and `KRV-T001` 2.0. Model-matched TypeScript baseline ([baseline-typescript-hy4-flash-default.md](../bench/results/baseline-typescript-hy4-flash-default.md)) with the same `hy4-flash` model, endpoint, default reasoning settings, and protocol: one-try rate 100.0% (25/25), final pass rate 100.0% (25/25), mean fix rounds 0.00, first draft pass 100.0% (25/25), 0 fix rounds. On the dev set with this model, Kriv trails TypeScript; the TypeScript run hit the ceiling. A first baseline attempt found a codegen bug for temporaries in `else if` conditions; it is fixed with a regression test in `kriv/compiler/tests/m2.rs`, and the published run uses the fixed build. Still open: the held-out set, the no-fix comparison, and the final short report. Details: [m5-decisions.md](m5-decisions.md).
+
 ## 8. Not in v0
 
 No macros, traits, inheritance, operator overloading, or implicit conversions. No closures or first-class functions. No user-defined generics. No threads or async. No package registry. No server framework.
@@ -164,4 +166,4 @@ Settled in [m1-decisions.md](m1-decisions.md) and [kriv/spec/reference.md](../kr
 - Needs: closed ordered list `console, fs, http, net, random, time`; test blocks are roots and must use fakeable capabilities.
 - Stdlib: [kriv/spec/stdlib.md](../kriv/spec/stdlib.md).
 
-M5 (first real number) is next.
+M5 (first real number) is in progress: the dev-set Kriv baseline and the model-matched TypeScript baseline are published; the held-out set, no-fix comparison, and final report are next.
