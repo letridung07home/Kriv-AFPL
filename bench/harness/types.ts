@@ -95,6 +95,8 @@ export interface Manifest {
   language?: Language;
   agent: string;
   model?: string;
+  reasoningEffort?: string | null;
+  concurrency?: number;
   maxFixRounds: number;
   createdAt: string;
   notes?: string[];
