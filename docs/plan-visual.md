@@ -15,8 +15,8 @@ flowchart TB
     M0["M0 · Measure first<br/>Build the test bed and the TypeScript baseline<br/>Run 25 tasks with an AI agent<br/>DONE · one-try rate 76.0%"]:::done
     M1["M1 · Freeze the v0 spec<br/>Write the short reference, the error list,<br/>and 10 broken programs with repairs<br/>DONE · reference 1,882 tokens · 10 repairs"]:::done
     M2["M2 · Walking skeleton<br/>First Rust compiler and runtime; pure code first<br/>Errors come out as data<br/>One sample program builds and passes tests<br/>A broken program is fixed by one patch<br/>DONE · 4 tests · 10 repairs"]:::done
-    M3["M3 · World and fake tests<br/>Add time, random, network, and files<br/>Test mode links fake providers only<br/>Same result twice and in reverse order<br/>NEXT"]:::next
-    M4["M4 · Fix coverage<br/>Take top error classes from M0 and real runs<br/>Add a fix test for each; keep the no-fix list short"]:::later
+    M3["M3 · World and fake tests<br/>Real providers for build and run; fake providers for test<br/>Test mode links the fake runtime only<br/>Same result twice and in reverse order<br/>DONE · 7 world tests · 13 M3 checks"]:::done
+    M4["M4 · Fix coverage<br/>Take top error classes from M0 and real runs<br/>Add a fix test for each; keep the no-fix list short<br/>NEXT"]:::next
     M5["M5 · First real number<br/>Run the held-out set, the TypeScript baseline,<br/>and the no-fix comparison<br/>Publish a short report"]:::later
 
     M0 --> M1 --> M2 --> M3 --> M4 --> M5
@@ -61,8 +61,8 @@ flowchart LR
 | **M0 — Measure first** | Measure how many edits an AI agent needs in TypeScript, a language we already have. | The harness, 25 dev tasks, and the TypeScript baseline report. | The baseline one-try rate and the top error classes by cause are known. | Done |
 | **M1 — Freeze the v0 spec** | Decide exactly what Kriv v0 looks like. | A reference within the 2,000-token budget, the error list for the top error classes from M0, and 10 broken programs with their repairs. | Syntax, core types, memory model, error model, modules, and the first stdlib names are settled. | Done |
 | **M2 — Walking skeleton** | Build the first Rust compiler and runtime, pure code first. | `kriv check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; C output and the runtime library; errors come out as data. | One sample program becomes a native binary and passes its tests; a broken version is repaired by one patch. | Done |
-| **M3 — World and fake tests** | Add the real world, and fake providers for tests. | Capabilities such as `time`, `random`, `http`, `net`, and `fs`; real runtime for run and build, fake runtime for test. | The same test gives the same result twice and in reverse order; a network call with no fake route fails with the method and URL. | Next |
-| **M4 — Fix coverage** | Make the top error classes from M0 and from real runs easier for the agent to repair. | A fix test for each top error class, and a short, visible no-fix list. | Every error class has a tested fix or a visible no-fix label with a reason (plan decision 4). | Later |
+| **M3 — World and fake tests** | Add the real world, and fake providers for tests. | Capabilities such as `time`, `random`, `http`, `net`, and `fs`; real runtime for run and build, fake runtime for test. | The same test gives the same result twice and in reverse order; a network call with no fake route fails with the method and URL. | Done |
+| **M4 — Fix coverage** | Make the top error classes from M0 and from real runs easier for the agent to repair. | A fix test for each top error class, and a short, visible no-fix list. | Every error class has a tested fix or a visible no-fix label with a reason (plan decision 4). | Next |
 | **M5 — First real number** | Measure Kriv itself for the first time. | A run of the held-out set, the TypeScript baseline, and the no-fix comparison, plus a short report. | The report is published, and the next step is picked from the data. | Later |
 
 ## M0 in numbers
@@ -120,12 +120,31 @@ The walking skeleton is complete. Full decisions: [m2-decisions.md](m2-decisions
 | Generated lists | `kriv spec` prints the reference plus 53 stdlib signatures and 81 error codes from compiler tables |
 | Scope | pure language; world calls check and stop at build with the M3 message |
 
+## M3 in numbers
+
+The world and fake tests are complete. Full decisions: [m3-decisions.md](m3-decisions.md).
+
+| Measure | Result |
+| --- | ---: |
+| World capabilities | `console`, `fs`, `http`, `net`, `random`, `time`; closed list in the spec order |
+| Runtime builds | two static libraries from one C ABI: real (`libkriv_runtime.a`) and fake (`libkriv_runtime_fake.a`); `kriv test` links the fake one only |
+| Fake providers | fake clock and sleeps, SplitMix64 random (seed 0 gives 535, 700, 1) with script support, in-memory files, queued HTTP routes with request log, captured console output |
+| `net` in tests | compile error KRV-E401 `test needs net, which has no fake provider` |
+| No fake route | KRV-R007 `no fake route: GET <url>`, reported as KRV-T004 inside a test result |
+| Test isolation | each test runs in its own `fork` child with a fresh fake world |
+| Test timeout | 5000 ms default, override with `KRIV_TEST_TIMEOUT_MS`; KRV-T005 `test timed out` with `limit: N ms` |
+| World example | [kriv/examples/world/app.kriv](../kriv/examples/world/app.kriv); 7 tests pass in both pass orders; real build and run |
+| M3 compiler tests | `kriv/compiler/tests/m3.rs`: 13 integration tests; `m2.rs`: 13 tests |
+| Scope | real HTTP is plain `http://` HTTP/1.1 (no TLS, no redirects); `net` and `http` work in run and build |
+
 ## Where to look
 
 - Kriv v0 spec: [kriv/spec/README.md](../kriv/spec/README.md)
 - M1 decisions: [m1-decisions.md](m1-decisions.md)
 - M2 decisions: [m2-decisions.md](m2-decisions.md)
 - M2 sample: [kriv/examples/sample/app.kriv](../kriv/examples/sample/app.kriv)
+- M3 decisions: [m3-decisions.md](m3-decisions.md)
+- M3 world example: [kriv/examples/world/app.kriv](../kriv/examples/world/app.kriv)
 - Harness commands and task format: [bench/README.md](../bench/README.md)
 - Hosted baseline report: [baseline-typescript-fresh.md](../bench/results/baseline-typescript-fresh.md)
 - Why there are three report pairs, and which one to use: [bench/results/README.md](../bench/results/README.md)

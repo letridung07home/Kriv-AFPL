@@ -16,7 +16,8 @@ enum {
   K_LIST = 4,
   K_MAP = 5,
   K_STRUCT = 6,
-  K_VARIANT = 7
+  K_VARIANT = 7,
+  K_TCP = 8
 };
 
 static inline KVal KNull(void) { KVal v; v.tag = K_NULL; v.payload = 0; return v; }
@@ -99,6 +100,32 @@ KVal kriv_equal(KVal a, KVal b, int32_t line);
 KVal kriv_json_parse(KVal text, int32_t line);
 KVal kriv_json_stringify(KVal v, KVal indent, int32_t line);
 
+/* World capabilities: real providers in build/run builds, fake providers in test builds */
+void kriv_console_print(KVal text);
+KVal kriv_fs_read_text(KVal path, int32_t line);
+void kriv_fs_write_text(KVal path, KVal text, int32_t line);
+KVal kriv_fs_exists(KVal path, int32_t line);
+KVal kriv_fs_list(KVal dir, int32_t line);
+KVal kriv_http_request(KVal req, int32_t line);
+KVal kriv_time_now_ms(void);
+void kriv_time_sleep(KVal ms, int32_t line);
+KVal kriv_random_int(KVal n, int32_t line);
+KVal kriv_net_connect(KVal host, KVal port, int32_t line);
+void kriv_tcp_send(KVal tcp, KVal text, int32_t line);
+KVal kriv_tcp_recv_line(KVal tcp, int32_t line);
+void kriv_tcp_close(KVal tcp, int32_t line);
+
+/* Fake test setup: exported by the fake runtime only */
+void kriv_fake_clock(KVal ms, int32_t line);
+void kriv_fake_seed(KVal seed, int32_t line);
+void kriv_fake_file(KVal path, KVal text, int32_t line);
+void kriv_fake_http(KVal method, KVal url, KVal status, KVal body, int32_t line);
+KVal kriv_fake_output(void);
+KVal kriv_fake_requests(void);
+KVal kriv_fake_sleeps(void);
+void kriv_fake_random(KVal values, int32_t line);
+KVal kriv_fake_random_calls(void);
+
 /* Failures and frames */
 void kriv_enter(const char* fn);
 void kriv_leave(void);
@@ -139,6 +166,7 @@ void kriv_test_prepare(void);
 void kriv_test_pass(int32_t pass, int32_t idx);
 void kriv_test_error(int32_t pass, int32_t idx);
 int32_t kriv_test_report(int32_t json);
+int32_t kriv_run_tests(const KTestDesc* tests, int32_t count, int32_t json);
 int32_t kriv_report_runtime_error(void);
 
 void kriv_t_expect_bool(KVal b, int32_t line);

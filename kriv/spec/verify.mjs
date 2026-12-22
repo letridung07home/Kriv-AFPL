@@ -456,6 +456,7 @@ check("docs: relative markdown links resolve", () => {
     "README.md",
     "docs/m1-decisions.md",
     "docs/m2-decisions.md",
+    "docs/m3-decisions.md",
     "docs/core-plan.md",
     "docs/plan-visual.md",
     "kriv/spec/README.md",

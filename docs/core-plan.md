@@ -1,6 +1,6 @@
 # Kriv core plan
 
-Status: M2 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs end to end. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md).
+Status: M3 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs and world programs end to end. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md), [m3-decisions.md](m3-decisions.md).
 
 ## 1. Decisions so far
 
@@ -134,6 +134,8 @@ Add the capability list (`time`, `random`, `http`, `net`, `fs`, and the rest). B
 
 Done when the same test gives the same result twice and in reverse order, and a network call with no fake route fails with the method and URL.
 
+Done (2026-12-22). Output: real providers for `console`, `fs`, `http`, `net`, `random`, and `time` in `kriv build` and `kriv run`; fake providers in `kriv test`, whose builds link `libkriv_runtime_fake.a` only; a test that needs `net` fails to check with [KRV-E401](../kriv/spec/errors.md); each test runs in its own child process with a fresh fake world and a 5000 ms timeout (`KRIV_TEST_TIMEOUT_MS` overrides it; KRV-T005 reports `limit: N ms`); a call with no fake route fails with `KRV-R007 no fake route: {method} {url}`; [kriv/examples/world/app.kriv](../kriv/examples/world/app.kriv) passes 7 tests in both pass orders; `kriv/compiler/tests/m3.rs` adds 13 integration tests. See [m3-decisions.md](m3-decisions.md). `node kriv/spec/verify.mjs` still passes every check.
+
 ### M4: Fix coverage
 
 Take the top error classes from M0 and from real runs. Add a fix test for each. Keep the no-fix list short and visible.
@@ -160,4 +162,4 @@ Settled in [m1-decisions.md](m1-decisions.md) and [kriv/spec/reference.md](../kr
 - Needs: closed ordered list `console, fs, http, net, random, time`; test blocks are roots and must use fakeable capabilities.
 - Stdlib: [kriv/spec/stdlib.md](../kriv/spec/stdlib.md).
 
-M2 (walking skeleton) is next.
+M4 (fix coverage) is next.

@@ -2,19 +2,31 @@
 
 use std::cell::RefCell;
 use std::ffi::CStr;
-use std::os::raw::c_char;
+use std::os::raw::{c_char, c_void};
 
 use crate::equality::eq_val;
 use crate::escape::quote_str;
 use crate::render::{diff_path, render};
-use crate::runtime::{code_name, raise, Failure, TestResult, RT};
+use crate::runtime::{
+    code_name, kriv_pop_handler, kriv_push_handler, pass_result, raise, Failure, TestResult, RT,
+};
 use crate::value::{as_bool, KVal, K_BOOL};
+
+#[repr(C)]
+pub struct KTestDesc {
+    name: *const c_char,
+    file: *const c_char,
+    line: i32,
+    func: Option<extern "C" fn()>,
+}
 
 #[no_mangle]
 pub extern "C" fn kriv_test_prepare() {
     RT.with(|rt| {
         rt.borrow_mut().reset_for_test();
     });
+    #[cfg(kriv_fake)]
+    crate::world_fake::reset();
 }
 
 fn t_failure(code: i32, message: &str, line: i32, expected: Option<String>, actual: Option<String>, path: Option<String>) -> ! {
@@ -330,8 +342,7 @@ fn test_meta(idx: usize) -> (String, String, i32) {
     })
 }
 
-#[no_mangle]
-pub extern "C" fn kriv_test_add_meta(idx: i32, name: *const c_char, file: *const c_char, line: i32) {
+fn set_test_meta(idx: i32, name: *const c_char, file: *const c_char, line: i32) {
     let n = unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned();
     let f = unsafe { CStr::from_ptr(file) }.to_string_lossy().into_owned();
     TEST_META.with(|m| {
@@ -343,6 +354,267 @@ pub extern "C" fn kriv_test_add_meta(idx: i32, name: *const c_char, file: *const
         v[i] = (n, f, line);
     });
     RT.with(|rt| rt.borrow_mut().ensure_test_count(idx));
+}
+
+#[no_mangle]
+pub extern "C" fn kriv_test_add_meta(idx: i32, name: *const c_char, file: *const c_char, line: i32) {
+    set_test_meta(idx, name, file, line);
+}
+
+// ---------------------------------------------------------------------------
+// Test runner: each test runs in a fresh child process (isolation and timeout)
+// ---------------------------------------------------------------------------
+
+const DEFAULT_TEST_TIMEOUT_MS: u64 = 5000;
+
+fn put_str(buf: &mut Vec<u8>, s: &str) {
+    buf.extend_from_slice(&(s.len() as u32).to_le_bytes());
+    buf.extend_from_slice(s.as_bytes());
+}
+
+fn put_opt(buf: &mut Vec<u8>, s: &Option<String>) {
+    match s {
+        Some(v) => {
+            buf.push(1);
+            put_str(buf, v);
+        }
+        None => buf.push(0),
+    }
+}
+
+fn encode_result(r: &TestResult) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.push(if r.status == "pass" { 1u8 } else { 0u8 });
+    put_str(&mut b, &r.code);
+    put_str(&mut b, &r.message);
+    b.extend_from_slice(&r.line.to_le_bytes());
+    put_opt(&mut b, &r.expected);
+    put_opt(&mut b, &r.actual);
+    put_opt(&mut b, &r.path);
+    put_opt(&mut b, &r.detail);
+    b
+}
+
+fn get_str(b: &[u8], pos: &mut usize) -> Option<String> {
+    if *pos + 4 > b.len() {
+        return None;
+    }
+    let len = u32::from_le_bytes([b[*pos], b[*pos + 1], b[*pos + 2], b[*pos + 3]]) as usize;
+    *pos += 4;
+    if *pos + len > b.len() {
+        return None;
+    }
+    let s = String::from_utf8(b[*pos..*pos + len].to_vec()).ok()?;
+    *pos += len;
+    Some(s)
+}
+
+fn get_opt(b: &[u8], pos: &mut usize) -> Option<Option<String>> {
+    let tag = *b.get(*pos)?;
+    *pos += 1;
+    match tag {
+        0 => Some(None),
+        1 => get_str(b, pos).map(Some),
+        _ => None,
+    }
+}
+
+fn decode_result(b: &[u8]) -> Option<TestResult> {
+    let mut pos = 0usize;
+    let st = *b.get(pos)?;
+    pos += 1;
+    let code = get_str(b, &mut pos)?;
+    let message = get_str(b, &mut pos)?;
+    if pos + 4 > b.len() {
+        return None;
+    }
+    let line = i32::from_le_bytes([b[pos], b[pos + 1], b[pos + 2], b[pos + 3]]);
+    pos += 4;
+    let expected = get_opt(b, &mut pos)?;
+    let actual = get_opt(b, &mut pos)?;
+    let path = get_opt(b, &mut pos)?;
+    let detail = get_opt(b, &mut pos)?;
+    Some(TestResult {
+        status: if st == 1 { "pass" } else { "fail" },
+        code,
+        message,
+        line,
+        expected,
+        actual,
+        path,
+        detail,
+    })
+}
+
+fn test_timeout_result(idx: usize, limit_ms: u64) -> TestResult {
+    let (_name, _file, tline) = test_meta(idx);
+    TestResult {
+        status: "fail",
+        code: "KRV-T005".to_string(),
+        message: "test timed out".to_string(),
+        line: tline,
+        expected: None,
+        actual: None,
+        path: None,
+        detail: Some(format!("limit: {} ms", limit_ms)),
+    }
+}
+
+fn crashed_result(status: i32) -> TestResult {
+    TestResult {
+        status: "fail",
+        code: "KRV-T004".to_string(),
+        message: "unexpected runtime failure".to_string(),
+        line: 0,
+        expected: None,
+        actual: Some(format!("test process exited without a result (status {})", status)),
+        path: None,
+        detail: Some("test process exited without a result".to_string()),
+    }
+}
+
+#[cfg(unix)]
+fn run_one_test(pass: i32, idx: i32, func: Option<extern "C" fn()>, limit_ms: u64) {
+    use std::io::Read;
+    use std::os::unix::io::FromRawFd;
+
+    extern "C" {
+        fn pipe(fds: *mut i32) -> i32;
+        fn fork() -> i32;
+        fn close(fd: i32) -> i32;
+        fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
+        fn kill(pid: i32, sig: i32) -> i32;
+        fn write(fd: i32, buf: *const c_void, n: usize) -> isize;
+        fn _exit(code: i32) -> !;
+        fn setjmp(env: *mut c_void) -> i32;
+    }
+    const WNOHANG: i32 = 1;
+    const SIGKILL: i32 = 9;
+
+    let mut fds = [0i32; 2];
+    if unsafe { pipe(fds.as_mut_ptr()) } != 0 {
+        run_in_process(pass, idx, func);
+        return;
+    }
+    let pid = unsafe { fork() };
+    if pid < 0 {
+        unsafe {
+            close(fds[0]);
+            close(fds[1]);
+        }
+        run_in_process(pass, idx, func);
+        return;
+    }
+    if pid == 0 {
+        // Child: fresh address space gives complete per-test isolation.
+        unsafe { close(fds[0]) };
+        kriv_test_prepare();
+        let mut jb = [0u64; 64];
+        let jb_ptr = jb.as_mut_ptr() as *mut c_void;
+        kriv_push_handler(jb_ptr);
+        let res = if unsafe { setjmp(jb_ptr) } == 0 {
+            if let Some(f) = func {
+                f();
+            }
+            kriv_pop_handler();
+            pass_result()
+        } else {
+            kriv_pop_handler();
+            let f = take_failure_for_result();
+            result_from_failure(f)
+        };
+        let bytes = encode_result(&res);
+        let mut written = 0usize;
+        while written < bytes.len() {
+            let n = unsafe { write(fds[1], bytes[written..].as_ptr() as *const c_void, bytes.len() - written) };
+            if n <= 0 {
+                break;
+            }
+            written += n as usize;
+        }
+        unsafe {
+            close(fds[1]);
+            _exit(0);
+        }
+    }
+    // Parent: drain the result pipe on a helper thread while waiting with a deadline.
+    unsafe { close(fds[1]) };
+    let fd = fds[0];
+    let reader = std::thread::spawn(move || {
+        let mut file = unsafe { std::fs::File::from_raw_fd(fd) };
+        let mut buf = Vec::new();
+        let _ = file.read_to_end(&mut buf);
+        buf
+    });
+    let started = std::time::Instant::now();
+    let limit = std::time::Duration::from_millis(limit_ms);
+    let mut status: i32 = 0;
+    let mut timed_out = false;
+    loop {
+        let r = unsafe { waitpid(pid, &mut status, WNOHANG) };
+        if r == pid {
+            break;
+        }
+        if started.elapsed() >= limit {
+            timed_out = true;
+            unsafe {
+                kill(pid, SIGKILL);
+                waitpid(pid, &mut status, 0);
+            }
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    let bytes = reader.join().unwrap_or_default();
+    let res = if timed_out {
+        test_timeout_result(idx as usize, limit_ms)
+    } else {
+        decode_result(&bytes).unwrap_or_else(|| crashed_result(status))
+    };
+    RT.with(|rt| rt.borrow_mut().record_result(pass, idx, res));
+}
+
+fn run_in_process(pass: i32, idx: i32, func: Option<extern "C" fn()>) {
+    extern "C" {
+        fn setjmp(env: *mut c_void) -> i32;
+    }
+    kriv_test_prepare();
+    let mut jb = [0u64; 64];
+    let jb_ptr = jb.as_mut_ptr() as *mut c_void;
+    kriv_push_handler(jb_ptr);
+    if unsafe { setjmp(jb_ptr) } == 0 {
+        if let Some(f) = func {
+            f();
+        }
+        kriv_pop_handler();
+        RT.with(|rt| rt.borrow_mut().record_pass(pass, idx));
+    } else {
+        kriv_pop_handler();
+        kriv_test_error(pass, idx);
+    }
+}
+
+/// Run every test twice (pass 0 forward, pass 1 reversed) and print the report.
+#[no_mangle]
+pub unsafe extern "C" fn kriv_run_tests(tests: *const KTestDesc, count: i32, json: i32) -> i32 {
+    let n = count.max(0) as usize;
+    for i in 0..n {
+        let d = &*tests.add(i);
+        set_test_meta(i as i32, d.name, d.file, d.line);
+    }
+    let limit_ms = std::env::var("KRIV_TEST_TIMEOUT_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or(DEFAULT_TEST_TIMEOUT_MS);
+    for pass in 0..2i32 {
+        for step in 0..n {
+            let idx = if pass == 0 { step } else { n - 1 - step };
+            let d = &*tests.add(idx);
+            run_one_test(pass, idx as i32, d.func, limit_ms);
+        }
+    }
+    kriv_test_report(json)
 }
 
 #[no_mangle]

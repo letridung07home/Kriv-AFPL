@@ -20,7 +20,6 @@ struct Cg<'a> {
     sig_by_key: HashMap<(usize, String), usize>,
     tmp: u32,
     out: String,
-    unsupported: Option<String>,
 }
 
 pub fn generate(sources: &Sources, modules: &[Module], fn_sigs: &[FnSig], type_defs: &[TypeDef], mode: &GenMode) -> Result<String, String> {
@@ -36,12 +35,8 @@ pub fn generate(sources: &Sources, modules: &[Module], fn_sigs: &[FnSig], type_d
         sig_by_key,
         tmp: 0,
         out: String::new(),
-        unsupported: None,
     };
     cg.emit_all(mode);
-    if let Some(u) = cg.unsupported {
-        return Err(u);
-    }
     Ok(cg.out)
 }
 
@@ -301,28 +296,7 @@ impl<'a> Cg<'a> {
         self.out.push_str(
             r#"int main(int argc, char** argv) {
   int json = (argc > 1 && strcmp(argv[1], "--json") == 0);
-  int n = ktest_count;
-  for (int i = 0; i < n; i++) {
-    kriv_test_add_meta(i, ktests[i].name, ktests[i].file, ktests[i].line);
-  }
-  for (int pass = 0; pass < 2; pass++) {
-    for (int step = 0; step < n; step++) {
-      int i = (pass == 0) ? step : (n - 1 - step);
-      const KTestDesc* d = &ktests[i];
-      jmp_buf jb;
-      kriv_test_prepare();
-      kriv_push_handler(&jb);
-      if (setjmp(jb) == 0) {
-        d->fn();
-        kriv_pop_handler();
-        kriv_test_pass(pass, i);
-      } else {
-        kriv_pop_handler();
-        kriv_test_error(pass, i);
-      }
-    }
-  }
-  return kriv_test_report(json);
+  return kriv_run_tests(ktests, ktest_count, json);
 }
 "#,
         );
@@ -898,18 +872,60 @@ impl<'a> Cg<'a> {
                     "json.stringify" => self.temp_keep(out, &format!("kriv_json_stringify({}, {}, {})", arg_vals[0], arg_vals[1], line)),
                     "str.from_int" => self.temp_keep(out, &format!("kriv_str_from_int({})", arg_vals[0])),
                     "str.parse_int" => self.temp_keep(out, &format!("kriv_str_parse_int({})", arg_vals[0])),
-                    _ => {
-                        self.mark_unsupported(path);
+                    "console.print" => {
+                        let _ = writeln!(out, "  kriv_console_print({});", arg_vals[0]);
                         "KNull()".to_string()
                     }
+                    "fs.read_text" => self.temp_keep(out, &format!("kriv_fs_read_text({}, {})", arg_vals[0], line)),
+                    "fs.write_text" => {
+                        let _ = writeln!(out, "  kriv_fs_write_text({}, {}, {});", arg_vals[0], arg_vals[1], line);
+                        "KNull()".to_string()
+                    }
+                    "fs.exists" => self.temp_keep(out, &format!("kriv_fs_exists({}, {})", arg_vals[0], line)),
+                    "fs.list" => self.temp_keep(out, &format!("kriv_fs_list({}, {})", arg_vals[0], line)),
+                    "http.request" => self.temp_keep(out, &format!("kriv_http_request({}, {})", arg_vals[0], line)),
+                    "time.now_ms" => format!("kriv_time_now_ms()"),
+                    "time.sleep" => {
+                        let _ = writeln!(out, "  kriv_time_sleep({}, {});", arg_vals[0], line);
+                        "KNull()".to_string()
+                    }
+                    "random.int" => self.temp_keep(out, &format!("kriv_random_int({}, {})", arg_vals[0], line)),
+                    "net.connect" => self.temp_keep(out, &format!("kriv_net_connect({}, {}, {})", arg_vals[0], arg_vals[1], line)),
+                    other => panic!("unhandled stdlib call {}", other),
                 }
             }
             Res::Fake(name) => {
+                let mut arg_vals = Vec::new();
                 for a in args {
-                    let _ = self.emit_expr(a, out);
+                    arg_vals.push(self.emit_expr(a, out));
                 }
-                self.mark_unsupported(&format!("fake.{}", name));
-                "KNull()".to_string()
+                match name.as_str() {
+                    "clock" => {
+                        let _ = writeln!(out, "  kriv_fake_clock({}, {});", arg_vals[0], line);
+                        "KNull()".to_string()
+                    }
+                    "seed" => {
+                        let _ = writeln!(out, "  kriv_fake_seed({}, {});", arg_vals[0], line);
+                        "KNull()".to_string()
+                    }
+                    "file" => {
+                        let _ = writeln!(out, "  kriv_fake_file({}, {}, {});", arg_vals[0], arg_vals[1], line);
+                        "KNull()".to_string()
+                    }
+                    "http" => {
+                        let _ = writeln!(out, "  kriv_fake_http({}, {}, {}, {}, {});", arg_vals[0], arg_vals[1], arg_vals[2], arg_vals[3], line);
+                        "KNull()".to_string()
+                    }
+                    "output" => self.temp_keep(out, "kriv_fake_output()"),
+                    "requests" => self.temp_keep(out, "kriv_fake_requests()"),
+                    "sleeps" => self.temp_keep(out, "kriv_fake_sleeps()"),
+                    "random" => {
+                        let _ = writeln!(out, "  kriv_fake_random({}, {});", arg_vals[0], line);
+                        "KNull()".to_string()
+                    }
+                    "random_calls" => self.temp_keep(out, "kriv_fake_random_calls()"),
+                    other => panic!("unhandled fake call {}", other),
+                }
             }
             Res::Method(path) => {
                 let (base_expr, mname) = match &callee.kind {
@@ -968,10 +984,16 @@ impl<'a> Cg<'a> {
                     "Map.has" => self.temp_keep(out, &format!("kriv_map_has({}, {})", b, a[0])),
                     "Map.remove" => self.temp_keep(out, &format!("kriv_map_remove({}, {})", b, a[0])),
                     "Map.keys" => self.temp_keep(out, &format!("kriv_map_keys({})", b)),
-                    other => {
-                        self.mark_unsupported(other);
+                    "Tcp.send" => {
+                        let _ = writeln!(out, "  kriv_tcp_send({}, {}, {});", b, a[0], line);
                         "KNull()".to_string()
                     }
+                    "Tcp.recv_line" => self.temp_keep(out, &format!("kriv_tcp_recv_line({}, {})", b, line)),
+                    "Tcp.close" => {
+                        let _ = writeln!(out, "  kriv_tcp_close({}, {});", b, line);
+                        "KNull()".to_string()
+                    }
+                    other => panic!("unhandled method call {}", other),
                 }
             }
             _ => {
@@ -981,15 +1003,6 @@ impl<'a> Cg<'a> {
                 }
                 "KNull()".to_string()
             }
-        }
-    }
-
-    fn mark_unsupported(&mut self, what: &str) {
-        if self.unsupported.is_none() {
-            self.unsupported = Some(format!(
-                "`{}` needs the world runtime, which arrives in M3; M2 builds pure programs only",
-                what
-            ));
         }
     }
 }

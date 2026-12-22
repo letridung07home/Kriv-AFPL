@@ -245,7 +245,8 @@ fn spec_command_prints_reference_and_generated_tables() {
 }
 
 #[test]
-fn world_calls_check_but_need_m3_to_build() {
+fn world_calls_check_and_build_in_m3() {
+    // M2 stopped world calls at codegen. Since M3 the real runtime builds and runs them.
     let work = work_dir("world");
     fs::write(
         work.join("world.kriv"),
@@ -257,16 +258,15 @@ fn world_calls_check_but_need_m3_to_build() {
     assert!(chk.status.success(), "check of world program failed: {}", stderr(&chk));
 
     let b = run(&["build", "world.kriv"], &work);
-    assert_eq!(b.status.code(), Some(1), "build of world program must fail in M2");
-    assert!(
-        stderr(&b).contains("M3") && stderr(&b).contains("console.print"),
-        "unexpected build error: {}",
-        stderr(&b)
-    );
+    assert!(b.status.success(), "build of world program failed: {}", stderr(&b));
+    let bin = work.join("world");
+    let ran = Command::new(&bin).current_dir(&work).output().expect("run world binary");
+    assert!(ran.status.success(), "world binary failed: {}", stderr(&ran));
+    assert_eq!(String::from_utf8_lossy(&ran.stdout).trim(), "hi");
 
-    let t = run(&["test", "world.kriv"], &work);
-    assert_eq!(t.status.code(), Some(1), "test of world program must fail in M2");
-    assert!(stderr(&t).contains("M3"));
+    let r = run(&["run", "world.kriv"], &work);
+    assert!(r.status.success(), "kriv run of world program failed: {}", stderr(&r));
+    assert_eq!(stdout(&r).trim(), "hi");
 }
 
 #[test]
