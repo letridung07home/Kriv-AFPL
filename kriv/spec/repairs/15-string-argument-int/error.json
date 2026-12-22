@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E339",
+  "file": "app.kriv",
+  "line": 3,
+  "column": 17,
+  "state": "fix",
+  "message": "argument 1 of console.print needs String, found Int; wrap it with str.from_int",
+  "found": "count",
+  "needed": "str.from_int(count)",
+  "fix": [
+    { "file": "app.kriv", "line": 3, "column": 17, "old": "count", "new": "str.from_int(count)" }
+  ]
+}

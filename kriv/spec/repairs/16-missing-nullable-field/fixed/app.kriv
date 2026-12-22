@@ -1,0 +1,4 @@
+fn request(url: String) -> HttpRequest {
+  let headers: Map<String> = {}
+  return HttpRequest { method: "GET", url: url, headers: headers, body: null }
+}

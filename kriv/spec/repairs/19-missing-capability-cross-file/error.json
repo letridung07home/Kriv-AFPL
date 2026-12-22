@@ -1,0 +1,14 @@
+{
+  "code": "KRV-E204",
+  "file": "util.kriv",
+  "line": 1,
+  "column": 19,
+  "state": "fix",
+  "message": "stamp calls time.now_ms, which needs time. stamp does not list it.",
+  "found": "{",
+  "needed": "needs { time } {",
+  "fix": [
+    { "file": "app.kriv", "line": 3, "column": 11, "old": "{", "new": "needs { time } {" },
+    { "file": "util.kriv", "line": 1, "column": 19, "old": "{", "new": "needs { time } {" }
+  ]
+}

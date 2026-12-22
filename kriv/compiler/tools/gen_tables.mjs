@@ -31,4 +31,18 @@ let sout = '// Generated from kriv/spec/stdlib.md. One line per Kriv v0 stdlib s
 for (const [sig, rule] of sigs) sout += `    (${JSON.stringify(sig)}, ${JSON.stringify(rule)}),\n`;
 sout += '];\n';
 writeFileSync(path.join(OUT, 'stdlib.rs'), sout);
-console.log('errors', entries.length, 'stdlib', sigs.length);
+// Visible no-fix list: every no-fix compile code with its stored reason.
+const fixCodes = entries.filter((e) => e.code.startsWith('KRV-E') && e.state === 'fix');
+const noFix = entries.filter((e) => e.code.startsWith('KRV-E') && e.state === 'no-fix');
+const escCell = (s) => s.replaceAll('|', '\\|');
+let nf = '# Kriv no-fix compile errors (generated)\n\n';
+nf += 'Generated from [errors.md](errors.md) by `kriv/compiler/tools/gen_tables.mjs`. Do not edit by hand.\n\n';
+nf += `${fixCodes.length} of ${fixCodes.length + noFix.length} compile classes have a safe one-patch fix `;
+nf += `(repair fixtures in [repairs/](repairs/README.md)); ${noFix.length} have no safe one-patch repair. `;
+nf += 'Each row gives the stored reason. `kriv spec` prints the same list.\n\n';
+nf += '| Code | Message template | Why there is no safe patch |\n| --- | --- | --- |\n';
+for (const e of noFix) {
+  nf += `| \`${e.code}\` | \`${escCell(e.template)}\` | ${escCell(e.rule)} |\n`;
+}
+writeFileSync(path.join(SPEC, 'no-fix.md'), nf);
+console.log('errors', entries.length, 'stdlib', sigs.length, 'fix', fixCodes.length, 'no-fix', noFix.length);

@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E341",
+  "file": "app.kriv",
+  "line": 1,
+  "column": 18,
+  "state": "fix",
+  "message": "number is not a Kriv type; use Int",
+  "found": "number",
+  "needed": "Int",
+  "fix": [
+    { "file": "app.kriv", "line": 1, "column": 18, "old": "number", "new": "Int" }
+  ]
+}

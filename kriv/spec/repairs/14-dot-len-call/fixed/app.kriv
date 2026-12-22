@@ -1,0 +1,3 @@
+fn sizeOf(xs: [Int]) -> Int {
+  return xs.len
+}

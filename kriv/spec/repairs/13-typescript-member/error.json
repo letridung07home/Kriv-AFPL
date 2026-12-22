@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E337",
+  "file": "app.kriv",
+  "line": 2,
+  "column": 14,
+  "state": "fix",
+  "message": "String has no member .toUpperCase; use .to_upper",
+  "found": ".toUpperCase",
+  "needed": ".to_upper",
+  "fix": [
+    { "file": "app.kriv", "line": 2, "column": 14, "old": ".toUpperCase", "new": ".to_upper" }
+  ]
+}

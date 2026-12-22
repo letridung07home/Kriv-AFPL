@@ -1,0 +1,13 @@
+{
+  "code": "KRV-E342",
+  "file": "app.kriv",
+  "line": 1,
+  "column": 24,
+  "state": "fix",
+  "message": "cannot import ./math; use ./math.kriv",
+  "found": "\"./math\"",
+  "needed": "\"./math.kriv\"",
+  "fix": [
+    { "file": "app.kriv", "line": 1, "column": 24, "old": "\"./math\"", "new": "\"./math.kriv\"" }
+  ]
+}

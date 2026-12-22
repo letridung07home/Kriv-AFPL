@@ -13,6 +13,8 @@ Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records t
 | Stdlib signatures | [kriv/spec/stdlib.md](../kriv/spec/stdlib.md) | 53 one-line signatures with rules (RNG algorithm, JSON pretty format, fake call logs pinned). |
 | Checks | [kriv/spec/verify.mjs](../kriv/spec/verify.mjs) | 18/18 pass: budget, keywords, catalog, stdlib, M0 coverage and table shape, fixture patches and message templates, example consistency, docs numbers, links and table shapes. |
 
+After M4 (2026-12-22): the catalog is 87 codes: 72 compile (17 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test. M4 added `KRV-E337`..`KRV-E342`, fixtures 11-19 (19 in total, every fix class covered), the generated [no-fix list](../kriv/spec/no-fix.md) printed by `kriv spec`, and `kriv/compiler/tests/m4.rs`; `node kriv/spec/verify.mjs` passes 21/21 checks. See [m4-decisions.md](m4-decisions.md).
+
 ## Settled questions
 
 ### 1. Syntax family
@@ -52,7 +54,7 @@ Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records t
 - `fix` only when the repair is exact and safe; two plausible repairs or any guess means `no-fix` with a stored reason. Missing capability (`KRV-E204`) is one patch that adds the capability along the whole call chain to each root. Roots are `main`, each test block and every function with no caller in the project; one patch may span files; fixture 06 shows it.
 - Runtime failures are `KRV-Rxxx` and stop the test or run with code, message, line and 1-based call stack. The program raises one with `fail expr` (`KRV-R001`).
 - Test failures are feedback, not compile errors: `KRV-T001` reports test name, line, expected, actual and first difference path; `expect_fail expr, "msg"` checks required failures (`KRV-T002`, `KRV-T003`). No test failure carries a patch in v0: a wrong value needs a semantic edit.
-- 11 of 66 compile classes have fixes; 55 carry reasons. Fix classes: single-quoted strings, semicolons, unimported names, duplicate import paths, duplicate/unsorted/unused/missing capabilities, nullable conditions, `.length`, String+Int, and nothing else in v0.
+- 11 of 66 compile classes have fixes; 55 carry reasons. Fix classes: single-quoted strings, semicolons, unimported names, duplicate import paths, duplicate/unsorted/unused/missing capabilities, nullable conditions, `.length`, String+Int, and nothing else in v0. (M4 raises this to 17 of 72: add TypeScript member names, `.len()`, Int for String at a call, missing nullable field, TypeScript type names, and import path form; see [m4-decisions.md](m4-decisions.md).)
 
 ### 5. Modules
 

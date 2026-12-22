@@ -4,14 +4,34 @@ use super::context::Checker;
 use super::is_namespace;
 use super::model::*;
 use super::types::{emit_e103, is_nullable, type_id_of};
+
+/// TypeScript member names that map to one exact Kriv member name.
+fn ts_member_target(bt: &Type, name: &str) -> Option<&'static str> {
+    match bt {
+        Type::String => match name {
+            "toUpperCase" => Some(".to_upper"),
+            "toLowerCase" => Some(".to_lower"),
+            "startsWith" => Some(".starts_with"),
+            "endsWith" => Some(".ends_with"),
+            "indexOf" => Some(".index_of"),
+            "includes" => Some(".contains"),
+            _ => None,
+        },
+        Type::Map(_) => match name {
+            "delete" => Some(".remove"),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 impl<'a> Checker<'a> {
-    fn check_args_against(&mut self, fn_path: &str, args: &mut Vec<Expr>, params: &[Type]) -> bool {
+    fn check_args_against(&mut self, fn_path: &str, args: &mut Vec<Expr>, params: &[Type], call_span: &Span) -> bool {
         if args.len() != params.len() {
-            let src = args.first().map(|a| self.src(&a.span)).unwrap_or_default();
-            let _ = src;
             let needed = params.len().to_string();
             let found = args.len().to_string();
-            let span = args.first().map(|a| a.span.clone()).unwrap_or_else(Span::dummy);
+            // With no arguments to point at, report the call itself.
+            let span = args.first().map_or_else(|| call_span.clone(), |a| a.span.clone());
             let err = make_error(
                 self.sources,
                 "KRV-E322",
@@ -105,7 +125,7 @@ impl<'a> Checker<'a> {
         }
         if matches!(name, "min" | "max") {
             let params = [Type::Int, Type::Int];
-            self.check_args_against(name, args, &params);
+            self.check_args_against(name, args, &params, &e.span);
             e.res = Res::BuiltinFn(name.to_string());
             return Type::Int;
         }
@@ -153,7 +173,7 @@ impl<'a> Checker<'a> {
     fn check_project_call(&mut self, e: &mut Expr, name: &str, sig_idx: usize, args: &mut Vec<Expr>) -> Type {
         let sig = self.fn_sigs[sig_idx].clone();
         let params: Vec<Type> = sig.params.iter().map(|(_, t)| t.clone()).collect();
-        self.check_args_against(name, args, &params);
+        self.check_args_against(name, args, &params, &e.span);
         self.fn_calls.push((sig.module, sig.name.clone()));
         e.res = Res::FnRef(sig.module, sig.name.clone());
         sig.ret.clone().unwrap_or(Type::Null)
@@ -194,7 +214,7 @@ impl<'a> Checker<'a> {
         }
         let fn_path = format!("{}.{}", def.name, vi.name);
         let params: Vec<Type> = vi.fields.iter().map(|(_, t)| t.clone()).collect();
-        self.check_args_against(&fn_path, args, &params);
+        self.check_args_against(&fn_path, args, &params, &e.span);
         e.res = Res::VariantCall(id, vidx as i32, "tuple".to_string());
         found_ty.clone()
     }
@@ -227,12 +247,19 @@ impl<'a> Checker<'a> {
             return Type::Error;
         };
         let fn_path = format!("fake.{}", name);
-        self.check_args_against(&fn_path, args, &params);
+        self.check_args_against(&fn_path, args, &params, &e.span);
         e.res = Res::Fake(name.to_string());
         ret
     }
 
     fn check_stdlib_call(&mut self, e: &mut Expr, ns: &str, name: &str, member_span: &Span, args: &mut Vec<Expr>) -> Type {
+        // `console.log` is a TypeScript spelling of `console.print`: report a
+        // fix, then treat the call as `console.print` for needs and arguments.
+        let log_fix = ns == "console" && name == "log";
+        if log_fix {
+            self.member_fix(member_span, member_span, "console", ".log", ".print");
+        }
+        let name = if log_fix { "print" } else { name };
         let spec: Option<(Vec<Type>, Type, Option<&str>)> = match (ns, name) {
             ("console", "print") => Some((vec![Type::String], Type::Null, Some("console"))),
             ("fs", "read_text") => Some((vec![Type::String], Type::Nullable(Box::new(Type::String)), Some("fs"))),
@@ -261,39 +288,43 @@ impl<'a> Checker<'a> {
             return Type::Error;
         };
         let path = format!("{}.{}", ns, name);
-        self.check_args_against(&path, args, &params);
+        self.check_args_against(&path, args, &params, &e.span);
         if let Some(cap) = cap {
             self.direct_caps.push(DirectCap { cap: cap.to_string(), callee: path.clone(), span: e.span.clone() });
         }
-        e.res = Res::Stdlib(path);
+        e.res = if log_fix { Res::Error } else { Res::Stdlib(path) };
         ret
     }
 
     fn check_method_call(&mut self, e: &mut Expr, bt: &Type, name: &str, member_span: &Span, args: &mut Vec<Expr>) -> Type {
         let mut len_like = false;
+        // A TypeScript member name resolves to the Kriv member it is renamed to,
+        // so the call keeps that member's argument and capability checks.
+        let mapped = ts_member_target(bt, name);
+        let lookup = mapped.map_or(name, |m| &m[1..]);
         let spec: Option<(String, Vec<Type>, Type, Option<&str>)> = match bt {
             Type::String => {
                 len_like = true;
-                match name {
-                    "contains" | "starts_with" | "ends_with" => Some((name.to_string(), vec![Type::String], Type::Bool, None)),
-                    "index_of" => Some((name.to_string(), vec![Type::String], Type::Int, None)),
-                    "slice" => Some((name.to_string(), vec![Type::Int, Type::Int], Type::String, None)),
-                    "split" => Some((name.to_string(), vec![Type::String], Type::List(Box::new(Type::String)), None)),
-                    "trim" | "to_lower" | "to_upper" => Some((name.to_string(), vec![], Type::String, None)),
+                match lookup {
+                    "contains" | "starts_with" | "ends_with" => Some((lookup.to_string(), vec![Type::String], Type::Bool, None)),
+                    "index_of" => Some((lookup.to_string(), vec![Type::String], Type::Int, None)),
+                    "slice" => Some((lookup.to_string(), vec![Type::Int, Type::Int], Type::String, None)),
+                    "split" => Some((lookup.to_string(), vec![Type::String], Type::List(Box::new(Type::String)), None)),
+                    "trim" | "to_lower" | "to_upper" => Some((lookup.to_string(), vec![], Type::String, None)),
                     _ => None,
                 }
             }
             Type::List(elem) => {
                 len_like = true;
                 let elem_ty = (**elem).clone();
-                match name {
-                    "push" => Some((name.to_string(), vec![elem_ty], Type::Null, None)),
-                    "pop" => Some((name.to_string(), vec![], elem_ty, None)),
-                    "insert" => Some((name.to_string(), vec![Type::Int, elem_ty], Type::Null, None)),
-                    "remove" => Some((name.to_string(), vec![Type::Int], elem_ty, None)),
+                match lookup {
+                    "push" => Some((lookup.to_string(), vec![elem_ty], Type::Null, None)),
+                    "pop" => Some((lookup.to_string(), vec![], elem_ty, None)),
+                    "insert" => Some((lookup.to_string(), vec![Type::Int, elem_ty], Type::Null, None)),
+                    "remove" => Some((lookup.to_string(), vec![Type::Int], elem_ty, None)),
                     "sort" => {
                         if matches!(elem_ty, Type::Int | Type::String) {
-                            Some((name.to_string(), vec![], Type::Null, None))
+                            Some((lookup.to_string(), vec![], Type::Null, None))
                         } else {
                             let td = self.type_name(bt);
                             let err = make_error(self.sources, "KRV-E332", member_span, &format!(".{}", name), "`[Int]` or `[String]`", &[("member", "sort"), ("found", &td)]);
@@ -307,7 +338,7 @@ impl<'a> Checker<'a> {
                     }
                     "join" => {
                         if matches!(elem_ty, Type::String) {
-                            Some((name.to_string(), vec![Type::String], Type::String, None))
+                            Some((lookup.to_string(), vec![Type::String], Type::String, None))
                         } else {
                             let td = self.type_name(bt);
                             let err = make_error(self.sources, "KRV-E332", member_span, &format!(".{}", name), "`[String]`", &[("member", "join"), ("found", &td)]);
@@ -326,20 +357,20 @@ impl<'a> Checker<'a> {
                 len_like = true;
                 let v = (**val).clone();
                 let get_ret = if is_nullable(&v) { v.clone() } else { Type::Nullable(Box::new(v.clone())) };
-                match name {
-                    "get" => Some((name.to_string(), vec![Type::String], get_ret, None)),
-                    "set" => Some((name.to_string(), vec![Type::String, v], Type::Null, None)),
-                    "has" => Some((name.to_string(), vec![Type::String], Type::Bool, None)),
-                    "remove" => Some((name.to_string(), vec![Type::String], Type::Bool, None)),
-                    "keys" => Some((name.to_string(), vec![], Type::List(Box::new(Type::String)), None)),
+                match lookup {
+                    "get" => Some((lookup.to_string(), vec![Type::String], get_ret, None)),
+                    "set" => Some((lookup.to_string(), vec![Type::String, v], Type::Null, None)),
+                    "has" => Some((lookup.to_string(), vec![Type::String], Type::Bool, None)),
+                    "remove" => Some((lookup.to_string(), vec![Type::String], Type::Bool, None)),
+                    "keys" => Some((lookup.to_string(), vec![], Type::List(Box::new(Type::String)), None)),
                     _ => None,
                 }
             }
             Type::Tcp => {
-                match name {
-                    "send" => Some((name.to_string(), vec![Type::String], Type::Null, Some("net"))),
-                    "recv_line" => Some((name.to_string(), vec![], Type::Nullable(Box::new(Type::String)), Some("net"))),
-                    "close" => Some((name.to_string(), vec![], Type::Null, Some("net"))),
+                match lookup {
+                    "send" => Some((lookup.to_string(), vec![Type::String], Type::Null, Some("net"))),
+                    "recv_line" => Some((lookup.to_string(), vec![], Type::Nullable(Box::new(Type::String)), Some("net"))),
+                    "close" => Some((lookup.to_string(), vec![], Type::Null, Some("net"))),
                     _ => None,
                 }
             }
@@ -364,6 +395,22 @@ impl<'a> Checker<'a> {
             e.res = Res::Error;
             return Type::Error;
         }
+        if name == "len" && len_like && args.is_empty() {
+            let span = Span::new(member_span.file, member_span.start, e.span.end);
+            let found = self.src(&span);
+            let err = make_error(self.sources, "KRV-E338", &span, &found, ".len", &[]);
+            let edit = make_edit(self.sources, member_span.file, member_span.start, e.span.end, ".len");
+            self.errors.push(with_fix(err, vec![edit]));
+            e.res = Res::Error;
+            return Type::Int;
+        }
+        if name == "size" && matches!(bt, Type::Map(_)) && args.is_empty() {
+            let td = self.type_name(bt);
+            let whole = Span::new(member_span.file, member_span.start, e.span.end);
+            self.member_fix(member_span, &whole, &td, ".size", ".len");
+            e.res = Res::Error;
+            return Type::Int;
+        }
         let td = self.type_name(bt);
         let Some((mname, params, ret, cap)) = spec else {
             let found = format!(".{}", name);
@@ -383,11 +430,15 @@ impl<'a> Checker<'a> {
             _ => "?",
         };
         let path = format!("{}.{}", ns, mname);
-        self.check_args_against(&path, args, &params);
+        if let Some(needed_member) = mapped {
+            let found_member = format!(".{}", name);
+            self.member_fix(member_span, member_span, &td, &found_member, needed_member);
+        }
+        self.check_args_against(&path, args, &params, &e.span);
         if let Some(cap) = cap {
             self.direct_caps.push(DirectCap { cap: cap.to_string(), callee: path.clone(), span: e.span.clone() });
         }
-        e.res = Res::Method(path);
+        e.res = if mapped.is_some() { Res::Error } else { Res::Method(path) };
         ret
     }
 }

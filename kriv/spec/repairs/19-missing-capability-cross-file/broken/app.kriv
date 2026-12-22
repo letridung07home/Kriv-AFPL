@@ -1,0 +1,5 @@
+import { stamp } from "./util.kriv"
+
+fn main() {
+  stamp()
+}

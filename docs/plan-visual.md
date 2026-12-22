@@ -16,8 +16,8 @@ flowchart TB
     M1["M1 · Freeze the v0 spec<br/>Write the short reference, the error list,<br/>and 10 broken programs with repairs<br/>DONE · reference 1,882 tokens · 10 repairs"]:::done
     M2["M2 · Walking skeleton<br/>First Rust compiler and runtime; pure code first<br/>Errors come out as data<br/>One sample program builds and passes tests<br/>A broken program is fixed by one patch<br/>DONE · 4 tests · 10 repairs"]:::done
     M3["M3 · World and fake tests<br/>Real providers for build and run; fake providers for test<br/>Test mode links the fake runtime only<br/>Same result twice and in reverse order<br/>DONE · 7 world tests · 13 M3 checks"]:::done
-    M4["M4 · Fix coverage<br/>Take top error classes from M0 and real runs<br/>Add a fix test for each; keep the no-fix list short<br/>NEXT"]:::next
-    M5["M5 · First real number<br/>Run the held-out set, the TypeScript baseline,<br/>and the no-fix comparison<br/>Publish a short report"]:::later
+    M4["M4 · Fix coverage<br/>Take top error classes from M0 and real runs<br/>Add a fix test for each; keep the no-fix list short<br/>DONE · 17 fix classes · 19 repairs"]:::done
+    M5["M5 · First real number<br/>Run the held-out set, the TypeScript baseline,<br/>and the no-fix comparison<br/>Publish a short report<br/>NEXT"]:::next
 
     M0 --> M1 --> M2 --> M3 --> M4 --> M5
 ```
@@ -59,11 +59,11 @@ flowchart LR
 | Stage | In plain words | Main output | Done when | Status |
 | --- | --- | --- | --- | --- |
 | **M0 — Measure first** | Measure how many edits an AI agent needs in TypeScript, a language we already have. | The harness, 25 dev tasks, and the TypeScript baseline report. | The baseline one-try rate and the top error classes by cause are known. | Done |
-| **M1 — Freeze the v0 spec** | Decide exactly what Kriv v0 looks like. | A reference within the 2,000-token budget, the error list for the top error classes from M0, and 10 broken programs with their repairs. | Syntax, core types, memory model, error model, modules, and the first stdlib names are settled. | Done |
+| **M1 — Freeze the v0 spec** | Decide exactly what Kriv v0 looks like. | A reference within the 2,000-token budget, the error list for the top error classes from M0, and 10 broken programs with their repairs (19 after M4). | Syntax, core types, memory model, error model, modules, and the first stdlib names are settled. | Done |
 | **M2 — Walking skeleton** | Build the first Rust compiler and runtime, pure code first. | `kriv check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; C output and the runtime library; errors come out as data. | One sample program becomes a native binary and passes its tests; a broken version is repaired by one patch. | Done |
 | **M3 — World and fake tests** | Add the real world, and fake providers for tests. | Capabilities such as `time`, `random`, `http`, `net`, and `fs`; real runtime for run and build, fake runtime for test. | The same test gives the same result twice and in reverse order; a network call with no fake route fails with the method and URL. | Done |
-| **M4 — Fix coverage** | Make the top error classes from M0 and from real runs easier for the agent to repair. | A fix test for each top error class, and a short, visible no-fix list. | Every error class has a tested fix or a visible no-fix label with a reason (plan decision 4). | Next |
-| **M5 — First real number** | Measure Kriv itself for the first time. | A run of the held-out set, the TypeScript baseline, and the no-fix comparison, plus a short report. | The report is published, and the next step is picked from the data. | Later |
+| **M4 — Fix coverage** | Make the top error classes from M0 and from real runs easier for the agent to repair. | Six new safe fix classes, a repair fixture for every fix class, one patch across files, and a visible no-fix list. | Every error class has a tested fix or a visible no-fix label with a reason (plan decision 4). | Done |
+| **M5 — First real number** | Measure Kriv itself for the first time. | A run of the held-out set, the TypeScript baseline, and the no-fix comparison, plus a short report. | The report is published, and the next step is picked from the data. | Next |
 
 ## M0 in numbers
 
@@ -100,10 +100,10 @@ The v0 spec is frozen in [kriv/spec/](../kriv/spec/README.md). Full decisions: [
 | Reference size | 1,882 `cl100k_base` tokens (1,886 `o200k_base`), 6,668 characters, 1,094 words |
 | CI token gate (`ceil(chars / 3.4)`) | 1,962 ≤ 2,000 budget |
 | Keywords in the reference | 24, each listed once |
-| Error catalog | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test |
+| Error catalog at M1 | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test |
 | M0 error classes mapped | 20 of 20; 3 classes removed by design, new fixes cover `.length`, missing import name, String+Int, nullable condition |
 | Stdlib signatures | 53 one-line signatures with rules |
-| Broken programs with repairs | 10 fixtures; 10 patches, 12 edits; verified by `node kriv/spec/verify.mjs` |
+| Broken programs with repairs at M1 | 10 fixtures; 10 patches, 12 edits; verified by `node kriv/spec/verify.mjs` (19 fixtures after M4) |
 | Language questions settled | Syntax, core types, memory model, error model, modules, needs, stdlib, test fakes, no-async world calls |
 
 ## M2 in numbers
@@ -137,6 +137,20 @@ The world and fake tests are complete. Full decisions: [m3-decisions.md](m3-deci
 | M3 compiler tests | `kriv/compiler/tests/m3.rs`: 13 integration tests; `m2.rs`: 13 tests |
 | Scope | real HTTP is plain `http://` HTTP/1.1 (no TLS, no redirects); `net` and `http` work in run and build |
 
+## M4 in numbers
+
+Fix coverage is complete. Full decisions: [m4-decisions.md](m4-decisions.md).
+
+| Measure | Result |
+| --- | ---: |
+| Compile classes with a safe fix | 17 of 72 (23.6%), up from 11 of 66 (16.7%) at M1 |
+| New fix classes | `KRV-E337` TypeScript members, `KRV-E338` `.len()`, `KRV-E339` Int for String at a call, `KRV-E340` missing nullable field, `KRV-E341` TypeScript type names, `KRV-E342` import path form |
+| Error catalog | 87 codes: 72 compile (17 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test |
+| Repair fixtures | 19 in [kriv/spec/repairs/](../kriv/spec/repairs/README.md); every fix class covered; E204 spans files in fixture 19 |
+| Visible no-fix list | [kriv/spec/no-fix.md](../kriv/spec/no-fix.md), generated from the catalog: 55 codes with reasons; `kriv spec` prints the same list |
+| M4 compiler tests | `kriv/compiler/tests/m4.rs`: 13 integration tests; `m2.rs`: 13; `m3.rs`: 13 |
+| Scope | six new safe fix classes, one patch across files, fixture for every fix class; test and runtime failures stay no-fix feedback |
+
 ## Where to look
 
 - Kriv v0 spec: [kriv/spec/README.md](../kriv/spec/README.md)
@@ -145,6 +159,8 @@ The world and fake tests are complete. Full decisions: [m3-decisions.md](m3-deci
 - M2 sample: [kriv/examples/sample/app.kriv](../kriv/examples/sample/app.kriv)
 - M3 decisions: [m3-decisions.md](m3-decisions.md)
 - M3 world example: [kriv/examples/world/app.kriv](../kriv/examples/world/app.kriv)
+- M4 decisions: [m4-decisions.md](m4-decisions.md)
+- Visible no-fix list: [kriv/spec/no-fix.md](../kriv/spec/no-fix.md)
 - Harness commands and task format: [bench/README.md](../bench/README.md)
 - Hosted baseline report: [baseline-typescript-fresh.md](../bench/results/baseline-typescript-fresh.md)
 - Why there are three report pairs, and which one to use: [bench/results/README.md](../bench/results/README.md)
