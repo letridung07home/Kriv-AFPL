@@ -215,7 +215,7 @@ fn spec_command_prints_reference_and_generated_tables() {
             assert!(text.contains(line), "kriv spec is missing stdlib line: {}", line);
         }
     }
-    assert_eq!(sig_count, 54, "expected 54 stdlib signatures");
+    assert_eq!(sig_count, 53, "expected 53 stdlib signatures");
 
     let errors = fs::read_to_string(root.join("spec/errors.md")).expect("errors");
     let mut code_count = 0;
@@ -446,24 +446,6 @@ fn import_cycle_chain_e310_text_and_build_cleans_temp() {
     assert!(b.status.success(), "build failed: {}", stderr(&b));
     let leftovers: Vec<_> = fs::read_dir(&tmp).unwrap().map(|e| e.unwrap().path()).collect();
     assert!(leftovers.is_empty(), "build left temp files: {:?}", leftovers);
-}
-
-#[test]
-fn else_if_conditions_keep_temporaries_in_scope() {
-    let work = work_dir("else-if-temps");
-    fs::write(
-        work.join("e.kriv"),
-        "fn classify(role: String, level: Int) -> Int {\n  if role == \"admin\" {\n    return 10\n  } else if role.starts_with(\"ed\") and level > 2 {\n    return 20\n  } else if role == \"viewer\" or role.ends_with(\"guest\") {\n    return 30\n  } else {\n    return 0\n  }\n}\n\nfn label(line: String) -> String {\n  let out = \"\"\n  if line.starts_with(\"a\") {\n    out = \"a\"\n  } else if line.starts_with(\"b\") {\n    out = \"b\"\n  } else if line.starts_with(\"c\") {\n    out = \"c\"\n  }\n  return out\n}\n\ntest \"else if temp conditions\" {\n  expect classify(\"admin\", 1) == 10\n  expect classify(\"editor\", 3) == 20\n  expect classify(\"viewer\", 1) == 30\n  expect classify(\"myguest\", 1) == 30\n  expect classify(\"other\", 1) == 0\n  expect label(\"a1\") == \"a\"\n  expect label(\"b1\") == \"b\"\n  expect label(\"c1\") == \"c\"\n  expect label(\"zz\") == \"\"\n}\n",
-    )
-    .unwrap();
-    let out = run(&["test", "--json", "e.kriv"], &work);
-    assert!(
-        out.status.success(),
-        "else-if condition tests failed: {}{}",
-        stdout(&out),
-        stderr(&out)
-    );
-    assert!(stdout(&out).contains("\"ok\":true"), "json report not ok: {}", stdout(&out));
 }
 
 /// Every exported runtime function must be declared in the C header, and no

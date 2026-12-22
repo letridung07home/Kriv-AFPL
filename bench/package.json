@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Kriv benchmark harness, TypeScript baseline, and Kriv dev tasks",
+  "description": "Kriv benchmark harness and TypeScript baseline (M0)",
   "scripts": {
     "bench": "node cli.ts",
     "test": "node --test harness/harness.test.ts",

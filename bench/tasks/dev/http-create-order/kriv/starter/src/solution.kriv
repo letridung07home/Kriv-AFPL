@@ -1,7 +1,0 @@
-type OrderLine = { sku: String, qty: Int }
-
-type CreateOrderResult = Ok { order_id: String } | Err { errors: [String] }
-
-fn create_order(lines: [OrderLine]) -> CreateOrderResult {
-  return CreateOrderResult.Err { errors: ["not implemented"] }
-}

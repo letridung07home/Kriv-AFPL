@@ -472,13 +472,14 @@ impl<'a> Cg<'a> {
                 }
             }
             Some(ElseBranch::If(inner)) => {
-                // Emit the nested `if` inside an `else` block, not as a C
-                // `else if`. A condition can declare temporaries (calls,
-                // string literals, short-circuit `and`/`or`); those must be
-                // declared in the else block so they stay in scope for the
-                // condition and its branches.
-                out.push_str("  } else {\n");
-                self.emit_stmt(inner, out);
+                if let StmtKind::If { cond, then_block, else_branch } = &inner.kind {
+                    let c = self.emit_expr(cond, out);
+                    let _ = writeln!(out, "  }} else if (k_b({})) {{", c);
+                    for s in &then_block.stmts {
+                        self.emit_stmt(s, out);
+                    }
+                    self.emit_else(else_branch, out);
+                }
             }
         }
     }
@@ -909,10 +910,6 @@ impl<'a> Cg<'a> {
                     }
                     "file" => {
                         let _ = writeln!(out, "  kriv_fake_file({}, {}, {});", arg_vals[0], arg_vals[1], line);
-                        "KNull()".to_string()
-                    }
-                    "missing_file" => {
-                        let _ = writeln!(out, "  kriv_fake_missing_file({}, {});", arg_vals[0], line);
                         "KNull()".to_string()
                     }
                     "http" => {

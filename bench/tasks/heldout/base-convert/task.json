@@ -1,6 +1,0 @@
-{
-  "id": "base-convert",
-  "title": "Convert numbers between bases",
-  "difficulty": "medium",
-  "needs": ["pure"]
-}

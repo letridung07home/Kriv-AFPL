@@ -1,5 +1,0 @@
-type NoteEntry = { name: String, lines: Int }
-
-fn build_notes_index(dir: String, output_path: String) -> [NoteEntry] {
-  return []
-}

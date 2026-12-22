@@ -12,12 +12,12 @@ flowchart TB
     classDef next fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a;
     classDef later fill:#f3f4f6,stroke:#9ca3af,color:#374151;
 
-    M0["M0 · Measure first<br/>Build the test bed and the TypeScript baseline<br/>Run 25 tasks with an AI agent<br/>DONE · kept baseline: one-try 96.0%"]:::done
+    M0["M0 · Measure first<br/>Build the test bed and the TypeScript baseline<br/>Run 25 tasks with an AI agent<br/>DONE · one-try rate 76.0%"]:::done
     M1["M1 · Freeze the v0 spec<br/>Write the short reference, the error list,<br/>and 10 broken programs with repairs<br/>DONE · reference 1,882 tokens · 10 repairs"]:::done
     M2["M2 · Walking skeleton<br/>First Rust compiler and runtime; pure code first<br/>Errors come out as data<br/>One sample program builds and passes tests<br/>A broken program is fixed by one patch<br/>DONE · 4 tests · 10 repairs"]:::done
     M3["M3 · World and fake tests<br/>Real providers for build and run; fake providers for test<br/>Test mode links the fake runtime only<br/>Same result twice and in reverse order<br/>DONE · 7 world tests · 13 M3 checks"]:::done
     M4["M4 · Fix coverage<br/>Take top error classes from M0 and real runs<br/>Add a fix test for each; keep the no-fix list short<br/>DONE · 17 fix classes · 19 repairs"]:::done
-    M5["M5 · First real number<br/>Dev set: TypeScript and Kriv baselines done<br/>No-fix Kriv comparison done: final pass 88.0%<br/>Revised held-out run once: TS one-try 96.0% · Kriv 96.0%<br/>IN PROGRESS · dev one-try: TS 96.0% · Kriv 56.0%"]:::next
+    M5["M5 · First real number<br/>Run the held-out set, the TypeScript baseline,<br/>and the no-fix comparison<br/>Publish a short report<br/>NEXT"]:::next
 
     M0 --> M1 --> M2 --> M3 --> M4 --> M5
 ```
@@ -63,11 +63,33 @@ flowchart LR
 | **M2 — Walking skeleton** | Build the first Rust compiler and runtime, pure code first. | `kriv check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; C output and the runtime library; errors come out as data. | One sample program becomes a native binary and passes its tests; a broken version is repaired by one patch. | Done |
 | **M3 — World and fake tests** | Add the real world, and fake providers for tests. | Capabilities such as `time`, `random`, `http`, `net`, and `fs`; real runtime for run and build, fake runtime for test. | The same test gives the same result twice and in reverse order; a network call with no fake route fails with the method and URL. | Done |
 | **M4 — Fix coverage** | Make the top error classes from M0 and from real runs easier for the agent to repair. | Six new safe fix classes, a repair fixture for every fix class, one patch across files, and a visible no-fix list. | Every error class has a tested fix or a visible no-fix label with a reason (plan decision 4). | Done |
-| **M5 — First real number** | Measure Kriv itself for the first time. | Kriv v0 dev-set and held-out task files, the Kriv dev-set baseline (one-try rate 56.0%), the TypeScript baseline at the same model and setting (one-try rate 96.0%), the Kriv no-fix comparison (one-try 56.0%, final pass 88.0%), and the held-out TypeScript and Kriv runs (revised tests, run once; TypeScript one-try 96.0%, final pass 100.0%; Kriv one-try 96.0%, final pass 96.0%). | A short report is published, and the next step is picked from the data. | In progress |
+| **M5 — First real number** | Measure Kriv itself for the first time. | A run of the held-out set, the TypeScript baseline, and the no-fix comparison, plus a short report. | The report is published, and the next step is picked from the data. | Next |
 
 ## M0 in numbers
 
-The original M0 run from another model was removed on 2026-12-22 when reporting moved to one model and setting (it stays in git history). M1 was frozen against its error table; the table and the M0 numbers below are re-based on the kept TypeScript baseline (`hy4-flash`, `reasoning_effort=none`, 25 dev tasks, fresh chat per task, 4 fix rounds): one-try rate 96.0% (24/25), final pass rate 96.0% (24/25), mean fix rounds 0.32, first draft pass 80.0% (20/25), 8 fix rounds (test-failure 7, compile-error-no-fix 1). Top error class: `test:assertion` (round cost 7.0), next `TS2554` (1.0). One task failed at the limit: json-patch-apply. The dev set did not hit a ceiling, so it was not made harder. Full table: [baseline-typescript-hy4-flash-nothinking.md](../bench/results/baseline-typescript-hy4-flash-nothinking.md).
+The hosted baseline ran on 25 tasks with a fresh chat per task. Model: `nvidia/nemotron-3.5-lightning:free`. Limit: 4 fix rounds per task.
+
+| Measure | Result |
+| --- | ---: |
+| One-try rate (0 or 1 fix rounds) | 76.0% (19/25) |
+| Final pass rate | 80.0% (20/25) |
+| Mean fix rounds | 1.00 |
+| Median fix rounds | 0.00 |
+| Pass on the first draft (0 rounds) | 52.0% (13/25) |
+| Needed 2 or more rounds | 20.0% (5/25) |
+| Fix success rate | 32.0% (8/25) |
+
+Why the agent had to edit (25 fix rounds in total):
+
+| Cause | Rounds | Share |
+| --- | ---: | ---: |
+| Compile error, no fix (`compile-error-no-fix`) | 13 | 52% |
+| Failed test (`test-failure`) | 10 | 40% |
+| Runtime error (`runtime-error`) | 2 | 8% |
+
+- Top error class: `test:assertion` (round cost 10.5). Next: `TS2345` (1.7) and `runtime:Error` (1.5).
+- Five tasks failed at the limit: chess-move-validator, cron-next, json-patch-apply, mini-interpreter, and sql-select.
+- The dev set did not hit a ceiling, so it was not made harder. M1 is done; M2 is next.
 
 ## M1 in numbers
 
@@ -79,8 +101,8 @@ The v0 spec is frozen in [kriv/spec/](../kriv/spec/README.md). Full decisions: [
 | CI token gate (`ceil(chars / 3.4)`) | 1,962 ≤ 2,000 budget |
 | Keywords in the reference | 24, each listed once |
 | Error catalog at M1 | 81 codes: 66 compile (11 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test |
-| TypeScript baseline error classes mapped | 2 of 2 in the kept baseline; M1 was frozen against the earlier 20-class table. Design removes 3 TypeScript classes and adds fixes for `.length`, missing import name, String+Int, nullable condition |
-| Stdlib signatures | 54 one-line signatures with rules (53 at M1; M5 added `fake.missing_file`) |
+| M0 error classes mapped | 20 of 20; 3 classes removed by design, new fixes cover `.length`, missing import name, String+Int, nullable condition |
+| Stdlib signatures | 53 one-line signatures with rules |
 | Broken programs with repairs at M1 | 10 fixtures; 10 patches, 12 edits; verified by `node kriv/spec/verify.mjs` (19 fixtures after M4) |
 | Language questions settled | Syntax, core types, memory model, error model, modules, needs, stdlib, test fakes, no-async world calls |
 
@@ -95,7 +117,7 @@ The walking skeleton is complete. Full decisions: [m2-decisions.md](m2-decisions
 | Repair fixtures as compiler tests | 10 of 10: exact `error.json` on check, `kriv fix` gives `fixed/` and zero errors |
 | Sample program | [kriv/examples/sample/](../kriv/examples/sample/app.kriv); 4 tests pass in both pass orders; native binary from `kriv build` |
 | Broken sample | [kriv/examples/sample-broken/](../kriv/examples/sample-broken/app.kriv); one `kriv fix` patch (KRV-E318) restores the sample |
-| Generated lists | `kriv spec` prints the reference plus 54 stdlib signatures and 81 error codes from compiler tables |
+| Generated lists | `kriv spec` prints the reference plus 53 stdlib signatures and 81 error codes from compiler tables |
 | Scope | pure language; world calls check and stop at build with the M3 message |
 
 ## M3 in numbers
@@ -129,47 +151,6 @@ Fix coverage is complete. Full decisions: [m4-decisions.md](m4-decisions.md).
 | M4 compiler tests | `kriv/compiler/tests/m4.rs`: 13 integration tests; `m2.rs`: 13; `m3.rs`: 13 |
 | Scope | six new safe fix classes, one patch across files, fixture for every fix class; test and runtime failures stay no-fix feedback |
 
-## M5 in numbers (dev-set and held-out baselines at one setting)
-
-The 25 dev tasks have Kriv v0 files (Kriv spec, starter, tests, reference solution), and the harness supports `--lang kriv`. Both runs use hosted `hy4-flash` via the project hosted endpoint, `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4, fresh chat per task, and 4 fix rounds. TypeScript report: [baseline-typescript-hy4-flash-nothinking.md](../bench/results/baseline-typescript-hy4-flash-nothinking.md). Kriv report: [baseline-kriv-hy4-flash-nothinking.md](../bench/results/baseline-kriv-hy4-flash-nothinking.md). No-fix comparison report: [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md). Full decisions and translation notes: [m5-decisions.md](m5-decisions.md). Held-out reports (revised set, run once): [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md) and [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md).
-
-| Measure | TypeScript (hy4-flash, no thinking) | Kriv v0 (hy4-flash, no thinking) |
-| --- | ---: | ---: |
-| One-try rate (0 or 1 fix rounds) | 96.0% (24/25) | 56.0% (14/25) |
-| Final pass rate | 96.0% (24/25) | 92.0% (23/25) |
-| Pass on the first draft (0 rounds) | 80.0% (20/25) | 40.0% (10/25) |
-| Mean fix rounds | 0.32 | 1.36 |
-| Median fix rounds | 0.00 | 1.00 |
-| Needed 2 or more rounds | 4.0% (1/25) | 44.0% (11/25) |
-| Fix rounds applied | 8 | 34 |
-| Fix success rate | 50.0% (4/8) | 41.2% (14/34) |
-| Wall-clock per task | mean 9.4 s, median 4.5 s | mean 19.8 s, median 9.8 s |
-| Check time per task | mean 1.59 s | mean 0.63 s |
-
-TypeScript rounds by cause: `test-failure` 7 (87.5%), `compile-error-no-fix` 1 (12.5%); error classes: `test:assertion` 7.0 and `TS2554` 1.0. Kriv rounds by cause: `compile-error-no-fix` 24 (70.6%), `test-failure` 6 (17.6%), `compile-error-with-fix` 3 (8.8%), `runtime-error` 1 (2.9%). Top Kriv error classes by round cost: `KRV-E007` 5.5 (primary in 20 of 34 rounds), `KRV-E303` 5.2, `KRV-T001` 5.0, `KRV-E101` 4.1, `KRV-E313` 2.5, `KRV-E324` 2.0. Kriv tasks with 2 or more rounds (11): chess-move-validator (2), diff-lines (2), eval-expr (2), http-create-order (4), json-patch-apply (4), ledger-engine (2), merge-intervals (2), mini-interpreter (4), poker-eval (2), read-config (2), sql-select (4). `http-create-order` and `json-patch-apply` failed at the limit for Kriv; `json-patch-apply` also failed at the limit for TypeScript.
-
-- Comparison at the same model and setting: TypeScript leads on every pass-rate and fix-round measure on the dev set: one-try 96.0% vs 56.0%, first draft 80.0% vs 40.0%, mean fix rounds 0.32 vs 1.36, final pass 96.0% vs 92.0%. Neither run hit the ceiling. Fix patches appeared in 3 of 34 Kriv rounds (2 tasks) and none counted as a fix success. With one run per language, treat the gap as a signal, not a precise effect size.
-- Both run manifests and report headers record `reasoningEffort: none` and `concurrency: 4`.
-- No-fix comparison at the same setting (`--no-fix` removes the offered fix patch from compile feedback): one-try 56.0% (14/25) in both Kriv runs, final pass 88.0% (22/25) without patches vs 92.0% (23/25) with patches, mean fix rounds 1.60 vs 1.36 (40 vs 34 rounds). The patched run had only 3 fix-class rounds, none a fix success. First-draft passes differ (8/25 vs 10/25), so run variance is as large as the gap. The offered patches show no clear benefit on the dev set.
-- A first baseline attempt exposed a compiler bug: temporaries in `else if` conditions were scoped to the previous block, and valid programs failed in gcc on 6 tasks. The fix is in `kriv/compiler/src/codegen.rs` with a regression test; the published baselines use the fixed build.
-
-### Held-out run (revised set, once)
-
-The held-out set has 25 new tasks in `bench/tasks/heldout/` (TypeScript and Kriv v0 files; test names and counts match in both languages). The http-list-items and notes-index tests were revised before this run; the Kriv fake fs gained `fake.missing_file` (stdlib signatures 53 → 54). Reports: [TypeScript held-out](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md) and [Kriv held-out](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md).
-
-| Measure | TypeScript | Kriv v0 |
-| --- | ---: | ---: |
-| One-try rate | 96.0% (24/25) | 96.0% (24/25) |
-| Final pass rate | 100.0% (25/25) | 96.0% (24/25) |
-| First draft pass | 92.0% (23/25) | 80.0% (20/25) |
-| Mean fix rounds | 0.12 | 0.24 |
-| Fix success rate | 66.7% (2/3) | 66.7% (4/6) |
-
-- TypeScript leads on first draft (92.0% vs 80.0%), mean fix rounds (0.12 vs 0.24) and final pass (100.0% vs 96.0%); one-try is tied at 96.0% (24/25 each). The gap is smaller than on dev (dev one-try 96.0% vs 56.0%).
-- TypeScript reached the final-pass ceiling (25/25) but not the one-try ceiling (one task needed 2 rounds). Kriv failed one task at the limit: business-days (2 rounds, 5 checks, final `test-failure`). One run per language on the revised set; the earlier run before the added tests was replaced.
-- Kriv had 6 rounds in 5 tasks (test-failure 3, compile-error-no-fix 3; 0 fix-class rounds). All three added tests (two http-list-items 100-page cap tests, one notes-index missing-read test) pass on the first check in both languages. No-fix mode was not run on the held-out set.
-- Still open for M5: the final short report and the next-step choice from the data.
-
 ## Where to look
 
 - Kriv v0 spec: [kriv/spec/README.md](../kriv/spec/README.md)
@@ -179,12 +160,8 @@ The held-out set has 25 new tasks in `bench/tasks/heldout/` (TypeScript and Kriv
 - M3 decisions: [m3-decisions.md](m3-decisions.md)
 - M3 world example: [kriv/examples/world/app.kriv](../kriv/examples/world/app.kriv)
 - M4 decisions: [m4-decisions.md](m4-decisions.md)
-- M5 decisions (Kriv dev and held-out task files, baselines, translation notes): [m5-decisions.md](m5-decisions.md)
 - Visible no-fix list: [kriv/spec/no-fix.md](../kriv/spec/no-fix.md)
 - Harness commands and task format: [bench/README.md](../bench/README.md)
-- TypeScript baseline report (same model and setting as Kriv): [baseline-typescript-hy4-flash-nothinking.md](../bench/results/baseline-typescript-hy4-flash-nothinking.md)
-- Kriv dev-set baseline report (M5): [baseline-kriv-hy4-flash-nothinking.md](../bench/results/baseline-kriv-hy4-flash-nothinking.md)
-- Kriv no-fix comparison report (M5): [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md)
-- Held-out TypeScript report (M5, revised set, run once): [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md)
-- Held-out Kriv report (M5, revised set, run once): [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md)
-- What each report pair is, and which one to use: [bench/results/README.md](../bench/results/README.md)
+- Hosted baseline report: [baseline-typescript-fresh.md](../bench/results/baseline-typescript-fresh.md)
+- Why there are three report pairs, and which one to use: [bench/results/README.md](../bench/results/README.md)
+- Provisional subagent baseline (history): [baseline-typescript.md](../bench/results/baseline-typescript.md)

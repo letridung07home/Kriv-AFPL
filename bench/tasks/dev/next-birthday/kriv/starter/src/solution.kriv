@@ -1,3 +1,0 @@
-fn days_until_birthday(birth_date: String) -> Int {
-  return 0
-}

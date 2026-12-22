@@ -48,7 +48,6 @@ pub const STDLIB: &[(&str, &str)] = &[
     ("fake.clock(ms: Int)", "sets the fake clock to `ms`."),
     ("fake.seed(seed: Int)", "sets the SplitMix64 state to the 64 bits of `seed`."),
     ("fake.file(path: String, text: String)", "writes a file into the test's temp fs."),
-    ("fake.missing_file(path: String)", "adds a listed file name with no contents to the test's temp fs: `fs.list` includes it, `fs.read_text` returns `null`, and `fs.exists` is `false`; a later write makes it a normal file."),
     ("fake.http(method: String, url: String, status: Int, body: String)", "appends a response to the fake route queue for `(method, url)`; calls consume the queue in order and the last response repeats."),
     ("fake.output() -> [String]", "lines captured from `console.print` since the test started."),
     ("fake.requests() -> [HttpRequest]", "new list of the requests passed to `http.request` so far in this test, in call order, with copies of method, url, headers and body."),

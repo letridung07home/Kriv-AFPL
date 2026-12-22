@@ -1,5 +1,0 @@
-type ProbeResult = { url: String, ok: Bool, status: Int }
-
-fn check_endpoints(urls: [String]) -> [ProbeResult] {
-  return []
-}

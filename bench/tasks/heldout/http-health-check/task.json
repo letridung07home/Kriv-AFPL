@@ -1,6 +1,0 @@
-{
-  "id": "http-health-check",
-  "title": "Check endpoint health",
-  "difficulty": "medium",
-  "needs": ["http"]
-}

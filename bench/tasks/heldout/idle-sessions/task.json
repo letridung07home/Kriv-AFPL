@@ -1,6 +1,0 @@
-{
-  "id": "idle-sessions",
-  "title": "Idle session store",
-  "difficulty": "medium",
-  "needs": ["time"]
-}

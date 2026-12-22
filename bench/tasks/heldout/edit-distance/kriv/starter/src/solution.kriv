@@ -1,3 +1,0 @@
-fn edit_distance(a: String, b: String) -> Int {
-  return 0
-}

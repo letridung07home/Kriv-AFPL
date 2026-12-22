@@ -1,6 +1,0 @@
-{
-  "id": "version-compare",
-  "title": "Compare semantic versions",
-  "difficulty": "medium",
-  "needs": ["pure"]
-}

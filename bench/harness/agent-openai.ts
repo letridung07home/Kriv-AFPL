@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Language, Manifest, ManifestTask, Task } from "./types.ts";
+import type { Manifest, ManifestTask, Task } from "./types.ts";
 import { benchRoot, listFiles, toPosix } from "./tasks.ts";
 import { prepareWorkspace, taskMarkdown } from "./workspace.ts";
 import { performLoggedCheck, readCheckLog } from "./checker.ts";
@@ -235,25 +235,19 @@ export async function runOpenAiTask(
   workspace: string,
   logPath: string,
   config: OpenAiConfig,
-  options: { maxFixRounds: number; maxSteps?: number; noFix?: boolean },
+  options: { maxFixRounds: number; maxSteps?: number },
 ): Promise<OpenAiTaskOutcome> {
   const maxFixRounds = options.maxFixRounds;
   const maxSteps = options.maxSteps ?? 30;
   const maxChecks = maxFixRounds + 1;
-  const isKriv = task.language === "kriv";
-  const solutionPath = isKriv ? "src/solution.kriv" : "src/solution.ts";
-  const referenceFile = isKriv ? "kriv.md" : "typescript.md";
-  const languageRule = isKriv
-    ? "- Do not define fn main(). Tests call your functions directly.\n"
-    : "";
-  const reference = readFileSync(path.join(benchRoot(), "reference", referenceFile), "utf8");
+  const reference = readFileSync(path.join(benchRoot(), "reference", "typescript.md"), "utf8");
   const systemPrompt = `You are a coding agent. You solve one programming task in one workspace.
 
 Use the tools to inspect files, write the solution, and check it.
 Rules:
-- Write the solution in ${solutionPath}. You may add helper files under src/.
+- Write the solution in src/solution.ts. You may add helper files under src/.
 - Do not edit tests. run_check restores tests before every run.
-${languageRule}- Check your work only with run_check. It compiles and tests the workspace.
+- Check your work only with run_check. It compiles and tests the workspace.
 - You may call run_check at most ${maxChecks} times: the first draft plus up to ${maxFixRounds} fix rounds.
 - Stop as soon as run_check reports PASS. Then reply with a short final message and no tool calls.
 - If run_check says the check limit is reached, stop and reply with the failure.
@@ -272,7 +266,7 @@ ${reference}
     { role: "system", content: systemPrompt },
     {
       role: "user",
-      content: `Solve the task "${task.config.title}". Read SPEC.md and ${solutionPath} first, then write ${solutionPath} and call run_check.`,
+      content: `Solve the task "${task.config.title}". Read SPEC.md and src/solution.ts first, then write src/solution.ts and call run_check.`,
     },
   ];
 
@@ -353,10 +347,13 @@ ${reference}
           writeFileSync(abs, content, "utf8");
           output = `Wrote ${content.length} bytes to ${rel}`;
         } else if (name === "run_check") {
-          const outcome = await performLoggedCheck(task, workspace, logPath, maxFixRounds, {
-            benchRootDir: benchRoot(),
-            noFix: options.noFix,
-          });
+          const outcome = await performLoggedCheck(
+            task,
+            workspace,
+            logPath,
+            maxFixRounds,
+            benchRoot(),
+          );
           output = outcome.message;
           if (outcome.entry?.pass) passed = true;
         } else {
@@ -383,51 +380,8 @@ ${reference}
   };
 }
 
-export interface ManifestExpectations {
-  runId: string;
-  suite: string;
-  language: Language;
-  model: string;
-  reasoningEffort: string | null;
-  concurrency: number;
-  noFix: boolean;
-  maxFixRounds: number;
-}
-
-export function manifestMismatches(prior: Manifest, current: ManifestExpectations): string[] {
-  const mismatches: string[] = [];
-  if (prior.runId !== current.runId) {
-    mismatches.push(`runId ${prior.runId} != ${current.runId}`);
-  }
-  if (prior.suite !== current.suite) {
-    mismatches.push(`suite ${prior.suite} != ${current.suite}`);
-  }
-  if ((prior.language ?? "typescript") !== current.language) {
-    mismatches.push(`language ${prior.language ?? "typescript"} != ${current.language}`);
-  }
-  if ((prior.model ?? "") !== current.model) {
-    mismatches.push(`model ${prior.model ?? "(none)"} != ${current.model}`);
-  }
-  if (prior.maxFixRounds !== current.maxFixRounds) {
-    mismatches.push(`maxFixRounds ${prior.maxFixRounds} != ${current.maxFixRounds}`);
-  }
-  if ((prior.reasoningEffort ?? null) !== current.reasoningEffort) {
-    mismatches.push(
-      `reasoningEffort ${prior.reasoningEffort ?? "(unset)"} != ${current.reasoningEffort ?? "(unset)"}`,
-    );
-  }
-  if (prior.concurrency !== undefined && prior.concurrency !== current.concurrency) {
-    mismatches.push(`concurrency ${prior.concurrency} != ${current.concurrency}`);
-  }
-  if ((prior.noFix ?? false) !== current.noFix) {
-    mismatches.push(`noFix ${prior.noFix ?? false} != ${current.noFix}`);
-  }
-  return mismatches;
-}
-
 export interface OpenAiSuiteOptions {
   suite: string;
-  language?: Language;
   runId: string;
   title?: string;
   workDir: string;
@@ -436,7 +390,6 @@ export interface OpenAiSuiteOptions {
   notes?: string[];
   maxSteps?: number;
   concurrency?: number;
-  noFix?: boolean;
 }
 
 export async function runOpenAiSuite(
@@ -444,11 +397,6 @@ export async function runOpenAiSuite(
   options: OpenAiSuiteOptions,
 ): Promise<BenchSummary> {
   const config = loadOpenAiConfig();
-  const language: Language = options.language ?? "typescript";
-  const requestedWorkers =
-    Number.isInteger(options.concurrency) && (options.concurrency ?? 1) > 0 ? options.concurrency! : 1;
-  const reasoningEffort = config.reasoningEffort ?? null;
-  const noFix = options.noFix === true;
   const manifestPath = path.join(options.workDir, "manifest.json");
   mkdirSync(options.workDir, { recursive: true });
   const priorTasks = new Map<string, ManifestTask>();
@@ -463,16 +411,19 @@ export async function runOpenAiSuite(
     }
   }
   if (priorManifest) {
-    const mismatches = manifestMismatches(priorManifest, {
-      runId: options.runId,
-      suite: options.suite,
-      language,
-      model: config.model,
-      reasoningEffort,
-      concurrency: requestedWorkers,
-      noFix,
-      maxFixRounds: options.maxFixRounds,
-    });
+    const mismatches: string[] = [];
+    if (priorManifest.runId !== options.runId) {
+      mismatches.push(`runId ${priorManifest.runId} != ${options.runId}`);
+    }
+    if (priorManifest.suite !== options.suite) {
+      mismatches.push(`suite ${priorManifest.suite} != ${options.suite}`);
+    }
+    if ((priorManifest.model ?? "") !== config.model) {
+      mismatches.push(`model ${priorManifest.model ?? "(none)"} != ${config.model}`);
+    }
+    if (priorManifest.maxFixRounds !== options.maxFixRounds) {
+      mismatches.push(`maxFixRounds ${priorManifest.maxFixRounds} != ${options.maxFixRounds}`);
+    }
     if (mismatches.length > 0) {
       throw new Error(
         `Work dir ${options.workDir} holds a different run (${mismatches.join("; ")}). Use a new --work-dir to start a new baseline, or repeat the same settings to resume.`,
@@ -483,12 +434,8 @@ export async function runOpenAiSuite(
     runId: options.runId,
     title: options.title ?? priorManifest?.title,
     suite: options.suite,
-    language,
     agent: "openai-compatible",
     model: config.model,
-    reasoningEffort,
-    concurrency: requestedWorkers,
-    noFix,
     maxFixRounds: options.maxFixRounds,
     createdAt: priorManifest?.createdAt ?? new Date().toISOString(),
     notes:
@@ -497,6 +444,8 @@ export async function runOpenAiSuite(
   };
   const maxChecks = options.maxFixRounds + 1;
   const queue = [...tasks];
+  const requestedWorkers =
+    Number.isInteger(options.concurrency) && (options.concurrency ?? 1) > 0 ? options.concurrency! : 1;
   const workerCount = Math.max(1, Math.min(requestedWorkers, queue.length || 1));
   let failure: unknown = null;
 
@@ -517,7 +466,7 @@ export async function runOpenAiSuite(
         return;
       }
     }
-    prepareWorkspace(task, workspace, options.maxFixRounds, { noFix });
+    prepareWorkspace(task, workspace, options.maxFixRounds);
     const meta = JSON.parse(
       readFileSync(path.join(workspace, ".bench", "meta.json"), "utf8"),
     ) as { preparedAt: string };
@@ -535,7 +484,6 @@ export async function runOpenAiSuite(
       outcome = await runOpenAiTask(task, workspace, logPath, config, {
         maxFixRounds: options.maxFixRounds,
         maxSteps: options.maxSteps,
-        noFix,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

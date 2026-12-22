@@ -1,3 +1,0 @@
-fn ms_until_next_alarm(alarms: [String]) -> Int | Null {
-  return 0
-}

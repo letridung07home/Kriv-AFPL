@@ -1,5 +1,0 @@
-type WeeklyWindow = { day: Int, start_minute: Int, end_minute: Int }
-
-fn wait_until_open(windows: [WeeklyWindow]) -> Int {
-  return -1
-}
