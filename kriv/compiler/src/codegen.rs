@@ -911,6 +911,10 @@ impl<'a> Cg<'a> {
                         let _ = writeln!(out, "  kriv_fake_file({}, {}, {});", arg_vals[0], arg_vals[1], line);
                         "KNull()".to_string()
                     }
+                    "missing_file" => {
+                        let _ = writeln!(out, "  kriv_fake_missing_file({}, {});", arg_vals[0], line);
+                        "KNull()".to_string()
+                    }
                     "http" => {
                         let _ = writeln!(out, "  kriv_fake_http({}, {}, {}, {}, {});", arg_vals[0], arg_vals[1], arg_vals[2], arg_vals[3], line);
                         "KNull()".to_string()

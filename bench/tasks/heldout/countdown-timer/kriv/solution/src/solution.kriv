@@ -1,0 +1,51 @@
+type Timer = { duration_ms: Int, remaining_ms: Int, running: Bool, started_at_ms: Int }
+
+fn create_timer(duration_ms: Int) -> Timer {
+  if duration_ms < 0 {
+    fail "invalid duration"
+  }
+  return Timer { duration_ms: duration_ms, remaining_ms: duration_ms, running: false, started_at_ms: 0 }
+}
+
+fn start_timer(timer: Timer) needs { time } {
+  if timer.running {
+    return
+  }
+  timer.running = true
+  timer.started_at_ms = time.now_ms()
+}
+
+fn pause_timer(timer: Timer) needs { time } {
+  if not timer.running {
+    return
+  }
+  let elapsed = time.now_ms() - timer.started_at_ms
+  let left = timer.remaining_ms - elapsed
+  if left < 0 {
+    left = 0
+  }
+  timer.remaining_ms = left
+  timer.running = false
+}
+
+fn reset_timer(timer: Timer) {
+  timer.running = false
+  timer.remaining_ms = timer.duration_ms
+  timer.started_at_ms = 0
+}
+
+fn time_left(timer: Timer) -> Int needs { time } {
+  if not timer.running {
+    return timer.remaining_ms
+  }
+  let elapsed = time.now_ms() - timer.started_at_ms
+  let left = timer.remaining_ms - elapsed
+  if left < 0 {
+    return 0
+  }
+  return left
+}
+
+fn is_finished(timer: Timer) -> Bool needs { time } {
+  return time_left(timer) == 0
+}

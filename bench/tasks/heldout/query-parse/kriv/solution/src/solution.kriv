@@ -1,0 +1,68 @@
+fn hex_value(ch: String) -> Int {
+  let digits = "0123456789abcdef"
+  return digits.index_of(ch.to_lower())
+}
+
+fn percent_decode(raw: String) -> String {
+  let table = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+  let out = ""
+  let i = 0
+  let n = raw.len
+  for _ in 0..n + 1 {
+    if i >= n {
+      break
+    }
+    let ch = raw[i]
+    if ch == "+" {
+      out = out + " "
+      i = i + 1
+      continue
+    }
+    if ch == "%" {
+      if i + 2 >= n {
+        fail "invalid encoding"
+      }
+      let hi = hex_value(raw[i + 1])
+      let lo = hex_value(raw[i + 2])
+      if hi < 0 or lo < 0 {
+        fail "invalid encoding"
+      }
+      let code = hi * 16 + lo
+      if code < 32 or code > 126 {
+        fail "invalid encoding"
+      }
+      out = out + table[code - 32]
+      i = i + 3
+      continue
+    }
+    out = out + ch
+    i = i + 1
+  }
+  return out
+}
+
+fn parse_query(query: String) -> Map<String> {
+  let text = query
+  if text.len > 0 and text[0] == "?" {
+    text = text.slice(1, text.len)
+  }
+  let out: Map<String> = {}
+  if text.len == 0 {
+    return out
+  }
+  let segments = text.split("&")
+  for segment in segments {
+    if segment.len == 0 {
+      continue
+    }
+    let eq = segment.index_of("=")
+    let raw_key = segment
+    let raw_value = ""
+    if eq >= 0 {
+      raw_key = segment.slice(0, eq)
+      raw_value = segment.slice(eq + 1, segment.len)
+    }
+    out.set(percent_decode(raw_key), percent_decode(raw_value))
+  }
+  return out
+}

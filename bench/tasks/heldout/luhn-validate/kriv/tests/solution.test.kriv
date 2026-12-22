@@ -1,0 +1,29 @@
+import { luhn_check } from "../src/solution.kriv"
+
+test "accepts valid card numbers" {
+  expect luhn_check("4539 1488 0343 6467") == true
+  expect luhn_check("79927398713") == true
+  expect luhn_check("49927398716") == true
+  expect luhn_check("0000 0000 0000 0000") == true
+}
+
+test "rejects numbers with a bad check digit" {
+  expect luhn_check("4539 1488 0343 6468") == false
+  expect luhn_check("79927398710") == false
+  expect luhn_check("79927398714") == false
+}
+
+test "ignores spaces and hyphens" {
+  expect luhn_check("7992-7398-713") == true
+  expect luhn_check(" 7992 7398-713 ") == true
+  expect luhn_check("79 9-2 7398 713") == true
+}
+
+test "rejects non-digits and short input" {
+  expect luhn_check("") == false
+  expect luhn_check("   ") == false
+  expect luhn_check("7") == false
+  expect luhn_check("1-") == false
+  expect luhn_check("7992739871a") == false
+  expect luhn_check("7992739871.3") == false
+}

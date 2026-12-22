@@ -1,0 +1,6 @@
+{
+  "id": "balanced-brackets",
+  "title": "Check balanced brackets",
+  "difficulty": "easy",
+  "needs": ["pure"]
+}

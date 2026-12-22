@@ -1,0 +1,79 @@
+import { ms_until_next_alarm } from "../src/solution.kriv"
+
+fn ten_am() -> Int {
+  return 1704103200000
+}
+
+fn eleven_thirty_pm() -> Int {
+  return 1704151800000
+}
+
+fn unwrap(wait: Int | Null) -> Int {
+  if wait == null {
+    fail "expected a wait"
+  }
+  return wait
+}
+
+test "returns the wait to a later alarm today" {
+  fake.clock(ten_am())
+  let alarms: [String] = ["12:30", "09:00"]
+  expect unwrap(ms_until_next_alarm(alarms)) == 9000000
+  let next_minute: [String] = ["10:01"]
+  expect unwrap(ms_until_next_alarm(next_minute)) == 60000
+}
+
+test "wraps to tomorrow after the last alarm" {
+  fake.clock(eleven_thirty_pm())
+  let morning: [String] = ["08:00"]
+  expect unwrap(ms_until_next_alarm(morning)) == 30600000
+  let almost: [String] = ["23:29"]
+  expect unwrap(ms_until_next_alarm(almost)) == 86340000
+}
+
+test "uses the next day when now equals an alarm" {
+  fake.clock(ten_am())
+  let same: [String] = ["10:00"]
+  expect unwrap(ms_until_next_alarm(same)) == 86400000
+  fake.clock(0)
+  let midnight: [String] = ["00:00"]
+  expect unwrap(ms_until_next_alarm(midnight)) == 86400000
+}
+
+test "picks the nearest of several alarms" {
+  fake.clock(ten_am())
+  let several: [String] = ["18:00", "11:00", "09:00"]
+  expect unwrap(ms_until_next_alarm(several)) == 3600000
+  let duplicates: [String] = ["18:00", "11:00", "11:00"]
+  expect unwrap(ms_until_next_alarm(duplicates)) == 3600000
+}
+
+test "returns null for no alarms" {
+  fake.clock(ten_am())
+  let none: [String] = []
+  expect ms_until_next_alarm(none) == null
+}
+
+test "rejects malformed alarms" {
+  fake.clock(ten_am())
+  let empty: [String] = [""]
+  expect_fail ms_until_next_alarm(empty), "invalid alarm"
+  let short_hour: [String] = ["9:00"]
+  expect_fail ms_until_next_alarm(short_hour), "invalid alarm"
+  let short_minute: [String] = ["09:0"]
+  expect_fail ms_until_next_alarm(short_minute), "invalid alarm"
+  let bad_hour: [String] = ["24:00"]
+  expect_fail ms_until_next_alarm(bad_hour), "invalid alarm"
+  let bad_minute: [String] = ["09:60"]
+  expect_fail ms_until_next_alarm(bad_minute), "invalid alarm"
+  let letters: [String] = ["ab:cd"]
+  expect_fail ms_until_next_alarm(letters), "invalid alarm"
+  let dash: [String] = ["09-00"]
+  expect_fail ms_until_next_alarm(dash), "invalid alarm"
+  let leading_space: [String] = [" 9:00"]
+  expect_fail ms_until_next_alarm(leading_space), "invalid alarm"
+  let trailing_space: [String] = ["09:00 "]
+  expect_fail ms_until_next_alarm(trailing_space), "invalid alarm"
+  let mixed: [String] = ["10:00", "xx:yy"]
+  expect_fail ms_until_next_alarm(mixed), "invalid alarm"
+}

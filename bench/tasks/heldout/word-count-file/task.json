@@ -1,0 +1,6 @@
+{
+  "id": "word-count-file",
+  "title": "Count words from a file",
+  "difficulty": "medium",
+  "needs": ["fs"]
+}

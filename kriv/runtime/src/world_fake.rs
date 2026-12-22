@@ -34,7 +34,7 @@ struct FakeState {
     requests: Vec<RecordedRequest>,
     sleeps: Vec<i64>,
     output: Vec<String>,
-    files: Vec<(String, String)>,
+    files: Vec<(String, Option<String>)>,
 }
 
 impl FakeState {
@@ -73,14 +73,14 @@ fn bad_arg(detail: String, line: i32) -> ! {
     fail_at(4, format!("invalid argument to {}", detail), line)
 }
 
-/// A folder exists while some file path starts with `dir/`.
-fn folder_exists(files: &[(String, String)], dir: &str) -> bool {
+/// A folder exists while some entry path starts with `dir/`.
+fn folder_exists(files: &[(String, Option<String>)], dir: &str) -> bool {
     files.iter().any(|(k, _)| {
         k.len() > dir.len() + 1 && k.starts_with(dir) && k.as_bytes().get(dir.len()) == Some(&b'/')
     })
 }
 
-fn file_prefix(files: &[(String, String)], p: &str) -> Option<String> {
+fn file_prefix(files: &[(String, Option<String>)], p: &str) -> Option<String> {
     first_file_prefix(p, |prefix| files.iter().any(|(k, _)| k == prefix))
 }
 
@@ -97,7 +97,7 @@ pub(crate) unsafe fn fs_read_text(path: KVal, line: i32) -> KVal {
     let res: Result<Option<String>, String> = FAKE.with(|cell| {
         let st = cell.borrow();
         if let Some((_, v)) = st.files.iter().find(|(k, _)| *k == p) {
-            return Ok(Some(v.clone()));
+            return Ok(v.clone());
         }
         if let Some(file) = file_prefix(&st.files, &p) {
             return Err(format!("is a file {}", file));
@@ -134,9 +134,9 @@ pub(crate) unsafe fn fs_write_text(path: KVal, text: KVal, line: i32) {
             }
         }
         if let Some(entry) = st.files.iter_mut().find(|(k, _)| *k == p) {
-            entry.1 = t;
+            entry.1 = Some(t);
         } else {
-            st.files.push((p.clone(), t));
+            st.files.push((p.clone(), Some(t)));
         }
         Ok(())
     });
@@ -150,7 +150,7 @@ pub(crate) unsafe fn fs_exists(path: KVal, line: i32) -> KVal {
     if let Err(detail) = validate_path(&p, false) {
         io_fail(detail, line);
     }
-    let exists = FAKE.with(|cell| cell.borrow().files.iter().any(|(k, _)| *k == p));
+    let exists = FAKE.with(|cell| cell.borrow().files.iter().any(|(k, v)| *k == p && v.is_some()));
     k_bool(exists)
 }
 
@@ -316,9 +316,25 @@ pub unsafe extern "C" fn kriv_fake_file(path: KVal, text: KVal, line: i32) {
     FAKE.with(|cell| {
         let mut st = cell.borrow_mut();
         if let Some(entry) = st.files.iter_mut().find(|(k, _)| *k == p) {
-            entry.1 = t;
+            entry.1 = Some(t);
         } else {
-            st.files.push((p.clone(), t));
+            st.files.push((p.clone(), Some(t)));
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_fake_missing_file(path: KVal, line: i32) {
+    let p = k_string(path);
+    if let Err(detail) = validate_path(&p, false) {
+        io_fail(detail, line);
+    }
+    FAKE.with(|cell| {
+        let mut st = cell.borrow_mut();
+        if let Some(entry) = st.files.iter_mut().find(|(k, _)| *k == p) {
+            entry.1 = None;
+        } else {
+            st.files.push((p.clone(), None));
         }
     });
 }

@@ -1,0 +1,110 @@
+import {
+  Session,
+  SessionStore,
+  active_users,
+  create_session,
+  is_active,
+  touch_session,
+} from "../src/solution.kriv"
+
+fn empty_store() -> SessionStore {
+  return SessionStore { sessions: [] }
+}
+
+fn no_users() -> [String] {
+  return []
+}
+
+test "creates and touches sessions" {
+  let store = empty_store()
+  fake.clock(1000)
+  create_session(store, "alice")
+  fake.clock(1500)
+  create_session(store, "bob")
+  fake.clock(2000)
+  create_session(store, "alice")
+  let expected: [Session] = [
+    Session { user: "alice", last_seen_ms: 2000 },
+    Session { user: "bob", last_seen_ms: 1500 },
+  ]
+  expect store.sessions == expected
+  fake.clock(2500)
+  expect touch_session(store, "bob") == true
+  let touched: [Session] = [
+    Session { user: "alice", last_seen_ms: 2000 },
+    Session { user: "bob", last_seen_ms: 2500 },
+  ]
+  expect store.sessions == touched
+}
+
+test "expires sessions at the idle boundary" {
+  let store = empty_store()
+  fake.clock(1000)
+  create_session(store, "alice")
+  fake.clock(1499)
+  expect is_active(store, "alice", 500) == true
+  expect active_users(store, 500) == ["alice"]
+  fake.clock(1500)
+  expect is_active(store, "alice", 500) == false
+  expect active_users(store, 500) == no_users()
+  fake.clock(2000)
+  expect is_active(store, "alice", 500) == false
+}
+
+test "lists active users in alphabetical order" {
+  let store = empty_store()
+  fake.clock(0)
+  create_session(store, "zoe")
+  create_session(store, "amy")
+  create_session(store, "mia")
+  fake.clock(500)
+  expect active_users(store, 1000) == ["amy", "mia", "zoe"]
+  fake.clock(1000)
+  expect touch_session(store, "amy") == true
+  fake.clock(1200)
+  expect active_users(store, 1000) == ["amy"]
+}
+
+test "touch returns false for an unknown user" {
+  let store = empty_store()
+  fake.clock(100)
+  expect touch_session(store, "ghost") == false
+  expect store.sessions.len == 0
+  fake.clock(150)
+  create_session(store, "alice")
+  fake.clock(200)
+  expect touch_session(store, "ghost") == false
+  let expected: [Session] = [Session { user: "alice", last_seen_ms: 150 }]
+  expect store.sessions == expected
+}
+
+test "create on an existing user updates the time without duplicates" {
+  let store = empty_store()
+  fake.clock(100)
+  create_session(store, "alice")
+  fake.clock(200)
+  create_session(store, "bob")
+  fake.clock(300)
+  create_session(store, "alice")
+  expect store.sessions.len == 2
+  let expected: [Session] = [
+    Session { user: "alice", last_seen_ms: 300 },
+    Session { user: "bob", last_seen_ms: 200 },
+  ]
+  expect store.sessions == expected
+}
+
+test "rejects a non-positive timeout" {
+  let store = empty_store()
+  fake.clock(0)
+  create_session(store, "alice")
+  fake.clock(100)
+  expect_fail is_active(store, "alice", 0), "invalid timeout"
+  expect_fail is_active(store, "alice", -1), "invalid timeout"
+  expect_fail is_active(store, "alice", -100), "invalid timeout"
+  expect_fail active_users(store, 0), "invalid timeout"
+  expect_fail active_users(store, -1), "invalid timeout"
+  expect_fail active_users(store, -100), "invalid timeout"
+  let expected: [Session] = [Session { user: "alice", last_seen_ms: 0 }]
+  expect store.sessions == expected
+}

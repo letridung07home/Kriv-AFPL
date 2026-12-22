@@ -1,0 +1,23 @@
+fn shift_text(text: String, shift: Int) -> String {
+  let lower = "abcdefghijklmnopqrstuvwxyz"
+  let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  let normalized = ((shift % 26) + 26) % 26
+  let out = ""
+  for i in 0..text.len {
+    let ch = text[i]
+    let li = lower.index_of(ch)
+    if li >= 0 {
+      let next = (li + normalized) % 26
+      out = out + lower[next]
+      continue
+    }
+    let ui = upper.index_of(ch)
+    if ui >= 0 {
+      let next = (ui + normalized) % 26
+      out = out + upper[next]
+      continue
+    }
+    out = out + ch
+  }
+  return out
+}
