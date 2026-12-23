@@ -14,7 +14,8 @@ Paths in `reference.md` that start with `spec/` are relative to the `kriv/` fold
 | [reference-tokens.json](reference-tokens.json) | Measured tokenizer counts for `reference.md` (`cl100k_base`, `o200k_base`); re-measure when the reference changes. |
 | [m0-errors.md](m0-errors.md) | The error list for the error classes from the kept TypeScript baseline (`hy4-flash`, no thinking), in cost order, and how Kriv answers each. |
 | [repairs/](repairs/README.md) | Broken programs with their exact error data and one-patch repairs; every `fix` class has at least one fixture. |
-| [verify.mjs](verify.mjs) | Checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, every repair fixture (patches, messages, fix-class coverage, README table), the counts ledger, every repo doc link and anchor, doc reachability from README or AGENTS, and the AGENTS route table. |
+| [spec_sources.mjs](spec_sources.mjs) | Shared spec-source reader: parses `errors.md` and `stdlib.md`, measures `reference.md`, lists the repair fixtures and task sets, and computes the counts ledger. Used by `gen_tables.mjs` (writes) and `verify.mjs` (checks). |
+| [verify.mjs](verify.mjs) | Spec checks built on [spec_sources.mjs](spec_sources.mjs): checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, every repair fixture (patches, messages, fix-class coverage, README table), the counts ledger, every repo doc link and anchor, doc reachability from README or AGENTS, and the AGENTS route table. |
 
 ## Run the checks
 
@@ -22,7 +23,7 @@ Paths in `reference.md` that start with `spec/` are relative to the `kriv/` fold
 node kriv/spec/verify.mjs
 ```
 
-No dependencies. The script exits 0 when every check passes. CI runs it on pushes and pull requests ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)).
+No npm dependencies; it imports the local `spec_sources.mjs` module. The script exits 0 when every check passes. CI runs it on pushes and pull requests ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)).
 
 ## Token budget
 

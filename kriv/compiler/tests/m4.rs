@@ -5,6 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use kriv::catalog::CATALOG;
+
 fn kriv() -> &'static str {
     env!("CARGO_BIN_EXE_kriv")
 }
@@ -33,40 +35,23 @@ fn stderr(o: &Output) -> String {
 }
 
 fn catalog_fix_codes() -> BTreeSet<String> {
-    let errors = fs::read_to_string(root().join("spec/errors.md")).expect("read errors.md");
-    let mut out = BTreeSet::new();
-    for line in errors.lines() {
-        if !line.starts_with("| KRV-E") {
-            continue;
-        }
-        let replaced = line.replace("\\|", "\u{0}");
-        let cells: Vec<String> = replaced
-            .split('|')
-            .map(|c| c.trim().replace('\u{0}', "|"))
-            .collect();
-        if cells.len() < 6 {
-            continue;
-        }
-        if cells[4] == "fix" {
-            out.insert(cells[1].to_string());
-        }
-    }
-    out
+    CATALOG
+        .iter()
+        .filter(|m| m.code.starts_with("KRV-E") && m.state == "fix")
+        .map(|m| m.code.to_string())
+        .collect()
 }
 
 #[test]
 fn every_fix_class_has_a_repair_fixture() {
     let fix_codes = catalog_fix_codes();
-    assert_eq!(fix_codes.len(), 17, "expected 17 fix classes, got {:?}", fix_codes);
     let repairs = root().join("spec/repairs");
     let mut covered: BTreeSet<String> = BTreeSet::new();
-    let mut count = 0;
     for entry in fs::read_dir(&repairs).expect("read repairs") {
         let path = entry.unwrap().path();
         if !path.is_dir() {
             continue;
         }
-        count += 1;
         let text = fs::read_to_string(path.join("error.json")).expect("read error.json");
         let code = text
             .lines()
@@ -76,7 +61,6 @@ fn every_fix_class_has_a_repair_fixture() {
             .to_string();
         covered.insert(code);
     }
-    assert_eq!(count, 19, "expected 19 repair fixtures");
     assert_eq!(covered, fix_codes, "fixture codes and catalog fix classes differ");
 }
 
@@ -565,27 +549,26 @@ fn spec_prints_the_no_fix_list_matching_the_generated_doc() {
     let section = &text[pos..];
 
     let doc = fs::read_to_string(root.join("spec/no-fix.md")).expect("read no-fix.md");
-    let mut rows = 0;
-    for line in doc.lines() {
-        if !line.starts_with("| `KRV-E") {
-            continue;
-        }
-        let replaced = line.replace("\\|", "\u{0}");
-        let parts: Vec<String> = replaced.split('|').map(|c| c.trim().replace('\u{0}', "|")).collect();
-        assert_eq!(parts.len(), 5, "no-fix.md row shape: {}", line);
-        let code = parts[1].trim_matches('`');
-        let rule = &parts[3];
-        let expected = format!("- `{}` — {}", code, rule);
+    let compile: Vec<_> = CATALOG.iter().filter(|m| m.code.starts_with("KRV-E")).collect();
+    let fix_count = compile.iter().filter(|m| m.state == "fix").count();
+    let no_fix_count = compile.iter().filter(|m| m.state == "no-fix").count();
+    assert_eq!(fix_count + no_fix_count, compile.len(), "every compile class must be fix or no-fix");
+    let esc = |s: &str| s.replace('|', "\\|");
+    for m in compile.iter().filter(|m| m.state == "no-fix") {
+        let row = format!("| `{}` | `{}` | {} |", m.code, esc(m.template), esc(m.rule));
+        assert!(doc.contains(&row), "no-fix.md is missing row: {}", row);
+        let expected = format!("- `{}` — {}", m.code, m.rule);
         assert!(section.contains(&expected), "kriv spec is missing no-fix line: {}", expected);
-        rows += 1;
     }
-    assert_eq!(rows, 56, "expected 56 no-fix compile codes in no-fix.md");
-    assert!(doc.contains("17 of 73 compile classes have a safe one-patch fix"), "counts in no-fix.md");
-    for code in catalog_fix_codes() {
+    let doc_rows = doc.lines().filter(|line| line.starts_with("| `KRV-E")).count();
+    assert_eq!(doc_rows, no_fix_count, "no-fix.md row count differs from the catalog");
+    let summary = format!("{fix_count} of {} compile classes have a safe one-patch fix", compile.len());
+    assert!(doc.contains(&summary), "no-fix.md summary must say {:?}", summary);
+    for m in compile.iter().filter(|m| m.state == "fix") {
         assert!(
-            !section.contains(&format!("- `{}` —", code)),
+            !section.contains(&format!("- `{}` —", m.code)),
             "fix code {} must not appear in the no-fix list",
-            code
+            m.code
         );
     }
 }
