@@ -10,9 +10,9 @@ Three repeat runs per language on the same 25 dev tasks. Each repeat has a new r
 
 | Run | One-try | Final pass | First draft | Mean fix rounds | Fix rounds | Fix success | Report |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Repeat 1 | 60.0% (15/25) | 88.0% (22/25) | 36.0% (9/25) | 1.28 | 32 | 50.0% (16/32) | [repeat1-kriv-hy4-flash-nothinking.md](../../bench/results/repeat1-kriv-hy4-flash-nothinking.md) |
-| Repeat 2 | 64.0% (16/25) | 92.0% (23/25) | 36.0% (9/25) | 1.48 | 37 | 48.6% (18/37) | [repeat2-kriv-hy4-flash-nothinking.md](../../bench/results/repeat2-kriv-hy4-flash-nothinking.md) |
-| Repeat 3 | 60.0% (15/25) | 92.0% (23/25) | 40.0% (10/25) | 1.44 | 36 | 47.2% (17/36) | [repeat3-kriv-hy4-flash-nothinking.md](../../bench/results/repeat3-kriv-hy4-flash-nothinking.md) |
+| Repeat 1 | 60.0% (15/25) | 88.0% (22/25) | 36.0% (9/25) | 1.28 | 32 | 50.0% (16/32) | [repeat1-kriv-hy4-flash-nothinking.md](../../bench/results/m6/phase0/repeat1-kriv-hy4-flash-nothinking.md) |
+| Repeat 2 | 64.0% (16/25) | 92.0% (23/25) | 36.0% (9/25) | 1.48 | 37 | 48.6% (18/37) | [repeat2-kriv-hy4-flash-nothinking.md](../../bench/results/m6/phase0/repeat2-kriv-hy4-flash-nothinking.md) |
+| Repeat 3 | 60.0% (15/25) | 92.0% (23/25) | 40.0% (10/25) | 1.44 | 36 | 47.2% (17/36) | [repeat3-kriv-hy4-flash-nothinking.md](../../bench/results/m6/phase0/repeat3-kriv-hy4-flash-nothinking.md) |
 | **Mean** | **61.3% (15.3/25)** | **90.7% (22.7/25)** | **37.3% (9.3/25)** | **1.40** | **35.0** | **48.6% (51/105)** | |
 | Range | 60.0–64.0% | 88.0–92.0% | 36.0–40.0% | 1.28–1.48 | 32–37 | 47.2–50.0% | |
 
@@ -20,9 +20,9 @@ Three repeat runs per language on the same 25 dev tasks. Each repeat has a new r
 
 | Run | One-try | Final pass | First draft | Mean fix rounds | Fix rounds | Fix success | Report |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Repeat 1 | 96.0% (24/25) | 100.0% (25/25) | 80.0% (20/25) | 0.28 | 7 | 71.4% (5/7) | [repeat1-typescript-hy4-flash-nothinking.md](../../bench/results/repeat1-typescript-hy4-flash-nothinking.md) |
-| Repeat 2 | 88.0% (22/25) | 96.0% (24/25) | 84.0% (21/25) | 0.36 | 9 | 33.3% (3/9) | [repeat2-typescript-hy4-flash-nothinking.md](../../bench/results/repeat2-typescript-hy4-flash-nothinking.md) |
-| Repeat 3 | 88.0% (22/25) | 96.0% (24/25) | 84.0% (21/25) | 0.36 | 9 | 33.3% (3/9) | [repeat3-typescript-hy4-flash-nothinking.md](../../bench/results/repeat3-typescript-hy4-flash-nothinking.md) |
+| Repeat 1 | 96.0% (24/25) | 100.0% (25/25) | 80.0% (20/25) | 0.28 | 7 | 71.4% (5/7) | [repeat1-typescript-hy4-flash-nothinking.md](../../bench/results/m6/phase0/repeat1-typescript-hy4-flash-nothinking.md) |
+| Repeat 2 | 88.0% (22/25) | 96.0% (24/25) | 84.0% (21/25) | 0.36 | 9 | 33.3% (3/9) | [repeat2-typescript-hy4-flash-nothinking.md](../../bench/results/m6/phase0/repeat2-typescript-hy4-flash-nothinking.md) |
+| Repeat 3 | 88.0% (22/25) | 96.0% (24/25) | 84.0% (21/25) | 0.36 | 9 | 33.3% (3/9) | [repeat3-typescript-hy4-flash-nothinking.md](../../bench/results/m6/phase0/repeat3-typescript-hy4-flash-nothinking.md) |
 | **Mean** | **90.7% (22.7/25)** | **97.3% (24.3/25)** | **82.7% (20.7/25)** | **0.33** | **8.3** | **44.0% (11/25)** | |
 | Range | 88.0–96.0% | 96.0–100.0% | 80.0–84.0% | 0.28–0.36 | 7–9 | 33.3–71.4% | |
 
@@ -58,7 +58,7 @@ The ceiling check uses the fixed setting: hosted `hy4-flash`, `KRIV_BENCH_REASON
 
 | Run | One-try | Final pass | First draft | Mean fix rounds | Fix rounds | Fix success | Report |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| TypeScript | 91.7% (11/12) | 91.7% (11/12) | 66.7% (8/12) | 0.50 | 6 | 50.0% (3/6) | [typescript-heldout-v2-hy4-flash-nothinking.md](../../bench/results/typescript-heldout-v2-hy4-flash-nothinking.md) |
+| TypeScript | 91.7% (11/12) | 91.7% (11/12) | 66.7% (8/12) | 0.50 | 6 | 50.0% (3/6) | [typescript-heldout-v2-hy4-flash-nothinking.md](../../bench/results/m6/phase0/typescript-heldout-v2-hy4-flash-nothinking.md) |
 
 - TypeScript is below both ceilings, so the set can measure a gap. One task failed at the limit: `unified-diff-apply` (3 rounds, final `test-failure`). Four tasks missed the first draft (`dag-critical-path`, `rational-expression-eval`, `semver-range-match`, `unified-diff-apply`); the first three passed after one round. Round causes: 5 `test-failure` and 1 `compile-error-no-fix` (`TS1294`). Class costs: `test:assertion` 5.0 (primary in 5 rounds, 7 occurrences, 3 tasks) and `TS1294` 1.0 (1 round, 1 task).
 - The task list was frozen after this run: do not tune held-out v2 tasks, tests, or specs to the run. The initial `url-normalize` task was replaced by `cidr-aggregate` before the lock because the hosted endpoint returned a WAF 403 on the task's path-traversal examples. Run held-out v2 once per language after dev improves.
@@ -67,9 +67,9 @@ The ceiling check uses the fixed setting: hosted `hy4-flash`, `KRIV_BENCH_REASON
 
 | Run | Date | One-try | Final pass | First draft | Mean fix rounds | Fix rounds | Fix success | Report |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| TypeScript baseline | 2026-12-22 | 96.0% (24/25) | 96.0% (24/25) | 80.0% (20/25) | 0.32 | 8 | 50.0% (4/8) | [baseline-typescript-hy4-flash-nothinking.md](../../bench/results/baseline-typescript-hy4-flash-nothinking.md) |
-| Kriv baseline | 2026-12-22 | 56.0% (14/25) | 92.0% (23/25) | 40.0% (10/25) | 1.36 | 34 | 41.2% (14/34) | [baseline-kriv-hy4-flash-nothinking.md](../../bench/results/baseline-kriv-hy4-flash-nothinking.md) |
-| Kriv no-fix comparison | 2026-12-22 | 56.0% (14/25) | 88.0% (22/25) | 32.0% (8/25) | 1.60 | 40 | 45.0% (18/40) | [baseline-kriv-hy4-flash-nothinking-nofix.md](../../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md) |
+| TypeScript baseline | 2026-12-22 | 96.0% (24/25) | 96.0% (24/25) | 80.0% (20/25) | 0.32 | 8 | 50.0% (4/8) | [baseline-typescript-hy4-flash-nothinking.md](../../bench/results/m5/baseline-typescript-hy4-flash-nothinking.md) |
+| Kriv baseline | 2026-12-22 | 56.0% (14/25) | 92.0% (23/25) | 40.0% (10/25) | 1.36 | 34 | 41.2% (14/34) | [baseline-kriv-hy4-flash-nothinking.md](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md) |
+| Kriv no-fix comparison | 2026-12-22 | 56.0% (14/25) | 88.0% (22/25) | 32.0% (8/25) | 1.60 | 40 | 45.0% (18/40) | [baseline-kriv-hy4-flash-nothinking-nofix.md](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking-nofix.md) |
 
 - Kriv failed two tasks at the limit with fix patches: `http-create-order` and `json-patch-apply`. With no-fix, it failed `http-create-order`, `mini-interpreter`, and `poker-eval`. TypeScript failed `json-patch-apply`.
 - The no-fix comparison keeps one-try at 56.0% and lowers final pass by one task (92.0% to 88.0%). First-draft passes differ (10/25 vs 8/25), so run variance is as large as the gap. Full analysis: [m5-decisions.md](../m5-decisions.md).
@@ -94,7 +94,7 @@ The ceiling check uses the fixed setting: hosted `hy4-flash`, `KRIV_BENCH_REASON
 | `KRV-E313` | compile-error-no-fix | 2.5 | 0 | 10 | 6 |
 | `KRV-E324` | compile-error-no-fix | 2.0 | 2 | 7 | 2 |
 
-The full class list and method notes are in [m5-decisions.md](../m5-decisions.md) and the [Kriv baseline report](../../bench/results/baseline-kriv-hy4-flash-nothinking.md).
+The full class list and method notes are in [m5-decisions.md](../m5-decisions.md) and the [Kriv baseline report](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md).
 
 ## Fix experiments
 
@@ -102,7 +102,7 @@ One fix experiment has been tested. Add one row after each dev re-run at the sam
 
 | Date | Commit | Change | One-try | Final pass | Mean fix rounds | Top classes (cost) | Decision | Notes |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| 2026-12-22 | — | M5 baseline (no new fix yet) | 56.0% (14/25) | 92.0% (23/25) | 1.36 | E007 5.5, E303 5.2, T001 5.0, E101 4.1, E313 2.5, E324 2.0 | baseline | [Kriv baseline report](../../bench/results/baseline-kriv-hy4-flash-nothinking.md) |
+| 2026-12-22 | — | M5 baseline (no new fix yet) | 56.0% (14/25) | 92.0% (23/25) | 1.36 | E007 5.5, E303 5.2, T001 5.0, E101 4.1, E313 2.5, E324 2.0 | baseline | [Kriv baseline report](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md) |
 | 2026-12-22 | e3138c1 | E007 narrow fix (`KRV-E343`, fixtures 20-21) | 60.0% (15/25) | 84.0% (21/25) | 1.52 | E007 5.0, E303 5.0, E343 4.3, E101 4.2, T001 3.3, E324 3.3 | rejected | Pushed `experiment/e007-narrow-fix` holds the code, fixtures, and full report; 3 new failures |
 
 The E007 run compared with the M5 Kriv baseline:
@@ -117,7 +117,7 @@ These runs add no fix class. Judge them by the target cascade and the net dev re
 
 | Date | Change | One-try | Final pass | First draft | Mean fix rounds | Fix success | Top classes (cost) | Decision | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 2026-12-22 | `KRV-E344` `while` no-fix error with loop recovery (no fix class) | 60.0% (15/25) | 96.0% (24/25) | 32.0% (8/25) | 1.36 | 55.9% (19/34) | E007 4.7, E324 4.4, E344 4.1, E303 3.1, T001 3.0, E319 2.7, E101 1.6 | kept (diagnostic; no held-out run) | [report](../../bench/results/while-diagnostic-hy4-flash-nothinking.md); no `while is not declared`; `http-create-order` and `json-patch-apply` recovered; `eval-expr` is a new failure |
+| 2026-12-22 | `KRV-E344` `while` no-fix error with loop recovery (no fix class) | 60.0% (15/25) | 96.0% (24/25) | 32.0% (8/25) | 1.36 | 55.9% (19/34) | E007 4.7, E324 4.4, E344 4.1, E303 3.1, T001 3.0, E319 2.7, E101 1.6 | kept (diagnostic; no held-out run) | [report](../../bench/results/post-m5/while-diagnostic-hy4-flash-nothinking.md); no `while is not declared`; `http-create-order` and `json-patch-apply` recovered; `eval-expr` is a new failure |
 
 Compared with the M5 Kriv baseline:
 
@@ -133,7 +133,7 @@ These runs add no fix class and no diagnostic. Judge them by class costs, rounds
 
 | Date | Change | One-try | Final pass | First draft | Mean fix rounds | Top classes (cost) | Decision | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 2026-12-23 | No-fix compile feedback: stored `reason` plus `found` and `needed` (no fix class) | 76.0% (19/25) | 88.0% (22/25) | 44.0% (11/25) | 1.16 | E007 5.7, E303 4.8, E344 3.3, E313 2.1, E101 1.9, E317 1.5, E324 1.4 | rejected | [report](../../bench/results/error-detail-hy4-flash-nothinking.md); new failures: `http-create-order`, `json-patch-apply`, `mini-interpreter`; recovered: `eval-expr` |
+| 2026-12-23 | No-fix compile feedback: stored `reason` plus `found` and `needed` (no fix class) | 76.0% (19/25) | 88.0% (22/25) | 44.0% (11/25) | 1.16 | E007 5.7, E303 4.8, E344 3.3, E313 2.1, E101 1.9, E317 1.5, E324 1.4 | rejected | [report](../../bench/results/post-m5/error-detail-hy4-flash-nothinking.md); new failures: `http-create-order`, `json-patch-apply`, `mini-interpreter`; recovered: `eval-expr` |
 
 Compared with `while-diagnostic-hy4-flash-nothinking`:
 
@@ -141,7 +141,7 @@ Compared with `while-diagnostic-hy4-flash-nothinking`:
 - Shared class costs fell for `KRV-E324` (4.4 to 1.4), `KRV-E319` (2.7 to 1.3), `KRV-E344` (4.1 to 3.3), `KRV-E305` (0.8 to 0.4), `KRV-E328` (0.6 to 0.2), `KRV-E301` (0.7 to 0.4), and `KRV-E326` (0.4 to 0.1). They rose for `KRV-E007` (4.7 to 5.7), `KRV-E303` (3.1 to 4.8), `KRV-E313` (1.5 to 2.1), `KRV-E317` (0.8 to 1.5), `KRV-E101` (1.6 to 1.9), `KRV-E310` (0.1 to 0.4), `KRV-E322` (0.1 to 0.4), `KRV-E320` (0.1 to 0.6), and `KRV-E321` (0.1 to 0.6). New classes `KRV-E325` and `KRV-E330` cost 0.4 each; `KRV-T001` fell from 3.0 to 0.
 - New failures: `http-create-order` (pass in 1 round to fail at 4 rounds), `json-patch-apply` (pass in 4 rounds to fail at 4 rounds), and `mini-interpreter` (pass in 3 rounds to fail at 4 rounds). The recovered task was `eval-expr` (fail at 3 rounds to pass in 1 round). Rounds fell in `csv-line-parse` (2 to 0), `ledger-engine` (3 to 0), `http-get-user` (2 to 1), `merge-intervals` (2 to 1), `rle-codec` (1 to 0), and `validate-user` (3 to 2); `diff-lines` rose from 2 to 4. The other 14 tasks did not change.
 - The run used the new compiler release build with the new feedback; 14 of 25 workspaces had `reason:` in their check logs. Both runs used the 54-signature reference; only the preamble sentence differed. Run variance is a factor: first-draft passes moved by 3 tasks.
-- **Decision: reject (do not keep).** The keep rule needs falling rounds and class costs with no new task failures. Mean rounds fell and some no-fix costs fell, but three tasks newly failed, final pass fell by 2 tasks, and `KRV-E007` and `KRV-E303` rose. The one-try rise came with lower final pass, so it does not meet the gate. Do not run held-out: it needs a dev gain without new failures. The compiler, harness, spec, test, and preamble edits are reverted. No `experiment/` branch was pushed. The report pair is kept in `bench/results/` as the record; the plan is archived in [2026-12-23-error-detail.md](../archive/plans/2026-12-23-error-detail.md).
+- **Decision: reject (do not keep).** The keep rule needs falling rounds and class costs with no new task failures. Mean rounds fell and some no-fix costs fell, but three tasks newly failed, final pass fell by 2 tasks, and `KRV-E007` and `KRV-E303` rose. The one-try rise came with lower final pass, so it does not meet the gate. Do not run held-out: it needs a dev gain without new failures. The compiler, harness, spec, test, and preamble edits are reverted. No `experiment/` branch was pushed. The report pair is kept in `bench/results/post-m5/` as the record; the plan is archived in [2026-12-23-error-detail.md](../archive/plans/2026-12-23-error-detail.md).
 
 ## Held-out reference
 
@@ -149,7 +149,7 @@ The older 25-task held-out set stays as history after M6 Phase 0. It is run once
 
 | Run | One-try | Final pass | First draft | Mean fix rounds | Report |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Held-out TypeScript | 100.0% (25/25) | 100.0% (25/25) | 88.0% (22/25) | 0.12 | [baseline-typescript-heldout-hy4-flash-nothinking.md](../../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md) |
-| Held-out Kriv | 88.0% (22/25) | 96.0% (24/25) | 68.0% (17/25) | 0.56 | [baseline-kriv-heldout-hy4-flash-nothinking.md](../../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md) |
+| Held-out TypeScript | 100.0% (25/25) | 100.0% (25/25) | 88.0% (22/25) | 0.12 | [baseline-typescript-heldout-hy4-flash-nothinking.md](../../bench/results/m5/baseline-typescript-heldout-hy4-flash-nothinking.md) |
+| Held-out Kriv | 88.0% (22/25) | 96.0% (24/25) | 68.0% (17/25) | 0.56 | [baseline-kriv-heldout-hy4-flash-nothinking.md](../../bench/results/m5/baseline-kriv-heldout-hy4-flash-nothinking.md) |
 
 Kriv failed one held-out task at the limit: `business-days` (3 rounds, final test failure). The held-out Kriv run had no fix-class rounds.

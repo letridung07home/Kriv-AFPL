@@ -65,9 +65,11 @@ After the table, add a short analysis:
 
 ## Benchmark naming
 
-Use a name that says what changed. Use the same name for the report and work directory, and put `dev`, `heldout`, or `heldout-v2` in the run ID.
+Use a name that says what changed, and put the report in the folder for its stage and phase. Keep the report file name and the work directory name the same; do not rename a report when a stage closes. Put `dev`, `heldout`, or `heldout-v2` in the run ID.
 
-- Report and work directory: `<class-or-change>-hy4-flash-nothinking` (for example, `while-diagnostic-hy4-flash-nothinking`).
+- Report folder: the folder for the run's stage and phase under `bench/results/`; see [Folder layout](../../bench/results/README.md#folder-layout). For example, `bench/results/m6/phase1/arrow-as-hy4-flash-nothinking` for a phase, or `bench/results/m5/baseline-kriv-hy4-flash-nothinking` for a stage without phases.
+- Report file name: `<class-or-change>-hy4-flash-nothinking`, with a `.md` and a `.json` file.
+- Work directory: `bench/runs/<class-or-change>-hy4-flash-nothinking` (raw runs stay ungrouped under `bench/runs/`).
 - Dev run ID: `kriv-dev-<name>` or `typescript-dev-<name>`.
 - Held-out run ID: `kriv-heldout-<name>` or `typescript-heldout-<name>`.
 - Held-out v2 run ID: `kriv-heldout-v2-<name>` or `typescript-heldout-v2-<name>`.

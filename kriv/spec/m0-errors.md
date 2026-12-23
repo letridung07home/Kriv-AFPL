@@ -1,6 +1,6 @@
 # TypeScript baseline error classes and their Kriv treatment (M0 table)
 
-Source: `bench/results/baseline-typescript-hy4-flash-nothinking.json` (hosted `hy4-flash`, `reasoning_effort=none`, fresh context per task, 25 dev tasks, 4 fix rounds). This is the M0 error-class table re-based on the kept TypeScript baseline. M1 was frozen against an earlier M0 run from another model (20 classes; its report was removed from `bench/results/` on 2026-12-22 and stays in git history). The table lists every error class in the kept baseline, in cost order (rounds shared cost). "Kriv class" names the v0 error class in `kriv/spec/errors.md`; "gone" means the class cannot occur by design.
+Source: `bench/results/m5/baseline-typescript-hy4-flash-nothinking.json` (hosted `hy4-flash`, `reasoning_effort=none`, fresh context per task, 25 dev tasks, 4 fix rounds). This is the M0 error-class table re-based on the kept TypeScript baseline. M1 was frozen against an earlier M0 run from another model (20 classes; its report was removed from `bench/results/` on 2026-12-22 and stays in git history). The table lists every error class in the kept baseline, in cost order (rounds shared cost). "Kriv class" names the v0 error class in `kriv/spec/errors.md`; "gone" means the class cannot occur by design.
 
 | TypeScript baseline class | Rounds cost | Primary rounds | Kriv class or treatment | State |
 | --- | ---: | ---: | --- | --- |

@@ -58,7 +58,7 @@ Plain words for baseline, dev set, held-out set, reference, tokens, and no-fix c
 
 ## M0 in numbers
 
-The original M0 run from another model was removed on 2026-12-22 when reporting moved to one model and setting (it stays in git history). M1 was frozen against its error table; the table and the M0 numbers below are re-based on the kept TypeScript baseline (`hy4-flash`, `reasoning_effort=none`, 25 dev tasks, fresh chat per task, 4 fix rounds): one-try rate 96.0% (24/25), final pass rate 96.0% (24/25), mean fix rounds 0.32, first draft pass 80.0% (20/25), 8 fix rounds (test-failure 7, compile-error-no-fix 1). Top error class: `test:assertion` (round cost 7.0), next `TS2554` (1.0). One task failed at the limit: json-patch-apply. The dev set did not hit a ceiling, so it was not made harder. Full table: [baseline-typescript-hy4-flash-nothinking.md](../bench/results/baseline-typescript-hy4-flash-nothinking.md).
+The original M0 run from another model was removed on 2026-12-22 when reporting moved to one model and setting (it stays in git history). M1 was frozen against its error table; the table and the M0 numbers below are re-based on the kept TypeScript baseline (`hy4-flash`, `reasoning_effort=none`, 25 dev tasks, fresh chat per task, 4 fix rounds): one-try rate 96.0% (24/25), final pass rate 96.0% (24/25), mean fix rounds 0.32, first draft pass 80.0% (20/25), 8 fix rounds (test-failure 7, compile-error-no-fix 1). Top error class: `test:assertion` (round cost 7.0), next `TS2554` (1.0). One task failed at the limit: json-patch-apply. The dev set did not hit a ceiling, so it was not made harder. Full table: [baseline-typescript-hy4-flash-nothinking.md](../bench/results/m5/baseline-typescript-hy4-flash-nothinking.md).
 
 ## M1 in numbers
 
@@ -123,7 +123,7 @@ Fix coverage is complete. Full decisions: [m4-decisions.md](m4-decisions.md).
 
 ## M5 in numbers (dev-set and held-out baselines at one setting)
 
-The 25 dev tasks have Kriv v0 files (Kriv spec, starter, tests, reference solution), and the harness supports `--lang kriv`. Both runs use hosted `hy4-flash` via the project hosted endpoint, `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4, fresh chat per task, and 4 fix rounds. TypeScript report: [baseline-typescript-hy4-flash-nothinking.md](../bench/results/baseline-typescript-hy4-flash-nothinking.md). Kriv report: [baseline-kriv-hy4-flash-nothinking.md](../bench/results/baseline-kriv-hy4-flash-nothinking.md). No-fix comparison report: [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md). Full decisions and translation notes: [m5-decisions.md](m5-decisions.md). Held-out reports (final revised set, one run per language): [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md) and [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md). Final short report: [m5-report.md](m5-report.md). Current plan: [patch-plan.md](progress/patch-plan.md) (no active plan).
+The 25 dev tasks have Kriv v0 files (Kriv spec, starter, tests, reference solution), and the harness supports `--lang kriv`. Both runs use hosted `hy4-flash` via the project hosted endpoint, `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4, fresh chat per task, and 4 fix rounds. TypeScript report: [baseline-typescript-hy4-flash-nothinking.md](../bench/results/m5/baseline-typescript-hy4-flash-nothinking.md). Kriv report: [baseline-kriv-hy4-flash-nothinking.md](../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md). No-fix comparison report: [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/m5/baseline-kriv-hy4-flash-nothinking-nofix.md). Full decisions and translation notes: [m5-decisions.md](m5-decisions.md). Held-out reports (final revised set, one run per language): [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/m5/baseline-typescript-heldout-hy4-flash-nothinking.md) and [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/m5/baseline-kriv-heldout-hy4-flash-nothinking.md). Final short report: [m5-report.md](m5-report.md). Current plan: [patch-plan.md](progress/patch-plan.md) (no active plan).
 
 | Measure | TypeScript (hy4-flash, no thinking) | Kriv v0 (hy4-flash, no thinking) |
 | --- | ---: | ---: |
@@ -147,7 +147,7 @@ TypeScript rounds by cause: `test-failure` 7 (87.5%), `compile-error-no-fix` 1 (
 
 ### Held-out run (final revised set, once)
 
-The held-out set has 25 new tasks in `bench/tasks/heldout/` (TypeScript and Kriv v0 files; test names and counts match in both languages). The http-list-items and notes-index tests were revised before this run, and the `http-list-items` 101st-page test queues 101 responses so an uncapped solution fails its assertion instead of timing out. The Kriv fake fs gained `fake.missing_file` (stdlib signatures 53 → 54). Reports: [TypeScript held-out](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md) and [Kriv held-out](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md).
+The held-out set has 25 new tasks in `bench/tasks/heldout/` (TypeScript and Kriv v0 files; test names and counts match in both languages). The http-list-items and notes-index tests were revised before this run, and the `http-list-items` 101st-page test queues 101 responses so an uncapped solution fails its assertion instead of timing out. The Kriv fake fs gained `fake.missing_file` (stdlib signatures 53 → 54). Reports: [TypeScript held-out](../bench/results/m5/baseline-typescript-heldout-hy4-flash-nothinking.md) and [Kriv held-out](../bench/results/m5/baseline-kriv-heldout-hy4-flash-nothinking.md).
 
 | Measure | TypeScript | Kriv v0 |
 | --- | ---: | ---: |
@@ -178,9 +178,9 @@ The held-out set has 25 new tasks in `bench/tasks/heldout/` (TypeScript and Kriv
 - M5 final short report: [m5-report.md](m5-report.md)
 - Visible no-fix list: [kriv/spec/no-fix.md](../kriv/spec/no-fix.md)
 - Harness commands and task format: [bench/README.md](../bench/README.md)
-- TypeScript baseline report (same model and setting as Kriv): [baseline-typescript-hy4-flash-nothinking.md](../bench/results/baseline-typescript-hy4-flash-nothinking.md)
-- Kriv dev-set baseline report (M5): [baseline-kriv-hy4-flash-nothinking.md](../bench/results/baseline-kriv-hy4-flash-nothinking.md)
-- Kriv no-fix comparison report (M5): [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/baseline-kriv-hy4-flash-nothinking-nofix.md)
-- Held-out TypeScript report (M5, final revised set, one run per language): [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md)
-- Held-out Kriv report (M5, final revised set, one run per language): [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md)
+- TypeScript baseline report (same model and setting as Kriv): [baseline-typescript-hy4-flash-nothinking.md](../bench/results/m5/baseline-typescript-hy4-flash-nothinking.md)
+- Kriv dev-set baseline report (M5): [baseline-kriv-hy4-flash-nothinking.md](../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md)
+- Kriv no-fix comparison report (M5): [baseline-kriv-hy4-flash-nothinking-nofix.md](../bench/results/m5/baseline-kriv-hy4-flash-nothinking-nofix.md)
+- Held-out TypeScript report (M5, final revised set, one run per language): [baseline-typescript-heldout-hy4-flash-nothinking.md](../bench/results/m5/baseline-typescript-heldout-hy4-flash-nothinking.md)
+- Held-out Kriv report (M5, final revised set, one run per language): [baseline-kriv-heldout-hy4-flash-nothinking.md](../bench/results/m5/baseline-kriv-heldout-hy4-flash-nothinking.md)
 - What each report pair is, and which one to use: [bench/results/README.md](../bench/results/README.md)

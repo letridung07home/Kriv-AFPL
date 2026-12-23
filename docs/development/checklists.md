@@ -54,7 +54,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 - [ ] Run `node kriv/spec/verify.mjs`; it checks that `bench/reference/kriv.md` matches the spec reference and stdlib before new runs.
 - [ ] Use a new report name, work directory, and run ID. Keep raw data in `bench/runs/`.
 - [ ] Check the run manifest records the model, reasoning effort, concurrency, no-fix mode, and fix-round limit.
-- [ ] Add the report pair (`.md` and `.json`) to `bench/results/`.
+- [ ] Add the report pair (`.md` and `.json`) to the folder for its stage and phase under `bench/results/` (see [Benchmark naming](templates.md#benchmark-naming) and [Folder layout](../../bench/results/README.md#folder-layout)).
 - [ ] Update [bench/results/README.md](../../bench/results/README.md), [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [patch-plan.md](../progress/patch-plan.md), and [progress-log.md](../progress/progress-log.md).
 - [ ] Pull every number from the JSON report. Do not edit report files by hand.
 - [ ] Note the reference version, first-draft variance, new failures, and recovered tasks.
@@ -97,7 +97,7 @@ Current counts live in [kriv/spec/counts.md](../../kriv/spec/counts.md): spec co
 4. When you add a fixture, add its row and code to `kriv/spec/repairs/README.md`; the shared `kriv/spec/spec_sources.mjs` reader checks that the table lists every fixture directory with the right code.
 5. Run `node kriv/spec/verify.mjs`. It reports the repair-fixture problems from `spec_sources.mjs` and checks the counts ledger, the no-fix summary, living-doc ledger links, every link, anchor, and reachable doc, and the generated route table and check matrix.
 
-Frozen records keep the counts recorded in them (as last updated at M5 close): `docs/m1-decisions.md` through `docs/m5-decisions.md`, `docs/m5-report.md`, `docs/archive/plans/`, `docs/progress/progress-log.md`, `docs/progress/dev-results.md`, benchmark report files in `bench/results/`, and the whole of `docs/plan-visual.md` and `docs/core-plan.md` (including their stage tables, Mermaid labels, and Done lines). Do not update them to match new counts.
+Frozen records keep the counts recorded in them (as last updated at M5 close): `docs/m1-decisions.md` through `docs/m5-decisions.md`, `docs/m5-report.md`, `docs/archive/plans/`, `docs/progress/progress-log.md`, `docs/progress/dev-results.md`, benchmark report files under `bench/results/`, and the whole of `docs/plan-visual.md` and `docs/core-plan.md` (including their stage tables, Mermaid labels, and Done lines). Do not update them to match new counts.
 
 ## When to run which check
 

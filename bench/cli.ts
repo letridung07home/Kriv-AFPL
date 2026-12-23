@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { benchRoot, DEFAULT_MAX_FIX_ROUNDS, listSuites, loadSuite, parseLanguage, selectTasks } from "./harness/tasks.ts";
+import { DEFAULT_MAX_FIX_ROUNDS, listSuites, loadSuite, parseLanguage, selectTasks } from "./harness/tasks.ts";
 import { prepareWorkspace } from "./harness/workspace.ts";
 import { validateTasks } from "./harness/validate.ts";
 import { collectRun, readManifest } from "./harness/collect.ts";
@@ -41,6 +41,16 @@ function many(args: ParsedArgs, key: string): string[] {
   return args.flags[key] ?? [];
 }
 
+function requireOut(args: ParsedArgs): string {
+  const out = one(args, "out");
+  if (!out) {
+    throw new Error(
+      "--out is required; use the folder for the report's stage and phase under results/ (for example results/m6/phase1/<name>)",
+    );
+  }
+  return out;
+}
+
 function maxFixRoundsArg(args: ParsedArgs): number {
   const raw = Number(one(args, "max-fix-rounds") ?? DEFAULT_MAX_FIX_ROUNDS);
   if (!Number.isInteger(raw) || raw < 0) {
@@ -61,10 +71,13 @@ Commands:
   validate [--suite dev] [--lang typescript|kriv] [--task <id>]...
   prepare --work-dir <dir> [--run-id <id>] [--suite dev] [--lang typescript|kriv] [--task <id>]...
           [--max-fix-rounds N] [--agent <name>] [--no-fix] [--note <text>]...
-  collect --work-dir <dir> [--out <prefix>] [--title <title>] [--note <text>]...
+  collect --work-dir <dir> --out <prefix> [--title <title>] [--note <text>]...
   run --agent openai --suite dev [--lang typescript|kriv] [--task <id>]... [--work-dir <dir>]
-      [--out <prefix>] [--max-fix-rounds N] [--concurrency N] [--no-fix] [--title <title>] [--note <text>]...
+      --out <prefix> [--max-fix-rounds N] [--concurrency N] [--no-fix] [--title <title>] [--note <text>]...
   report --in <summary.json> [--out <report.md>]
+
+--out for run and collect uses the folder for the report's stage and phase under results/
+(for example results/m6/phase1/<name>).
 `);
 }
 
@@ -164,14 +177,8 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
 async function cmdCollect(args: ParsedArgs): Promise<number> {
   const workDir = one(args, "work-dir");
   if (!workDir) throw new Error("--work-dir is required");
+  const out = requireOut(args);
   const resolvedWorkDir = path.resolve(workDir);
-  let language: Language = "typescript";
-  if (existsSync(path.join(resolvedWorkDir, "manifest.json"))) {
-    language = readManifest(resolvedWorkDir).language ?? "typescript";
-  }
-  const out =
-    one(args, "out") ??
-    path.join(benchRoot(), "results", language === "kriv" ? "baseline-kriv" : "baseline-typescript");
   const summary = await collectRun(resolvedWorkDir, path.resolve(out), {
     title: one(args, "title"),
     notes: many(args, "note"),
@@ -187,6 +194,7 @@ async function cmdRun(args: ParsedArgs): Promise<number> {
       `Unsupported agent "${agent}" for "run". Use "run --agent openai" with an OpenAI-compatible API, or use "prepare" then "collect" with an external agent.`,
     );
   }
+  const out = requireOut(args);
   const suite = one(args, "suite") ?? "dev";
   const language = languageArg(args);
   const noFix = args.bools.has("no-fix");
@@ -196,13 +204,6 @@ async function cmdRun(args: ParsedArgs): Promise<number> {
   const tasks = selectTasks(suite, many(args, "task"), language);
   const maxFixRounds = maxFixRoundsArg(args);
   const workDir = path.resolve(one(args, "work-dir") ?? defaultRunDir());
-  const out =
-    one(args, "out") ??
-    path.join(
-      benchRoot(),
-      "results",
-      language === "kriv" ? "baseline-kriv-hosted" : "baseline-typescript-hosted",
-    );
   const runId = one(args, "run-id") ?? path.basename(workDir);
   const notes = many(args, "note");
   const concurrency = Number(one(args, "concurrency") ?? 1);

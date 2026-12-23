@@ -6,13 +6,13 @@ This folder holds the measurement kit from `docs/core-plan.md`:
 - [reference/typescript.md](reference/typescript.md): the language reference given to the agent in context for the TypeScript baseline.
 - [reference/kriv.md](reference/kriv.md): the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline. `node kriv/spec/verify.mjs` checks that the body from `# Kriv v0 reference` equals `reference.md` plus `stdlib.md`.
 - `tasks/dev/`, `tasks/heldout/`, and `tasks/heldout-v2/`: the dev, held-out, and harder held-out v2 task sets. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The held-out set stays as history; the held-out v2 set is the harder M6 Phase 0 set. The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
-- `results/`: kept report pairs (`*.json` and `*.md`).
+- `results/`: kept report pairs (`*.json` and `*.md`) in stage/phase folders; see [results/README.md](results/README.md).
 
 `bench/` needs Node.js 24 or newer. Install dependencies once with `npm ci` in this folder. The Kriv checks also need the compiler binary at `../kriv/target/release/kriv` (or `../kriv/target/debug/kriv`); build it with `cargo build --release --offline` in `kriv/`. Set `KRIV_BIN` to use another path.
 
 ## Reports
 
-Kept report pairs, what each one is, the conventions they share, and their headline results are in [results/README.md](results/README.md). Raw run data stays in `runs/` (ignored by git).
+Kept report pairs are grouped by stage and phase; what each one is, the conventions they share, and their headline results are in [results/README.md](results/README.md). Raw run data stays in `runs/` (ignored by git).
 
 ## Task layout
 
@@ -46,18 +46,18 @@ node cli.ts validate --suite heldout-v2        # TypeScript held-out v2: all val
 node cli.ts validate --suite heldout-v2 --lang kriv  # Kriv held-out v2: all valid
 node cli.ts prepare --work-dir <dir> ...       # make isolated task workspaces for an external agent
 node cli.ts collect --work-dir <dir> ...       # verify final state, compute metrics, write report
-node cli.ts run --agent openai --suite dev --out results/<name> --concurrency 4
-node cli.ts report --in results/<name>.json
+node cli.ts run --agent openai --suite dev --out results/m6/phase1/<name> --concurrency 4
+node cli.ts report --in results/m6/phase1/<name>.json
 npm test                                       # harness unit tests (rounds, classifier, metrics, base URL, Kriv parsing, manifest checks)
 ```
 
-The full run command and flags are in [workflow.md](../docs/development/workflow.md#4-run-and-judge-the-dev-set). To reproduce a kept report, use its name for `--out` and `--work-dir`; the `*.json` manifest records the model, reasoning effort, concurrency, and `noFix` mode.
+The full run command and flags are in [workflow.md](../docs/development/workflow.md#4-run-and-judge-the-dev-set). Put each new report in the folder for its stage and phase (folders: [results/README.md](results/README.md#folder-layout)); the examples use `results/m6/phase1/<name>`. To reproduce a kept report, use its path under `results/` for `--out` and its name for `--work-dir` (`runs/<name>`); the `*.json` manifest records the model, reasoning effort, concurrency, and `noFix` mode.
 
 ### External agent flow (`prepare` / `collect`)
 
 1. `node cli.ts prepare --work-dir <run-dir> --run-id <id> --task <id>...` (add `--lang kriv` for Kriv) creates one isolated workspace per task at `<run-dir>/ws/<task-id>/` and writes `<run-dir>/manifest.json`. Each TypeScript workspace has `TASK.md`, `SPEC.md`, `REFERENCE.md`, `src/solution.ts`, `tests/`, `tsconfig.json`, and `./check.sh`. Each Kriv workspace has `TASK.md`, `SPEC.md`, `REFERENCE.md`, `src/solution.kriv`, `tests/`, and `./check.sh`. Add `--no-fix` (Kriv only) to remove the offered safe-fix patch from compile feedback; the workspace `./check.sh` passes `--no-fix` too. The manifest records the language and no-fix mode; a work dir cannot be resumed in a different language or no-fix mode.
 2. Give each workspace to one separate agent context. The agent edits only `src/` and runs `./check.sh`. Each check appends a full result to `.bench/checks.jsonl`. Tests are restored from the canonical task before every check, so the agent cannot change them. (`run --agent openai` is the fully fresh-context path; `prepare`/`collect` works with any external agent harness.)
-3. `node cli.ts collect --work-dir <run-dir> --out results/<name>` runs a final verification on each workspace, counts fix rounds, classifies each round, writes `<name>.json` and `<name>.md`, and prints the headline numbers.
+3. `node cli.ts collect --work-dir <run-dir> --out results/m6/phase1/<name>` runs a final verification on each workspace, counts fix rounds, classifies each round, writes `<name>.json` and `<name>.md`, and prints the headline numbers.
 
 `prepare` can be called again on the same work dir to add tasks in batches; existing manifest entries are kept.
 
@@ -77,12 +77,12 @@ The base URL must point to the API root, for example `https://openrouter.ai/api/
 
 ```bash
 KRIV_BENCH_API_KEY=... KRIV_BENCH_BASE_URL=... KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
-  node cli.ts run --agent openai --suite dev --out results/<name>
+  node cli.ts run --agent openai --suite dev --out results/m6/phase1/<name>
 KRIV_BENCH_API_KEY=... KRIV_BENCH_BASE_URL=... KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
-  node cli.ts run --agent openai --lang kriv --suite dev --out results/<name> --concurrency 4
+  node cli.ts run --agent openai --lang kriv --suite dev --out results/m6/phase1/<name> --concurrency 4
 ```
 
-Without `--out`, the report goes to `results/baseline-typescript-hosted.{json,md}` for TypeScript and `results/baseline-kriv-hosted.{json,md}` for Kriv. Use `--title` to set the report title. In the report, `Started` is the earliest workspace preparation time. The run manifest stores `model`, `reasoningEffort` (`none` for new runs; older reports may show `null` or a provider default), `concurrency`, and `noFix`; the report header shows the reasoning effort, concurrency, and fix-patch mode. `--no-fix` is valid for Kriv only. It removes the offered safe-fix patch from every compile error: feedback shows `state: no-fix` and no `fix:` line, and those errors count as `compile-error-no-fix`.
+`--out` is required for `run` and `collect`, and must use the folder for the report's stage and phase; the examples use `results/m6/phase1/<name>` (see [results/README.md](results/README.md#folder-layout)). Use `--title` to set the report title. In the report, `Started` is the earliest workspace preparation time. The run manifest stores `model`, `reasoningEffort` (`none` for new runs; older reports may show `null` or a provider default), `concurrency`, and `noFix`; the report header shows the reasoning effort, concurrency, and fix-patch mode. `--no-fix` is valid for Kriv only. It removes the offered safe-fix patch from every compile error: feedback shows `state: no-fix` and no `fix:` line, and those errors count as `compile-error-no-fix`.
 
 Tools given to the model: `list_files`, `read_file`, `write_file` (under `src/` only), and `run_check`. The model may call `run_check` at most `maxFixRounds + 1` times (default 4 fix rounds, 5 checks). The system prompt is the same for every task and contains the task instructions, the spec, and the language reference (`reference/typescript.md` for TypeScript, `reference/kriv.md` for Kriv). For Kriv the prompt asks for `src/solution.kriv` and says not to define `fn main()`.
 
