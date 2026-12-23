@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-23 — Parallelize Kriv task validation
+
+- **Goal:** cut Kriv validation time in `node check.mjs` without weakening checks, after measuring the baseline locally.
+- **Done:** `bench/harness/validate.ts` now runs Kriv task validation through the existing bounded worker pool (up to 4 workers, 2 on this 2-CPU VM). Each task still uses the same `validateTask` path with the starter, first reference, and second reference compile and test checks. No workflow change was needed.
+- **Checks:** `node cli.ts validate --suite dev --lang kriv` passed 25/25 in 16.5s, down from 24.5s; held-out passed 25/25 in 11.5s, down from 16.8s. A copy test with a broken Kriv reference matched single-task and concurrent results and reported `KRV-E302`. Full `node check.mjs` passed all 10 steps in 52.2s (warm build, `npm ci` skipped), with Kriv dev at 12.9s and held-out at 9.1s. GitHub CI was not re-run for this uncommitted change.
+- **Decision:** keep bounded concurrency on both language validation paths; checks stay identical because each Kriv task calls the same `validateTask` function.
+- **Next:** unchanged: reassess E319 (`KRV-E345`) or inspect the remaining top classes; run the 25 dev tasks after each fix.
+
 ## 2026-12-23 — Cut task-validation time without fewer checks
 
 - **Goal:** cut CI time without weakening checks, starting with the slow TypeScript task validation.

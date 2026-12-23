@@ -233,9 +233,9 @@ export async function validateTasks(tasks: Task[]): Promise<{ ok: boolean; resul
       results[index] = typescriptResults[resultIndex];
     });
   }
-  for (const index of otherIndexes) {
+  await runConcurrent(otherIndexes, async (index) => {
     results[index] = await validateTask(tasks[index]);
-  }
+  });
 
   for (const result of results) {
     if (result.ok) {
