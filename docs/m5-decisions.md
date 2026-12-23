@@ -1,5 +1,7 @@
 # M5 decisions: Kriv and TypeScript dev-set and held-out baselines at one fixed setting
 
+*Historical record. Current state and numbers: [docs/progress/README.md](progress/README.md) and [context.md](progress/context.md). Target rule: [context.md](progress/context.md#rules-for-new-fixes).*
+
 Status: **M5 complete** (2026-12-22). The 25 dev tasks and the 25 held-out tasks have Kriv v0 task files. All baselines use one model and one fixed reasoning setting: `hy4-flash` via the project hosted endpoint with `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4, and 4 fix rounds. On the dev set, TypeScript leads Kriv: one-try rate 96.0% vs 56.0%, final pass 96.0% vs 92.0%. On the final revised held-out set (one run per language after three added tests: two in `http-list-items`, one in `notes-index`), TypeScript reaches 100.0% one-try and final pass (25/25), Kriv reaches 88.0% one-try (22/25) and 96.0% final pass (24/25), and TypeScript has a higher first draft pass (88.0% vs 68.0%), fewer fix rounds (0.12 vs 0.56) and a higher fix success rate (100.0%, 3/3, vs 50.0%, 7/14). The dev-set Kriv no-fix comparison is done: with the offered fix patches removed, Kriv keeps the same one-try rate (56.0%) and its final pass drops from 92.0% to 88.0%. The final short report ([m5-report.md](m5-report.md)) recommends more fixes for the top no-fix compile classes.
 
 ## Outputs

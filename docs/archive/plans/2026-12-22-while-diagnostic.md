@@ -3,7 +3,7 @@
 - **Status:** archived
 - **Archived:** 2026-12-22
 - **Outcome:** done
-- **Replaced by:** [active patch plan](../../progress/patch-plan.md)
+- **Replaced by:** None
 - **Original location:** `docs/progress/patch-plan.md` (section 1)
 
 ## `while` diagnostic: `KRV-E344` (kept, no-fix)

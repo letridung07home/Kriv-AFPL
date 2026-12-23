@@ -1,5 +1,7 @@
 # M5 final short report: the first real number
 
+*Historical M5 record. Current state and numbers: [docs/progress/README.md](progress/README.md). Target rule: [context.md](progress/context.md#rules-for-new-fixes).*
+
 Date: 2026-12-22. Status: M5 complete.
 
 ## Question

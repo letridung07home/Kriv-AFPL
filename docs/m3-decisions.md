@@ -1,5 +1,7 @@
 # M3 decisions (world and fake tests)
 
+*Historical record. Current state and numbers: [docs/progress/README.md](progress/README.md) and [context.md](progress/context.md).*
+
 Status: M3 complete (2026-12-22). Scope: the six world capabilities (`console`, `fs`, `http`, `net`, `random`, `time`) work in `kriv build` and `kriv run` with real providers, and in `kriv test` with fake providers. Tests run isolated, in a fixed order, with a timeout. The v0 spec ([reference](../kriv/spec/reference.md), [stdlib](../kriv/spec/stdlib.md), [errors](../kriv/spec/errors.md)) did not change.
 
 ## Two runtimes

@@ -1,6 +1,6 @@
 # Dev results
 
-The dev set has 25 tasks. All kept runs use hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, a fresh chat per task, and 4 fix rounds. See [context.md](context.md) for the rules and [m5-report.md](../m5-report.md) for the full M5 results.
+The dev set has 25 tasks. All kept runs use hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, a fresh chat per task, and 4 fix rounds. This page is the one place for dev run numbers and analysis. Report files are listed in [bench/results/README.md](../../bench/results/README.md); plans and outcomes are in the [archive index](../archive/plans/README.md). See [context.md](context.md) for the rules and [m5-report.md](../m5-report.md) for the full M5 results.
 
 ## Baseline runs
 
@@ -42,7 +42,7 @@ One fix experiment has been tested. Add one row after each dev re-run at the sam
 | Date | Commit | Change | One-try | Final pass | Mean fix rounds | Top classes (cost) | Decision | Notes |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
 | 2026-12-22 | — | M5 baseline (no new fix yet) | 56.0% (14/25) | 92.0% (23/25) | 1.36 | E007 5.5, E303 5.2, T001 5.0, E101 4.1, E313 2.5, E324 2.0 | baseline | [Kriv baseline report](../../bench/results/baseline-kriv-hy4-flash-nothinking.md) |
-| 2026-12-22 | e3138c1 | E007 narrow fix (`KRV-E343`, fixtures 20-21) | 60.0% (15/25) | 84.0% (21/25) | 1.52 | E007 5.0, E303 5.0, E343 4.3, E101 4.2, T001 3.3, E324 3.3 | reject (do not keep) | Pushed `experiment/e007-narrow-fix` holds the code, fixtures, and full report; 3 new failures |
+| 2026-12-22 | e3138c1 | E007 narrow fix (`KRV-E343`, fixtures 20-21) | 60.0% (15/25) | 84.0% (21/25) | 1.52 | E007 5.0, E303 5.0, E343 4.3, E101 4.2, T001 3.3, E324 3.3 | rejected | Pushed `experiment/e007-narrow-fix` holds the code, fixtures, and full report; 3 new failures |
 
 The E007 run compared with the M5 Kriv baseline:
 
@@ -56,7 +56,7 @@ These runs add no fix class. Judge them by the target cascade and the net dev re
 
 | Date | Change | One-try | Final pass | First draft | Mean fix rounds | Fix success | Top classes (cost) | Decision | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 2026-12-22 | `KRV-E344` `while` no-fix error with loop recovery (no fix class) | 60.0% (15/25) | 96.0% (24/25) | 32.0% (8/25) | 1.36 | 55.9% (19/34) | E007 4.7, E324 4.4, E344 4.1, E303 3.1, T001 3.0, E319 2.7, E101 1.6 | keep (diagnostic; no held-out run) | [report](../../bench/results/while-diagnostic-hy4-flash-nothinking.md); no `while is not declared`; `http-create-order` and `json-patch-apply` recovered; `eval-expr` is a new failure |
+| 2026-12-22 | `KRV-E344` `while` no-fix error with loop recovery (no fix class) | 60.0% (15/25) | 96.0% (24/25) | 32.0% (8/25) | 1.36 | 55.9% (19/34) | E007 4.7, E324 4.4, E344 4.1, E303 3.1, T001 3.0, E319 2.7, E101 1.6 | kept (diagnostic; no held-out run) | [report](../../bench/results/while-diagnostic-hy4-flash-nothinking.md); no `while is not declared`; `http-create-order` and `json-patch-apply` recovered; `eval-expr` is a new failure |
 
 Compared with the M5 Kriv baseline:
 
@@ -72,7 +72,7 @@ These runs add no fix class and no diagnostic. Judge them by class costs, rounds
 
 | Date | Change | One-try | Final pass | First draft | Mean fix rounds | Top classes (cost) | Decision | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 2026-12-23 | No-fix compile feedback: stored `reason` plus `found` and `needed` (no fix class) | 76.0% (19/25) | 88.0% (22/25) | 44.0% (11/25) | 1.16 | E007 5.7, E303 4.8, E344 3.3, E313 2.1, E101 1.9, E317 1.5, E324 1.4 | reject (do not keep) | [report](../../bench/results/error-detail-hy4-flash-nothinking.md); new failures: `http-create-order`, `json-patch-apply`, `mini-interpreter`; recovered: `eval-expr` |
+| 2026-12-23 | No-fix compile feedback: stored `reason` plus `found` and `needed` (no fix class) | 76.0% (19/25) | 88.0% (22/25) | 44.0% (11/25) | 1.16 | E007 5.7, E303 4.8, E344 3.3, E313 2.1, E101 1.9, E317 1.5, E324 1.4 | rejected | [report](../../bench/results/error-detail-hy4-flash-nothinking.md); new failures: `http-create-order`, `json-patch-apply`, `mini-interpreter`; recovered: `eval-expr` |
 
 Compared with `while-diagnostic-hy4-flash-nothinking`:
 

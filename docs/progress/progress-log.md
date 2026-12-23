@@ -2,6 +2,22 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-23 — Compact the progress files and bench docs
+
+- **Goal:** make experiment summaries live in one place and remove repeated stale copies.
+- **Done:** rewrote [README.md](README.md) as a short state page with links; cut [patch-plan.md](patch-plan.md) to status, the archive link, and why no fix is active; named [dev-results.md](dev-results.md) as the one place for dev run numbers and analysis and normalized table status words; replaced the report list and report-specific example commands in [bench/README.md](../../bench/README.md) with a pointer to [bench/results/README.md](../../bench/results/README.md); rewrote that results README as the report catalogue with one shared conventions block; updated the owner notes in [workflow.md](../development/workflow.md) and [checklists.md](../development/checklists.md).
+- **Checks:** `node kriv/spec/verify.mjs` passed 22/22; `git diff --check` clean.
+- **Decision:** keep; docs only, no code, count, or report change.
+- **Next:** unchanged: no active plan; pick a non-fix direction or a repeat dev run, and add a plan in [patch-plan.md](patch-plan.md) first.
+
+## 2026-12-23 — Fix stale docs and move the target rule
+
+- **Goal:** fix stale facts from the docs review and give the target rule one owner.
+- **Done:** fixed the patch-plan line in [README.md](../../README.md); updated the `m4-decisions.md` counts to 88 codes / 73 compile / 17 `fix` / 56 `no-fix` (23.3%) with the M4-close snapshot labeled, and its verify and test counts; removed the M0 label from [bench/README.md](../../bench/README.md); updated the M5 next-step text in [plan-visual.md](../plan-visual.md) and [core-plan.md](../core-plan.md); set archive replacement links to None; aligned the fix-round definition in [core-plan.md](../core-plan.md) and [plan-visual.md](../plan-visual.md) with [context.md](context.md); moved the target rule into [context.md](context.md#rules-for-new-fixes) and updated links in [workflow.md](../development/workflow.md) and [patch-plan.md](patch-plan.md); added historical banners to the M1-M5 decision records and [m5-report.md](../m5-report.md).
+- **Checks:** `node kriv/spec/verify.mjs` passed 22/22 (497 links, 52 anchors); `git diff --check` clean.
+- **Decision:** keep; docs only, no code, count, or report change.
+- **Next:** unchanged: no active plan; pick a non-fix direction or a repeat dev run, and add a plan in [patch-plan.md](patch-plan.md) first.
+
 ## 2026-12-23 — Test error detail on dev and reject it
 
 - **Goal:** implement the planned error-detail change on a fresh branch from `main`, keep to the plan scope, run the checks and the 25-task dev run, then apply the keep or reject rule.

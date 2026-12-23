@@ -53,7 +53,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 - [ ] Use a new report name, work directory, and run ID. Keep raw data in `bench/runs/`.
 - [ ] Check the run manifest records the model, reasoning effort, concurrency, no-fix mode, and fix-round limit.
 - [ ] Add the report pair (`.md` and `.json`) to `bench/results/`.
-- [ ] Update [bench/README.md](../../bench/README.md), [bench/results/README.md](../../bench/results/README.md), [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [patch-plan.md](../progress/patch-plan.md), and [progress-log.md](../progress/progress-log.md).
+- [ ] Update [bench/results/README.md](../../bench/results/README.md), [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [patch-plan.md](../progress/patch-plan.md), and [progress-log.md](../progress/progress-log.md).
 - [ ] Pull every number from the JSON report. Do not edit report files by hand.
 - [ ] Note the reference version, first-draft variance, new failures, and recovered tasks.
 - [ ] Run `git diff --check` and check that `bench/runs/` is not staged.

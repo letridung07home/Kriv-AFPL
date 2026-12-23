@@ -6,8 +6,8 @@ Agent-first Programming Language
 - [Archived plans](docs/archive/plans/README.md): the folder and index for finished, replaced, or rejected plans.
 - [Visual stage plan](docs/plan-visual.md): a picture of stages M0 to M5.
 - [Full core plan](docs/core-plan.md): the complete plan and rules.
-- [Project progress](docs/progress/README.md): current M5 state, dev results table, dated work log, and the E007/E319 patch plan.
-- [Benchmark harness](bench/README.md): how the dev and held-out tasks and baseline reports work.
+- [Project progress](docs/progress/README.md): current state, dev results table, dated work log, and the patch plan (no open plan) with links to archived plans.
+- [Benchmark harness](bench/README.md): how the dev and held-out tasks, checks, and run commands work; [benchmark reports](bench/results/README.md) lists the report pairs and results.
 - [Kriv v0 spec](kriv/spec/README.md): the frozen M1 language reference, error catalog, TypeScript baseline error list, 19 broken programs with repairs, and the visible no-fix list.
 - [M1 decisions](docs/m1-decisions.md): the settled v0 questions (syntax, types, memory, errors, modules, needs, stdlib) and the M1 results.
 - [M2 decisions](docs/m2-decisions.md): the Rust compiler and runtime, C output, driver commands, and the M2 sample.
