@@ -1,0 +1,1834 @@
+{
+  "meta": {
+    "title": "M6 Phase 0 held-out v2 ceiling check (TypeScript, hy4-flash, no thinking)",
+    "runId": "typescript-heldout-v2-hy4-flash-nothinking",
+    "suite": "heldout-v2",
+    "language": "typescript",
+    "agent": "openai-compatible",
+    "model": "hy4-flash",
+    "reasoningEffort": "none",
+    "concurrency": 4,
+    "noFix": false,
+    "maxFixRounds": 4,
+    "createdAt": "2026-12-23T18:57:07.501Z",
+    "collectedAt": "2026-12-23T18:58:39.647Z",
+    "notes": [
+      "M6 Phase 0 held-out v2: 12 harder tasks; fixed setting: hy4-flash, reasoning none, concurrency 4, fresh chat per task, 4 fix rounds, fix patches offered; must show TypeScript below its ceiling"
+    ]
+  },
+  "metrics": {
+    "tasks": 12,
+    "passed": 11,
+    "finalPassRate": 0.9166666666666666,
+    "oneTryRate": 0.9166666666666666,
+    "oneTryCount": 11,
+    "firstDraftPassRate": 0.6666666666666666,
+    "meanFixRounds": 0.5,
+    "medianFixRounds": 0,
+    "meanFixRoundsPassed": 0.2727272727272727,
+    "shareZeroRounds": 0.6666666666666666,
+    "shareOneRound": 0.25,
+    "shareTwoPlusRounds": 0.08333333333333333,
+    "fixRoundsApplied": 6,
+    "fixRoundsSucceeded": 3,
+    "fixSuccessRate": 0.5,
+    "roundCauses": {
+      "test-failure": 5,
+      "compile-error-no-fix": 1
+    },
+    "firstDraftCauses": {
+      "pass": 8,
+      "test-failure": 3,
+      "compile-error-no-fix": 1
+    },
+    "errorClassCosts": [
+      {
+        "errorClass": "test:assertion",
+        "causes": [
+          "test-failure"
+        ],
+        "roundsCost": 5,
+        "roundsPrimary": 5,
+        "occurrences": 7,
+        "tasks": 3,
+        "shareOfFixRounds": 0.8333333333333334
+      },
+      {
+        "errorClass": "TS1294",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 1,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.16666666666666666
+      }
+    ],
+    "wallClockMs": {
+      "count": 12,
+      "total": 174740,
+      "mean": 14561.666666666666,
+      "median": 7144.5
+    },
+    "checkTimeMs": {
+      "count": 12,
+      "total": 21959,
+      "mean": 1829.9166666666667,
+      "median": 1476.5
+    }
+  },
+  "tasks": [
+    {
+      "id": "cidr-aggregate",
+      "title": "Aggregate IPv4 CIDR ranges",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:07.503Z",
+        "lastCheckAt": "2026-12-23T18:57:13.565Z",
+        "wallClockMs": 6062,
+        "checkTimeMs": 1035,
+        "verifyDurationMs": 750
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "type Range = { start: number; end: number };\n\nfunction parseNumber(part: string, max: number): number | null {\n  if (!/^(0|[1-9][0-9]*)$/.test(part)) return null;\n  const value = Number(part);\n  if (!Number.isSafeInteger(value) || value > max) return null;\n  return value;\n}\n\nfunction parseCidr(entry: string): Range {\n  const match = /^(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\\/(\\d+)$/.exec(entry);\n  if (match === null) throw new Error(\"invalid cidr\");\n\n  const octets: number[] = [];\n  for (let i = 1; i <= 4; i++) {\n    const octet = parseNumber(match[i], 255);\n    if (octet === null) throw new Error(\"invalid cidr\");\n    octets.push(octet);\n  }\n  const prefix = parseNumber(match[5], 32);\n  if (prefix === null) throw new Error(\"invalid cidr\");\n\n  const value =\n    octets[0] * 0x1000000 + octets[1] * 0x10000 + octets[2] * 0x100 + octets[3];\n  const size = 2 ** (32 - prefix);\n  const start = Math.floor(value / size) * size;\n  return { start, end: start + size - 1 };\n}\n\nfunction formatAddress(value: number): string {\n  return [\n    Math.floor(value / 0x1000000) % 256,\n    Math.floor(value / 0x10000) % 256,\n    Math.floor(value / 0x100) % 256,\n    value % 256,\n  ].join(\".\");\n}\n\nfunction splitRange(range: Range): string[] {\n  const result: string[] = [];\n  let start = range.start;\n  while (start <= range.end) {\n    let prefix = 32;\n    for (let p = 0; p <= 32; p++) {\n      const size = 2 ** (32 - p);\n      if (start % size === 0 && start + size - 1 <= range.end) {\n        prefix = p;\n        break;\n      }\n    }\n    const size = 2 ** (32 - prefix);\n    result.push(`${formatAddress(start)}/${prefix}`);\n    start += size;\n  }\n  return result;\n}\n\nexport function aggregateCidrs(cidrs: string[]): string[] {\n  const ranges: Range[] = cidrs.map(parseCidr);\n  ranges.sort((a, b) => a.start - b.start || a.end - b.end);\n\n  const merged: Range[] = [];\n  for (const range of ranges) {\n    const last = merged[merged.length - 1];\n    if (last !== undefined && range.start <= last.end + 1) {\n      if (range.end > last.end) last.end = range.end;\n    } else {\n      merged.push({ start: range.start, end: range.end });\n    }\n  }\n\n  const result: string[] = [];\n  for (const range of merged) {\n    result.push(...splitRange(range));\n  }\n  return result;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 869
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 164,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 1035,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:13.565Z",
+          "solutionHash": "4bc31a47a5e68e06cd15573ee10ba5dca4fa7359b65a80f2b36ac491d5fe7436",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 642
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 108,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 750,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:29.643Z",
+          "solutionHash": "4bc31a47a5e68e06cd15573ee10ba5dca4fa7359b65a80f2b36ac491d5fe7436",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "dag-critical-path",
+      "title": "Find the longest dependency chain",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 1,
+      "versions": 2,
+      "checks": 2,
+      "firstDraft": {
+        "pass": false,
+        "cause": "test-failure",
+        "primaryErrorClass": "test:assertion",
+        "errorClasses": [
+          "test:assertion"
+        ]
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "fixSuccess": true,
+          "resultPass": true,
+          "resultCause": null,
+          "resultErrorClasses": [],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:07.531Z",
+        "lastCheckAt": "2026-12-23T18:57:18.890Z",
+        "wallClockMs": 11359,
+        "checkTimeMs": 1969,
+        "verifyDurationMs": 782
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Job {\n  id: string;\n  duration: number;\n  deps: string[];\n}\n\nexport interface CriticalPath {\n  duration: number;\n  path: string[];\n}\n\nfunction comparePaths(a: string[], b: string[]): number {\n  const n = Math.min(a.length, b.length);\n  for (let i = 0; i < n; i++) {\n    if (a[i]! < b[i]!) return -1;\n    if (a[i]! > b[i]!) return 1;\n  }\n  if (a.length < b.length) return -1;\n  if (a.length > b.length) return 1;\n  return 0;\n}\n\nexport function criticalPath(jobs: Job[]): CriticalPath {\n  if (jobs.length === 0) return { duration: 0, path: [] };\n\n  const byId: Record<string, Job> = Object.create(null) as Record<string, Job>;\n  for (const j of jobs) {\n    if (j.id === \"\") throw new Error(\"invalid id\");\n    if (!Number.isInteger(j.duration) || j.duration < 0) throw new Error(\"invalid duration\");\n    if (Object.prototype.hasOwnProperty.call(byId, j.id)) throw new Error(\"duplicate id\");\n    byId[j.id] = j;\n  }\n\n  for (const j of jobs) {\n    const seen: Record<string, boolean> = Object.create(null) as Record<string, boolean>;\n    for (const dep of j.deps) {\n      if (!Object.prototype.hasOwnProperty.call(byId, dep)) {\n        throw new Error(\"unknown dependency: \" + dep);\n      }\n      if (seen[dep] === true) throw new Error(\"duplicate dependency: \" + dep);\n      seen[dep] = true;\n    }\n  }\n\n  const state: Record<string, number> = Object.create(null) as Record<string, number>;\n  const bestDuration: Record<string, number> = Object.create(null) as Record<string, number>;\n  const bestPath: Record<string, string[]> = Object.create(null) as Record<string, string[]>;\n\n  function visit(id: string): void {\n    if (state[id] === 1) throw new Error(\"cycle\");\n    if (state[id] === 2) return;\n    state[id] = 1;\n\n    const job = byId[id]!;\n    let chosenDuration = -1;\n    let chosenPath: string[] | null = null;\n\n    if (job.deps.length === 0) {\n      chosenDuration = job.duration;\n      chosenPath = [id];\n    }\n\n    for (const dep of job.deps) {\n      visit(dep);\n      const d = bestDuration[dep]! + job.duration;\n      const p = [...bestPath[dep]!, id];\n      if (\n        chosenPath === null ||\n        d > chosenDuration ||\n        (d === chosenDuration && comparePaths(p, chosenPath) < 0)\n      ) {\n        chosenDuration = d;\n        chosenPath = p;\n      }\n    }\n\n    bestDuration[id] = chosenDuration;\n    bestPath[id] = chosenPath!;\n    state[id] = 2;\n  }\n\n  for (const j of jobs) visit(j.id);\n\n  let answerDuration = -1;\n  let answerPath: string[] | null = null;\n  for (const j of jobs) {\n    const d = bestDuration[j.id]!;\n    const p = bestPath[j.id]!;\n    if (\n      answerPath === null ||\n      d > answerDuration ||\n      (d === answerDuration && comparePaths(p, answerPath) < 0)\n    ) {\n      answerDuration = d;\n      answerPath = p;\n    }\n  }\n\n  return { duration: answerDuration, path: answerPath! };\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 947
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 3,
+            "failed": 6,
+            "failures": [
+              {
+                "name": "follows the documented example",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 9,\n-   duration: 12,\n    path: [\n-     'a',\n      'c',\n      'd'\n    ]\n  }\n",
+                "expected": {
+                  "duration": 12,
+                  "path": [
+                    "a",
+                    "c",
+                    "d"
+                  ]
+                },
+                "actual": {
+                  "duration": 9,
+                  "path": [
+                    "c",
+                    "d"
+                  ]
+                },
+                "operator": "deepStrictEqual",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 9,\n-   duration: 12,\n    path: [\n-     'a',\n      'c',\n      'd'"
+              },
+              {
+                "name": "finds the longest chain in a diamond",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 11,\n-   duration: 12,\n    path: [\n-     'root',\n      'right',\n      'join'\n    ]\n  }\n",
+                "expected": {
+                  "duration": 12,
+                  "path": [
+                    "root",
+                    "right",
+                    "join"
+                  ]
+                },
+                "actual": {
+                  "duration": 11,
+                  "path": [
+                    "right",
+                    "join"
+                  ]
+                },
+                "operator": "deepStrictEqual",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 11,\n-   duration: 12,\n    path: [\n-     'root',\n      'right',\n      'join'"
+              },
+              {
+                "name": "handles disconnected components",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 3,\n-   duration: 5,\n    path: [\n-     'a',\n      'b'\n    ]\n  }\n",
+                "expected": {
+                  "duration": 5,
+                  "path": [
+                    "a",
+                    "b"
+                  ]
+                },
+                "actual": {
+                  "duration": 3,
+                  "path": [
+                    "b"
+                  ]
+                },
+                "operator": "deepStrictEqual",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 3,\n-   duration: 5,\n    path: [\n-     'a',\n      'b'\n    ]"
+              },
+              {
+                "name": "handles zero-duration jobs and prefix tie-break",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 0,\n+   path: []\n-   duration: 5,\n-   path: [\n-     'b'\n-   ]\n  }\n",
+                "expected": {
+                  "duration": 5,
+                  "path": [
+                    "b"
+                  ]
+                },
+                "actual": {
+                  "duration": 0,
+                  "path": []
+                },
+                "operator": "deepStrictEqual",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 0,\n+   path: []\n-   duration: 5,\n-   path: [\n-     'b'\n-   ]"
+              },
+              {
+                "name": "breaks duration ties lexicographically",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 0,\n+   path: []\n-   duration: 3,\n-   path: [\n-     'a'\n-   ]\n  }\n",
+                "expected": {
+                  "duration": 3,
+                  "path": [
+                    "a"
+                  ]
+                },
+                "actual": {
+                  "duration": 0,
+                  "path": []
+                },
+                "operator": "deepStrictEqual",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 0,\n+   path: []\n-   duration: 3,\n-   path: [\n-     'a'\n-   ]"
+              },
+              {
+                "name": "handles empty and single-job inputs",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 0,\n+   path: []\n-   duration: 7,\n-   path: [\n-     'only'\n-   ]\n  }\n",
+                "expected": {
+                  "duration": 7,
+                  "path": [
+                    "only"
+                  ]
+                },
+                "actual": {
+                  "duration": 0,
+                  "path": []
+                },
+                "operator": "deepStrictEqual",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   duration: 0,\n+   path: []\n-   duration: 7,\n-   path: [\n-     'only'\n-   ]"
+              }
+            ],
+            "rawSummary": "not ok - follows the documented example\nnot ok - finds the longest chain in a diamond\nnot ok - handles disconnected components\nnot ok - handles zero-duration jobs and prefix tie-break\nnot ok - breaks duration ties lexicographically\nnot ok - handles empty and single-job inputs\n# tests 9 pass 3 fail 6",
+            "durationMs": 113,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - test failure (6 of 9 tests failed)\nFailed tests:\n  1. follows the documented example\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | { | +   duration: 9, | -   duration: 12, | path: [ | -     'a', | 'c', | 'd' | ] | } |\n     expected: {\"duration\":12,\"path\":[\"a\",\"c\",\"d\"]}\n     actual: {\"duration\":9,\"path\":[\"c\",\"d\"]}\n     operator: deepStrictEqual\n     at: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n         + actual - expected\n         {\n  2. finds the longest chain in a diamond\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | { | +   duration: 11, | -   duration: 12, | path: [ | -     'root', | 'right', | 'join' | ] | } |\n     expected: {\"duration\":12,\"path\":[\"root\",\"right\",\"join\"]}\n     actual: {\"duration\":11,\"path\":[\"right\",\"join\"]}\n     operator: deepStrictEqual\n     at: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n         + actual - expected\n         {\n  3. handles disconnected components\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | { | +   duration: 3, | -   duration: 5, | path: [ | -     'a', | 'b' | ] | } |\n     expected: {\"duration\":5,\"path\":[\"a\",\"b\"]}\n     actual: {\"duration\":3,\"path\":[\"b\"]}\n     operator: deepStrictEqual\n     at: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n         + actual - expected\n         {\n  4. handles zero-duration jobs and prefix tie-break\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | { | +   duration: 0, | +   path: [] | -   duration: 5, | -   path: [ | -     'b' | -   ] | } |\n     expected: {\"duration\":5,\"path\":[\"b\"]}\n     actual: {\"duration\":0,\"path\":[]}\n     operator: deepStrictEqual\n     at: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n         + actual - expected\n         {\n  5. breaks duration ties lexicographically\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | { | +   duration: 0, | +   path: [] | -   duration: 3, | -   path: [ | -     'a' | -   ] | } |\n     expected: {\"duration\":3,\"path\":[\"a\"]}\n     actual: {\"duration\":0,\"path\":[]}\n     operator: deepStrictEqual\n     at: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n         + actual - expected\n         {\n  6. handles empty and single-job inputs\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | { | +   duration: 0, | +   path: [] | -   duration: 7, | -   path: [ | -     'only' | -   ] | } |\n     expected: {\"duration\":7,\"path\":[\"only\"]}\n     actual: {\"duration\":0,\"path\":[]}\n     operator: deepStrictEqual\n     at: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n         + actual - expected\n         {\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 1061,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:13.872Z",
+          "solutionHash": "947af543b513af6679f55e428bb919a09fc372f3128b1e12f10bf166cfd256d3",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 787
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 120,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 9 tests passed.",
+          "totalDurationMs": 908,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:57:18.890Z",
+          "solutionHash": "017d2f4ba7aaa2a591e9b189e9950e2bbb1cabac25b8a8f1f5d2136e71b1d435",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 677
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 105,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: PASS - all 9 tests passed.",
+          "totalDurationMs": 782,
+          "checkNumber": 3,
+          "at": "2026-12-23T18:58:30.394Z",
+          "solutionHash": "017d2f4ba7aaa2a591e9b189e9950e2bbb1cabac25b8a8f1f5d2136e71b1d435",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "http-revalidate",
+      "title": "Revalidate a cached HTTP resource",
+      "difficulty": "hard",
+      "needs": [
+        "http"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:07.533Z",
+        "lastCheckAt": "2026-12-23T18:57:12.207Z",
+        "wallClockMs": 4674,
+        "checkTimeMs": 818,
+        "verifyDurationMs": 878
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface HttpRequest {\n  method: string;\n  url: string;\n  headers: Record<string, string>;\n  body: string | null;\n}\n\nexport interface HttpResponse {\n  status: number;\n  body: string;\n}\n\nexport interface Http {\n  request(req: HttpRequest): Promise<HttpResponse>;\n}\n\nexport interface ResourceResult {\n  changed: boolean;\n  etag: string;\n  payload: string;\n}\n\nexport async function revalidateResource(\n  http: Http,\n  url: string,\n  cachedEtag: string | null,\n): Promise<ResourceResult> {\n  const headers: Record<string, string> = { accept: \"application/json\" };\n  if (cachedEtag !== null) {\n    headers[\"if-none-match\"] = cachedEtag;\n  }\n\n  const response = await http.request({\n    method: \"GET\",\n    url,\n    headers,\n    body: null,\n  });\n\n  if (response.status === 304) {\n    if (cachedEtag === null) {\n      throw new Error(\"unexpected 304\");\n    }\n    return { changed: false, etag: cachedEtag, payload: \"\" };\n  }\n\n  if (response.status === 404) {\n    throw new Error(\"not found\");\n  }\n\n  if (response.status !== 200) {\n    throw new Error(\"unexpected status: \" + response.status);\n  }\n\n  let parsed: unknown;\n  try {\n    parsed = JSON.parse(response.body);\n  } catch {\n    throw new Error(\"invalid response\");\n  }\n\n  if (parsed === null || typeof parsed !== \"object\" || Array.isArray(parsed)) {\n    throw new Error(\"invalid response\");\n  }\n\n  const obj = parsed as Record<string, unknown>;\n  const etag = obj.etag;\n  const payload = obj.payload;\n  if (\n    typeof etag !== \"string\" ||\n    etag.length === 0 ||\n    typeof payload !== \"string\"\n  ) {\n    throw new Error(\"invalid response\");\n  }\n\n  return { changed: true, etag, payload };\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 710
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 106,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 818,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:12.207Z",
+          "solutionHash": "f410527f03f82069e7c20ae6e0008bc4c03875e2c6745bcb329669bba0cab384",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 765
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 113,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 878,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:31.177Z",
+          "solutionHash": "f410527f03f82069e7c20ae6e0008bc4c03875e2c6745bcb329669bba0cab384",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "ini-config-merge",
+      "title": "Parse and merge INI configuration files",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:07.534Z",
+        "lastCheckAt": "2026-12-23T18:57:15.123Z",
+        "wallClockMs": 7589,
+        "checkTimeMs": 775,
+        "verifyDurationMs": 789
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "type Config = Record<string, Record<string, string>>;\n\nconst SECTION_RE = /^[A-Za-z0-9_.-]+$/;\nconst KEY_RE = /^[a-z0-9_.-]+$/;\n\nfunction trimST(s: string): string {\n  return s.replace(/^[ \\t]+|[ \\t]+$/g, \"\");\n}\n\nfunction lowerAscii(s: string): string {\n  return s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));\n}\n\nfunction parseQuoted(raw: string, line: number): string {\n  let out = \"\";\n  let i = 1;\n  while (i < raw.length) {\n    const ch = raw[i]!;\n    if (ch === '\"') {\n      if (i !== raw.length - 1) throw new Error(`invalid line: ${line}`);\n      return out;\n    }\n    if (ch === \"\\\\\") {\n      if (i + 1 >= raw.length) throw new Error(`unclosed quote: ${line}`);\n      const esc = raw[i + 1]!;\n      if (esc === \"\\\\\") out += \"\\\\\";\n      else if (esc === '\"') out += '\"';\n      else if (esc === \"n\") out += \"\\n\";\n      else if (esc === \"t\") out += \"\\t\";\n      else throw new Error(`invalid escape: ${line}`);\n      i += 2;\n      continue;\n    }\n    out += ch;\n    i += 1;\n  }\n  throw new Error(`unclosed quote: ${line}`);\n}\n\nfunction parse(text: string): Config {\n  const config: Config = {};\n  let current: string | null = null;\n  const lines = text.split(\"\\n\");\n  for (let idx = 0; idx < lines.length; idx++) {\n    const line = idx + 1;\n    let rawLine = lines[idx]!;\n    if (rawLine.endsWith(\"\\r\")) rawLine = rawLine.slice(0, -1);\n    const trimmed = trimST(rawLine);\n    if (trimmed === \"\") continue;\n    if (trimmed.startsWith(\";\") || trimmed.startsWith(\"#\")) continue;\n    if (trimmed.startsWith(\"[\")) {\n      if (!trimmed.endsWith(\"]\")) throw new Error(`invalid section: ${line}`);\n      const name = trimmed.slice(1, -1);\n      if (!SECTION_RE.test(name)) throw new Error(`invalid section: ${line}`);\n      if (!(name in config)) config[name] = {};\n      current = name;\n      continue;\n    }\n    const eq = trimmed.indexOf(\"=\");\n    if (eq < 0) throw new Error(`invalid line: ${line}`);\n    const key = lowerAscii(trimST(trimmed.slice(0, eq)));\n    if (!KEY_RE.test(key)) throw new Error(`invalid line: ${line}`);\n    if (current === null) throw new Error(`key outside section: ${line}`);\n    const section = config[current]!;\n    if (key in section) throw new Error(`duplicate key: ${current}.${key}`);\n    const rawValue = trimST(trimmed.slice(eq + 1));\n    const value = rawValue.startsWith('\"') ? parseQuoted(rawValue, line) : rawValue;\n    section[key] = value;\n  }\n  return config;\n}\n\nfunction formatValue(value: string): string {\n  const needsQuotes =\n    value === \"\" ||\n    value[0] === \" \" ||\n    value[0] === \"\\t\" ||\n    value[value.length - 1] === \" \" ||\n    value[value.length - 1] === \"\\t\" ||\n    /[;#\"\\\\\\n\\t]/.test(value);\n  if (!needsQuotes) return value;\n  const escaped = value\n    .replace(/\\\\/g, \"\\\\\\\\\")\n    .replace(/\"/g, '\\\\\"')\n    .replace(/\\n/g, \"\\\\n\")\n    .replace(/\\t/g, \"\\\\t\");\n  return `\"${escaped}\"`;\n}\n\nexport function mergeIni(base: string, overlay: string): string {\n  const merged = parse(base);\n  const over = parse(overlay);\n  for (const sectionName of Object.keys(over)) {\n    if (!(sectionName in merged)) merged[sectionName] = {};\n    const target = merged[sectionName]!;\n    const source = over[sectionName]!;\n    for (const key of Object.keys(source)) target[key] = source[key]!;\n  }\n  const out: string[] = [];\n  for (const sectionName of Object.keys(merged).sort()) {\n    out.push(`[${sectionName}]`);\n    const section = merged[sectionName]!;\n    for (const key of Object.keys(section).sort()) {\n      out.push(`${key}=${formatValue(section[key]!)}`);\n    }\n  }\n  return out.length === 0 ? \"\" : out.join(\"\\n\") + \"\\n\";\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 661
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 113,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 9 tests passed.",
+          "totalDurationMs": 775,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:15.123Z",
+          "solutionHash": "926af6f506f229da91b388b47978d91d9f941354ba1f3f269ab559453ee55b0b",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 668
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 119,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 9 tests passed.",
+          "totalDurationMs": 789,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:32.055Z",
+          "solutionHash": "926af6f506f229da91b388b47978d91d9f941354ba1f3f269ab559453ee55b0b",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "json-schema-validate",
+      "title": "Validate JSON values against a mini schema",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:12.207Z",
+        "lastCheckAt": "2026-12-23T18:57:24.562Z",
+        "wallClockMs": 12355,
+        "checkTimeMs": 2146,
+        "verifyDurationMs": 964
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "type Json = null | boolean | number | string | Json[] | { [key: string]: Json };\n\nconst TYPES = new Set([\"object\", \"array\", \"string\", \"integer\", \"number\", \"boolean\", \"null\"]);\nconst NONNEGATIVE = [\n  \"minItems\", \"maxItems\", \"minLength\", \"maxLength\", \"minProperties\", \"maxProperties\",\n] as const;\n\nfunction isObject(x: unknown): x is Record<string, unknown> {\n  return typeof x === \"object\" && x !== null && !Array.isArray(x);\n}\n\nfunction isInteger(x: unknown): x is number {\n  return typeof x === \"number\" && Number.isFinite(x) && Number.isInteger(x);\n}\n\nfunction isJson(x: unknown): x is Json {\n  if (x === null || typeof x === \"boolean\" || typeof x === \"string\") return true;\n  if (isInteger(x)) return true;\n  if (Array.isArray(x)) return x.every(isJson);\n  if (isObject(x)) return Object.values(x).every(isJson);\n  return false;\n}\n\nfunction invalid(): never {\n  throw new Error(\"invalid schema\");\n}\n\nfunction checkSchema(s: unknown): void {\n  if (!isObject(s)) invalid();\n  if (\"type\" in s) {\n    const t = s.type;\n    if (typeof t === \"string\") {\n      if (!TYPES.has(t)) invalid();\n    } else if (Array.isArray(t)) {\n      if (t.length === 0) invalid();\n      const seen = new Set<string>();\n      for (const entry of t) {\n        if (typeof entry !== \"string\" || !TYPES.has(entry) || seen.has(entry)) invalid();\n        seen.add(entry);\n      }\n    } else invalid();\n  }\n  if (\"enum\" in s) {\n    if (!Array.isArray(s.enum) || !s.enum.every(isJson)) invalid();\n  }\n  if (\"required\" in s) {\n    const r = s.required;\n    if (!Array.isArray(r)) invalid();\n    const seen = new Set<string>();\n    for (const entry of r) {\n      if (typeof entry !== \"string\" || seen.has(entry)) invalid();\n      seen.add(entry);\n    }\n  }\n  if (\"properties\" in s) {\n    if (!isObject(s.properties)) invalid();\n    for (const sub of Object.values(s.properties)) checkSchema(sub);\n  }\n  if (\"additionalProperties\" in s) {\n    const ap = s.additionalProperties;\n    if (typeof ap !== \"boolean\") checkSchema(ap);\n  }\n  if (\"items\" in s) checkSchema(s.items);\n  for (const key of NONNEGATIVE) {\n    if (key in s && (!isInteger(s[key]) || (s[key] as number) < 0)) invalid();\n  }\n  for (const key of [\"minimum\", \"maximum\"] as const) {\n    if (key in s && !isInteger(s[key])) invalid();\n  }\n  if (\"uniqueItems\" in s && typeof s.uniqueItems !== \"boolean\") invalid();\n}\n\nfunction deepEqual(a: Json, b: Json): boolean {\n  if (a === b) return true;\n  if (Array.isArray(a) || Array.isArray(b)) {\n    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;\n    for (let i = 0; i < a.length; i++) if (!deepEqual(a[i], b[i])) return false;\n    return true;\n  }\n  if (isObject(a) || isObject(b)) {\n    if (!isObject(a) || !isObject(b)) return false;\n    const ak = Object.keys(a).sort();\n    const bk = Object.keys(b).sort();\n    if (ak.length !== bk.length) return false;\n    for (let i = 0; i < ak.length; i++) {\n      if (ak[i] !== bk[i] || !deepEqual(a[ak[i]], b[ak[i]])) return false;\n    }\n    return true;\n  }\n  return false;\n}\n\nfunction matchesType(type: string, value: Json): boolean {\n  switch (type) {\n    case \"null\": return value === null;\n    case \"boolean\": return typeof value === \"boolean\";\n    case \"string\": return typeof value === \"string\";\n    case \"array\": return Array.isArray(value);\n    case \"object\": return isObject(value);\n    case \"integer\":\n    case \"number\": return isInteger(value);\n    default: return false;\n  }\n}\n\nfunction scalarCount(s: string): number {\n  let count = 0;\n  for (const _ch of s) count++;\n  return count;\n}\n\nfunction validate(s: Record<string, unknown>, value: Json, pointer: string, out: string[]): void {\n  const err = (message: string): void => {\n    out.push(pointer === \"\" ? message : `${pointer}: ${message}`);\n  };\n\n  if (\"type\" in s) {\n    const t = s.type as string | string[];\n    if (typeof t === \"string\") {\n      if (!matchesType(t, value)) err(`expected ${t}`);\n    } else if (!t.some((entry) => matchesType(entry, value))) {\n      err(`expected ${t.join(\" or \")}`);\n    }\n  }\n\n  if (\"enum\" in s) {\n    const values = s.enum as Json[];\n    if (!values.some((entry) => deepEqual(entry, value))) err(\"enum mismatch\");\n  }\n\n  if (isObject(value)) {\n    if (\"required\" in s) {\n      for (const name of s.required as string[]) {\n        if (!(name in value)) err(`missing required property \"${name}\"`);\n      }\n    }\n    const keys = Object.keys(value);\n    if (\"minProperties\" in s && keys.length < (s.minProperties as number)) err(\"too few properties\");\n    if (\"maxProperties\" in s && keys.length > (s.maxProperties as number)) err(\"too many properties\");\n    const props = \"properties\" in s ? (s.properties as Record<string, unknown>) : null;\n    const ap = \"additionalProperties\" in s ? s.additionalProperties : undefined;\n    for (const key of keys.sort()) {\n      const child = value[key];\n      const childPointer = `${pointer}/${key}`;\n      if (props !== null && key in props) {\n        validate(props[key] as Record<string, unknown>, child, childPointer, out);\n      } else if (ap !== undefined) {\n        if (typeof ap === \"boolean\") {\n          if (!ap) errAt(childPointer, `additional property \"${key}\"`, out);\n        } else {\n          validate(ap as Record<string, unknown>, child, childPointer, out);\n        }\n      }\n    }\n  } else if (Array.isArray(value)) {\n    if (\"minItems\" in s && value.length < (s.minItems as number)) err(\"too few items\");\n    if (\"maxItems\" in s && value.length > (s.maxItems as number)) err(\"too many items\");\n    if (s.uniqueItems === true) {\n      let duplicate = false;\n      for (let i = 0; i < value.length && !duplicate; i++) {\n        for (let j = i + 1; j < value.length; j++) {\n          if (deepEqual(value[i], value[j])) { duplicate = true; break; }\n        }\n      }\n      if (duplicate) err(\"items not unique\");\n    }\n    if (\"items\" in s) {\n      const itemSchema = s.items as Record<string, unknown>;\n      for (let i = 0; i < value.length; i++) {\n        validate(itemSchema, value[i], `${pointer}/${i}`, out);\n      }\n    }\n  } else if (typeof value === \"string\") {\n    const length = scalarCount(value);\n    if (\"minLength\" in s && length < (s.minLength as number)) err(\"string too short\");\n    if (\"maxLength\" in s && length > (s.maxLength as number)) err(\"string too long\");\n  } else if (isInteger(value)) {\n    if (\"minimum\" in s && value < (s.minimum as number)) err(\"below minimum\");\n    if (\"maximum\" in s && value > (s.maximum as number)) err(\"above maximum\");\n  }\n}\n\nfunction errAt(pointer: string, message: string, out: string[]): void {\n  out.push(pointer === \"\" ? message : `${pointer}: ${message}`);\n}\n\nexport function validateSchema(schema: unknown, value: unknown): string[] {\n  checkSchema(schema);\n  const out: string[] = [];\n  validate(schema as Record<string, unknown>, value as Json, \"\", out);\n  return out;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1773
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 371,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 2146,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:24.562Z",
+          "solutionHash": "8a1c982d7c70b048f9a36656bff4a964122f33819f466db15df6a36f19007b71",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 839
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 124,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 964,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:32.844Z",
+          "solutionHash": "8a1c982d7c70b048f9a36656bff4a964122f33819f466db15df6a36f19007b71",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "log-report",
+      "title": "Summarize log files into a JSON report",
+      "difficulty": "hard",
+      "needs": [
+        "fs"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:13.567Z",
+        "lastCheckAt": "2026-12-23T18:57:20.267Z",
+        "wallClockMs": 6700,
+        "checkTimeMs": 1002,
+        "verifyDurationMs": 864
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface FileSystem {\n  readText(path: string): Promise<string | null>;\n  writeText(path: string, text: string): Promise<void>;\n  list(dir: string): Promise<string[]>;\n}\n\nexport interface LogSummary {\n  files: number;\n  entries: number;\n  skipped: number;\n  debug: number;\n  info: number;\n  warn: number;\n  error: number;\n}\n\nfunction isDigits(s: string): boolean {\n  for (let i = 0; i < s.length; i++) {\n    const c = s.charCodeAt(i);\n    if (c < 48 || c > 57) return false;\n  }\n  return true;\n}\n\nfunction validTimestamp(ts: string): boolean {\n  if (ts.length !== 20) return false;\n  if (ts[4] !== \"-\" || ts[7] !== \"-\" || ts[10] !== \"T\" || ts[13] !== \":\" || ts[16] !== \":\" || ts[19] !== \"Z\") return false;\n  const year = ts.slice(0, 4);\n  const month = ts.slice(5, 7);\n  const day = ts.slice(8, 10);\n  const hour = ts.slice(11, 13);\n  const minute = ts.slice(14, 16);\n  const second = ts.slice(17, 19);\n  if (!isDigits(year) || !isDigits(month) || !isDigits(day) || !isDigits(hour) || !isDigits(minute) || !isDigits(second)) return false;\n  const m = Number(month);\n  const d = Number(day);\n  const h = Number(hour);\n  const mi = Number(minute);\n  const s = Number(second);\n  return m >= 1 && m <= 12 && d >= 1 && d <= 31 && h <= 23 && mi <= 59 && s <= 59;\n}\n\ntype Level = \"debug\" | \"info\" | \"warn\" | \"error\";\n\nfunction parseLine(line: string): Level | null {\n  if (line.includes(\"\\r\")) return null;\n  if (!validTimestamp(line.slice(0, 20))) return null;\n  if (line[20] !== \" \") return null;\n  const rest = line.slice(21);\n  const space = rest.indexOf(\" \");\n  if (space < 0) return null;\n  const level = rest.slice(0, space);\n  const message = rest.slice(space + 1);\n  if (message.length === 0) return null;\n  if (level === \"DEBUG\") return \"debug\";\n  if (level === \"INFO\") return \"info\";\n  if (level === \"WARN\") return \"warn\";\n  if (level === \"ERROR\") return \"error\";\n  return null;\n}\n\nexport async function summarizeLogs(\n  fs: FileSystem,\n  dir: string,\n  outputPath: string,\n): Promise<LogSummary> {\n  const names = (await fs.list(dir)).filter((name) => name.endsWith(\".log\")).sort();\n  if (names.length === 0) throw new Error(\"no log files\");\n\n  const summary: LogSummary = {\n    files: 0,\n    entries: 0,\n    skipped: 0,\n    debug: 0,\n    info: 0,\n    warn: 0,\n    error: 0,\n  };\n\n  for (const name of names) {\n    const text = await fs.readText(dir + \"/\" + name);\n    if (text === null) throw new Error(\"missing file\");\n    summary.files++;\n    if (text === \"\") continue;\n    const lines = text.split(\"\\n\");\n    if (text.endsWith(\"\\n\")) lines.pop();\n    for (const line of lines) {\n      const level = parseLine(line);\n      if (level === null) {\n        summary.skipped++;\n      } else {\n        summary.entries++;\n        summary[level]++;\n      }\n    }\n  }\n\n  const output =\n    `{\"files\":${summary.files},\"entries\":${summary.entries},\"skipped\":${summary.skipped},` +\n    `\"levels\":{\"debug\":${summary.debug},\"info\":${summary.info},\"warn\":${summary.warn},\"error\":${summary.error}}}\\n`;\n  await fs.writeText(outputPath, output);\n  return summary;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 792
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 207,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 10 tests passed.",
+          "totalDurationMs": 1002,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:20.267Z",
+          "solutionHash": "99cda6758169c9f5d7d9a49ec196ea69405696c091f0aee88d166f5b2dacab31",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 750
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 113,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 864,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:33.808Z",
+          "solutionHash": "99cda6758169c9f5d7d9a49ec196ea69405696c091f0aee88d166f5b2dacab31",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "rational-expression-eval",
+      "title": "Evaluate rational arithmetic expressions",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 1,
+      "versions": 2,
+      "checks": 2,
+      "firstDraft": {
+        "pass": false,
+        "cause": "compile-error-no-fix",
+        "primaryErrorClass": "TS1294",
+        "errorClasses": [
+          "TS1294"
+        ]
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "TS1294",
+          "errorClasses": [
+            "TS1294"
+          ],
+          "fixSuccess": true,
+          "resultPass": true,
+          "resultCause": null,
+          "resultErrorClasses": [],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:15.124Z",
+        "lastCheckAt": "2026-12-23T18:57:30.986Z",
+        "wallClockMs": 15862,
+        "checkTimeMs": 2689,
+        "verifyDurationMs": 829
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "type Rational = { n: number; d: number };\n\ntype Token =\n  | { kind: \"num\"; value: number }\n  | { kind: \"op\"; value: \"+\" | \"-\" | \"*\" | \"/\" }\n  | { kind: \"lp\" }\n  | { kind: \"rp\" };\n\ntype Node =\n  | { kind: \"num\"; value: number }\n  | { kind: \"neg\"; child: Node }\n  | { kind: \"bin\"; op: \"+\" | \"-\" | \"*\" | \"/\"; left: Node; right: Node };\n\nfunction invalid(): never {\n  throw new Error(\"invalid expression\");\n}\n\nfunction tokenize(s: string): Token[] {\n  const tokens: Token[] = [];\n  let i = 0;\n  while (i < s.length) {\n    const c = s[i]!;\n    if (c === \" \" || c === \"\\t\") {\n      i++;\n      continue;\n    }\n    if (c >= \"0\" && c <= \"9\") {\n      let value = 0;\n      while (i < s.length && s[i]! >= \"0\" && s[i]! <= \"9\") {\n        value = value * 10 + (s[i]!.charCodeAt(0) - 48);\n        i++;\n      }\n      tokens.push({ kind: \"num\", value });\n      continue;\n    }\n    if (c === \"+\" || c === \"-\" || c === \"*\" || c === \"/\") {\n      tokens.push({ kind: \"op\", value: c });\n      i++;\n      continue;\n    }\n    if (c === \"(\") {\n      tokens.push({ kind: \"lp\" });\n      i++;\n      continue;\n    }\n    if (c === \")\") {\n      tokens.push({ kind: \"rp\" });\n      i++;\n      continue;\n    }\n    invalid();\n  }\n  return tokens;\n}\n\nfunction parse(tokens: Token[]): Node {\n  let pos = 0;\n\n  function peek(): Token | undefined {\n    return tokens[pos];\n  }\n\n  function expr(): Node {\n    let node = term();\n    for (;;) {\n      const t = peek();\n      if (!t || t.kind !== \"op\" || (t.value !== \"+\" && t.value !== \"-\")) break;\n      pos++;\n      const right = term();\n      node = { kind: \"bin\", op: t.value, left: node, right };\n    }\n    return node;\n  }\n\n  function term(): Node {\n    let node = unary();\n    for (;;) {\n      const t = peek();\n      if (!t || t.kind !== \"op\" || (t.value !== \"*\" && t.value !== \"/\")) break;\n      pos++;\n      const right = unary();\n      node = { kind: \"bin\", op: t.value, left: node, right };\n    }\n    return node;\n  }\n\n  function unary(): Node {\n    const t = peek();\n    if (t && t.kind === \"op\" && t.value === \"-\") {\n      pos++;\n      return { kind: \"neg\", child: unary() };\n    }\n    return primary();\n  }\n\n  function primary(): Node {\n    const t = peek();\n    if (!t) invalid();\n    if (t.kind === \"num\") {\n      pos++;\n      return { kind: \"num\", value: t.value };\n    }\n    if (t.kind === \"lp\") {\n      pos++;\n      const node = expr();\n      const close = peek();\n      if (!close || close.kind !== \"rp\") invalid();\n      pos++;\n      return node;\n    }\n    invalid();\n  }\n\n  const node = expr();\n  if (pos !== tokens.length) invalid();\n  return node;\n}\n\nfunction gcd(a: number, b: number): number {\n  a = Math.abs(a);\n  b = Math.abs(b);\n  while (b !== 0) {\n    const r = a % b;\n    a = b;\n    b = r;\n  }\n  return a === 0 ? 1 : a;\n}\n\nfunction make(n: number, d: number): Rational {\n  if (d === 0) throw new Error(\"division by zero\");\n  if (d < 0) {\n    n = -n;\n    d = -d;\n  }\n  if (n === 0) return { n: 0, d: 1 };\n  const g = gcd(n, d);\n  return { n: n / g, d: d / g };\n}\n\nfunction evaluate(node: Node): Rational {\n  switch (node.kind) {\n    case \"num\":\n      return make(node.value, 1);\n    case \"neg\": {\n      const v = evaluate(node.child);\n      return make(-v.n, v.d);\n    }\n    case \"bin\": {\n      const a = evaluate(node.left);\n      const b = evaluate(node.right);\n      switch (node.op) {\n        case \"+\":\n          return make(a.n * b.d + b.n * a.d, a.d * b.d);\n        case \"-\":\n          return make(a.n * b.d - b.n * a.d, a.d * b.d);\n        case \"*\":\n          return make(a.n * b.n, a.d * b.d);\n        case \"/\":\n          return make(a.n * b.d, a.d * b.n);\n      }\n    }\n  }\n}\n\nexport function evaluateRational(expression: string): string {\n  const node = parse(tokenize(expression));\n  const result = evaluate(node);\n  return result.d === 1 ? String(result.n) : `${result.n}/${result.d}`;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "compile-error-no-fix",
+          "primaryErrorClass": "TS1294",
+          "errorClasses": [
+            "TS1294"
+          ],
+          "compile": {
+            "ok": false,
+            "errors": [
+              {
+                "code": "TS1294",
+                "file": "src/solution.ts",
+                "line": 59,
+                "column": 15,
+                "message": "This syntax is not allowed when 'erasableSyntaxOnly' is enabled.",
+                "fixState": "no-fix"
+              }
+            ],
+            "rawOutput": "src/solution.ts(59,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.",
+            "durationMs": 1398
+          },
+          "tests": {
+            "ran": false,
+            "total": 0,
+            "passed": 0,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "",
+            "durationMs": 0,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - compile error without fix (1 error)\n  1. src/solution.ts:59:15 [TS1294] This syntax is not allowed when 'erasableSyntaxOnly' is enabled.\nFix the compile errors and run ./check.sh again.",
+          "totalDurationMs": 1398,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:23.388Z",
+          "solutionHash": "4ae18bb3b3579d0dafdd2443fb41995eedc90c92ba763c7f18d04f71ccc76169",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1141
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 149,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 1291,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:57:30.986Z",
+          "solutionHash": "9b294ac3b2266762a5d98ff6631b6aa98238c5887689054957d222b6e441b59f",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 702
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 125,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: PASS - all 10 tests passed.",
+          "totalDurationMs": 829,
+          "checkNumber": 3,
+          "at": "2026-12-23T18:58:34.672Z",
+          "solutionHash": "9b294ac3b2266762a5d98ff6631b6aa98238c5887689054957d222b6e441b59f",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "roman-calc",
+      "title": "Evaluate Roman numeral arithmetic",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:18.891Z",
+        "lastCheckAt": "2026-12-23T18:57:25.082Z",
+        "wallClockMs": 6191,
+        "checkTimeMs": 1609,
+        "verifyDurationMs": 907
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "const thousands: string[] = [\"\", \"M\", \"MM\", \"MMM\"];\nconst hundreds: string[] = [\"\", \"C\", \"CC\", \"CCC\", \"CD\", \"D\", \"DC\", \"DCC\", \"DCCC\", \"CM\"];\nconst tens: string[] = [\"\", \"X\", \"XX\", \"XXX\", \"XL\", \"L\", \"LX\", \"LXX\", \"LXXX\", \"XC\"];\nconst ones: string[] = [\"\", \"I\", \"II\", \"III\", \"IV\", \"V\", \"VI\", \"VII\", \"VIII\", \"IX\"];\n\nfunction toRoman(value: number): string {\n  return thousands[Math.floor(value / 1000)]! +\n    hundreds[Math.floor((value % 1000) / 100)]! +\n    tens[Math.floor((value % 100) / 10)]! +\n    ones[value % 10]!;\n}\n\nfunction parseNumeral(token: string): number | null {\n  if (token === \"N\") return 0;\n  if (token.length === 0) return null;\n  for (let value = 1; value <= 3999; value++) {\n    if (toRoman(value) === token) return value;\n  }\n  return null;\n}\n\nfunction isOperator(ch: string): boolean {\n  return ch === \"+\" || ch === \"-\" || ch === \"*\" || ch === \"/\";\n}\n\nfunction tokenize(expression: string): string[] {\n  const tokens: string[] = [];\n  let i = 0;\n  while (i < expression.length) {\n    const ch = expression[i]!;\n    if (ch === \" \" || ch === \"\\t\") {\n      i++;\n      continue;\n    }\n    if (isOperator(ch)) {\n      tokens.push(ch);\n      i++;\n      continue;\n    }\n    let start = i;\n    while (i < expression.length) {\n      const c = expression[i]!;\n      if (c === \" \" || c === \"\\t\" || isOperator(c)) break;\n      i++;\n    }\n    tokens.push(expression.slice(start, i));\n  }\n  return tokens;\n}\n\nexport function evaluateRoman(expression: string): string {\n  const tokens = tokenize(expression);\n  if (tokens.length !== 3 || isOperator(tokens[0]!) || !isOperator(tokens[1]!) || isOperator(tokens[2]!)) {\n    throw new Error(\"invalid expression\");\n  }\n\n  const left = parseNumeral(tokens[0]!);\n  if (left === null) throw new Error(\"invalid numeral\");\n  const right = parseNumeral(tokens[2]!);\n  if (right === null) throw new Error(\"invalid numeral\");\n\n  const op = tokens[1]!;\n  if (op === \"/\" && right === 0) throw new Error(\"division by zero\");\n\n  let result: number;\n  switch (op) {\n    case \"+\": result = left + right; break;\n    case \"-\": result = left - right; break;\n    case \"*\": result = left * right; break;\n    default: result = Math.trunc(left / right); break;\n  }\n\n  if (result < 1 || result > 3999) throw new Error(\"out of range\");\n  return toRoman(result);\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1455
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 151,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 9 tests passed.",
+          "totalDurationMs": 1609,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:25.082Z",
+          "solutionHash": "3a6002f788baa8ac8e6952938ca920742e6ef2aa63949d975fee1e812db9c2bb",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 778
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 128,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 9 tests passed.",
+          "totalDurationMs": 907,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:35.501Z",
+          "solutionHash": "3a6002f788baa8ac8e6952938ca920742e6ef2aa63949d975fee1e812db9c2bb",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "semver-range-match",
+      "title": "Match semantic version ranges",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 1,
+      "versions": 2,
+      "checks": 2,
+      "firstDraft": {
+        "pass": false,
+        "cause": "test-failure",
+        "primaryErrorClass": "test:assertion",
+        "errorClasses": [
+          "test:assertion"
+        ]
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "fixSuccess": true,
+          "resultPass": true,
+          "resultCause": null,
+          "resultErrorClasses": [],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:20.269Z",
+        "lastCheckAt": "2026-12-23T18:57:49.852Z",
+        "wallClockMs": 29583,
+        "checkTimeMs": 2366,
+        "verifyDurationMs": 871
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "type Ver = {\n  major: number;\n  minor: number;\n  patch: number;\n  pre: string[] | null;\n};\n\ntype Pattern = {\n  parts: (number | null)[];\n  pre: string[] | null;\n};\n\ntype Bound = {\n  op: \">\" | \">=\" | \"<\" | \"<=\" | \"=\";\n  ver: Ver;\n};\n\nconst NUM = /^(0|[1-9][0-9]*)$/;\nconst IDENT = /^[0-9A-Za-z-]+$/;\nconst DIGITS = /^[0-9]+$/;\n\nfunction validPre(ids: string[]): boolean {\n  return ids.every((p) => IDENT.test(p) && !(DIGITS.test(p) && p.length > 1 && p[0] === \"0\"));\n}\n\nfunction parseVersion(input: string): Ver | null {\n  if (input.length === 0 || /[^0-9A-Za-z.+-]/.test(input)) return null;\n  let s = input;\n  let build: string | null = null;\n  const plus = s.indexOf(\"+\");\n  if (plus !== -1) {\n    build = s.slice(plus + 1);\n    s = s.slice(0, plus);\n    if (build.length === 0 || build.split(\".\").some((p) => !IDENT.test(p))) return null;\n  }\n  const dash = s.indexOf(\"-\");\n  let pre: string[] | null = null;\n  if (dash !== -1) {\n    const preStr = s.slice(dash + 1);\n    s = s.slice(0, dash);\n    if (preStr.length === 0) return null;\n    const ids = preStr.split(\".\");\n    if (!validPre(ids)) return null;\n    pre = ids;\n  }\n  const core = s.split(\".\");\n  if (core.length !== 3 || core.some((p) => !NUM.test(p))) return null;\n  return {\n    major: Number(core[0]),\n    minor: Number(core[1]),\n    patch: Number(core[2]),\n    pre,\n  };\n}\n\nfunction parsePattern(input: string): Pattern | null {\n  if (input.length === 0 || /[^0-9A-Za-z.*-]/.test(input)) return null;\n  let s = input;\n  let pre: string[] | null = null;\n  const dash = s.indexOf(\"-\");\n  if (dash !== -1) {\n    const preStr = s.slice(dash + 1);\n    s = s.slice(0, dash);\n    if (preStr.length === 0) return null;\n    const ids = preStr.split(\".\");\n    if (!validPre(ids)) return null;\n    pre = ids;\n  }\n  const raw = s.split(\".\");\n  if (raw.length < 1 || raw.length > 3) return null;\n  const parts: (number | null)[] = [];\n  let seenWild = false;\n  for (const p of raw) {\n    if (p === \"*\" || p === \"x\" || p === \"X\") {\n      seenWild = true;\n      parts.push(null);\n    } else {\n      if (seenWild || !NUM.test(p)) return null;\n      parts.push(Number(p));\n    }\n  }\n  if (pre !== null && (parts.length !== 3 || parts.some((p) => p === null))) return null;\n  return { parts, pre };\n}\n\nfunction ver(m: number, mi: number, p: number, pre: string[] | null = null): Ver {\n  return { major: m, minor: mi, patch: p, pre };\n}\n\nfunction cmpPre(a: string[], b: string[]): number {\n  const n = Math.min(a.length, b.length);\n  for (let i = 0; i < n; i++) {\n    const x = a[i];\n    const y = b[i];\n    const xn = DIGITS.test(x);\n    const yn = DIGITS.test(y);\n    if (xn && yn) {\n      const d = BigInt(x) - BigInt(y);\n      if (d !== 0n) return d < 0n ? -1 : 1;\n    } else if (xn !== yn) {\n      return xn ? -1 : 1;\n    } else if (x !== y) {\n      return x < y ? -1 : 1;\n    }\n  }\n  return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;\n}\n\nfunction compare(a: Ver, b: Ver): number {\n  if (a.major !== b.major) return a.major < b.major ? -1 : 1;\n  if (a.minor !== b.minor) return a.minor < b.minor ? -1 : 1;\n  if (a.patch !== b.patch) return a.patch < b.patch ? -1 : 1;\n  if (a.pre === null && b.pre === null) return 0;\n  if (a.pre === null) return 1;\n  if (b.pre === null) return -1;\n  return cmpPre(a.pre, b.pre);\n}\n\nfunction matchesBound(v: Ver, b: Bound): boolean {\n  const c = compare(v, b.ver);\n  switch (b.op) {\n    case \">\": return c > 0;\n    case \">=\": return c >= 0;\n    case \"<\": return c < 0;\n    case \"<=\": return c <= 0;\n    case \"=\": return c === 0;\n  }\n}\n\nfunction isWild(p: Pattern): boolean {\n  return p.parts.every((x) => x === null);\n}\n\nfunction boundsFor(op: string, p: Pattern): Bound[] | null {\n  if (isWild(p)) {\n    if (op === \">\" || op === \"<\") return null;\n    if (op === \"=\" || op === \"\" || op === \">=\" || op === \"<=\" || op === \"^\" || op === \"~\") {\n      return [];\n    }\n    return null;\n  }\n  const parts = p.parts;\n  const m = parts[0] as number;\n  const mi = parts.length >= 2 ? parts[1] : null;\n  const pa = parts.length >= 3 ? parts[2] : null;\n  const full = pa !== null;\n  const pre = p.pre;\n  const lower = ver(m, mi ?? 0, pa ?? 0, pre);\n  switch (op) {\n    case \"\":\n    case \"=\":\n      if (full) return [{ op: \"=\", ver: lower }];\n      if (mi === null) return [\n        { op: \">=\", ver: ver(m, 0, 0) },\n        { op: \"<\", ver: ver(m + 1, 0, 0) },\n      ];\n      return [\n        { op: \">=\", ver: ver(m, mi, 0) },\n        { op: \"<\", ver: ver(m, mi + 1, 0) },\n      ];\n    case \">=\":\n      return [{ op: \">=\", ver: lower }];\n    case \">\":\n      if (full) return [{ op: \">\", ver: lower }];\n      if (mi === null) return [{ op: \">=\", ver: ver(m + 1, 0, 0) }];\n      return [{ op: \">=\", ver: ver(m, mi + 1, 0) }];\n    case \"<\":\n      if (full) return [{ op: \"<\", ver: lower }];\n      if (mi === null) return [{ op: \"<\", ver: ver(m, 0, 0) }];\n      return [{ op: \"<\", ver: ver(m, mi, 0) }];\n    case \"<=\":\n      if (full) return [{ op: \"<=\", ver: lower }];\n      if (mi === null) return [{ op: \"<\", ver: ver(m + 1, 0, 0) }];\n      return [{ op: \"<\", ver: ver(m, mi + 1, 0) }];\n    case \"^\": {\n      let upper: Ver;\n      if (full) {\n        if (m > 0) upper = ver(m + 1, 0, 0);\n        else if (mi! > 0) upper = ver(0, mi! + 1, 0);\n        else upper = ver(0, 0, pa! + 1);\n      } else if (mi === null) {\n        upper = ver(m + 1, 0, 0);\n      } else {\n        upper = m > 0 ? ver(m + 1, 0, 0) : ver(0, mi + 1, 0);\n      }\n      return [\n        { op: \">=\", ver: lower },\n        { op: \"<\", ver: upper },\n      ];\n    }\n    case \"~\": {\n      const upper = mi === null ? ver(m + 1, 0, 0) : ver(m, mi + 1, 0);\n      return [\n        { op: \">=\", ver: lower },\n        { op: \"<\", ver: upper },\n      ];\n    }\n    default:\n      return null;\n  }\n}\n\nfunction parseComparator(token: string): Bound[] | null {\n  const ops = [\">=\", \"<=\", \">\", \"<\", \"=\", \"^\", \"~\"];\n  let op = \"\";\n  let rest = token;\n  for (const o of ops) {\n    if (token.startsWith(o)) {\n      op = o;\n      rest = token.slice(o.length);\n      break;\n    }\n  }\n  const p = parsePattern(rest);\n  if (p === null) return null;\n  return boundsFor(op, p);\n}\n\nfunction parseSet(text: string): Bound[] | null {\n  const tokens = text.split(\" \").filter((t) => t.length > 0);\n  if (tokens.length === 0) return null;\n  const dashIdx = tokens.indexOf(\"-\");\n  if (dashIdx !== -1) {\n    if (tokens.length !== 3 || dashIdx !== 1) return null;\n    const low = parsePattern(tokens[0]);\n    const high = parsePattern(tokens[2]);\n    if (low === null || high === null) return null;\n    if (low.parts.some((x) => x === null) || high.parts.some((x) => x === null)) return null;\n    const lm = low.parts[0] as number;\n    const lmi = low.parts.length >= 2 ? low.parts[1] as number : 0;\n    const lpa = low.parts.length >= 3 ? low.parts[2] as number : 0;\n    const bounds: Bound[] = [{ op: \">=\", ver: ver(lm, lmi, lpa, low.pre) }];\n    const hm = high.parts[0] as number;\n    const hmi = high.parts.length >= 2 ? high.parts[1] as number : null;\n    const hpa = high.parts.length >= 3 ? high.parts[2] as number : null;\n    if (hpa !== null) bounds.push({ op: \"<=\", ver: ver(hm, hmi!, hpa, high.pre) });\n    else if (hmi !== null) bounds.push({ op: \"<\", ver: ver(hm, hmi + 1, 0) });\n    else bounds.push({ op: \"<\", ver: ver(hm + 1, 0, 0) });\n    return bounds;\n  }\n  const bounds: Bound[] = [];\n  for (const t of tokens) {\n    const b = parseComparator(t);\n    if (b === null) return null;\n    bounds.push(...b);\n  }\n  return bounds;\n}\n\nexport function satisfiesRange(version: string, range: string): boolean {\n  const v = parseVersion(version);\n  if (v === null) throw new Error(\"invalid version\");\n  if (range.length === 0 || /[\\t\\n\\r]/.test(range) || range.includes(\"+\")) throw new Error(\"invalid range\");\n  const sets = range.split(\"||\");\n  const parsed: Bound[][] = [];\n  for (const s of sets) {\n    const b = parseSet(s);\n    if (b === null) throw new Error(\"invalid range\");\n    parsed.push(b);\n  }\n  for (const bounds of parsed) {\n    if (!bounds.every((b) => matchesBound(v, b))) continue;\n    if (v.pre !== null) {\n      const ok = bounds.some(\n        (b) => b.ver.pre !== null && b.ver.major === v.major && b.ver.minor === v.minor && b.ver.patch === v.patch,\n      );\n      if (!ok) continue;\n    }\n    return true;\n  }\n  return false;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1336
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 9,
+            "failed": 1,
+            "failures": [
+              {
+                "name": "rejects malformed versions and ranges",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Missing expected exception: 1.2.3-01",
+                "expected": {
+                  "message": "invalid version"
+                },
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: Missing expected exception: 1.2.3-01\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/semver-range-match/tests/solution.test.ts:338:12)\n    at Test.runInAsyncScope (node:async_hooks:227:14)\n    at Test.run (node:internal/test_runner/test:1402:25)\n    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    at Test.postRun (node:internal/test_runner/test:1542:19)\n    at Test.run (node:internal/test_runner/test:1467:12)\n    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)"
+              }
+            ],
+            "rawSummary": "not ok - rejects malformed versions and ranges\n# tests 10 pass 9 fail 1",
+            "durationMs": 202,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - test failure (1 of 10 tests failed)\nFailed tests:\n  1. rejects malformed versions and ranges\n     class: test:assertion\n     error: Missing expected exception: 1.2.3-01\n     expected: {\"message\":\"invalid version\"}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:338:12)\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 1538,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:36.040Z",
+          "solutionHash": "f46e5f8cd58e77f7459b4ff1189bdeaf9f5ce597ea08b18403d1ac39b97701c4",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 702
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 124,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 10 tests passed.",
+          "totalDurationMs": 828,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:57:49.852Z",
+          "solutionHash": "14d74df45cfa5e124185a0aee1725439fa89c1381320ce44ac6e6a3040753ee5",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 749
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 10,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 10 pass 10 fail 0",
+            "durationMs": 122,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: PASS - all 10 tests passed.",
+          "totalDurationMs": 871,
+          "checkNumber": 3,
+          "at": "2026-12-23T18:58:36.409Z",
+          "solutionHash": "14d74df45cfa5e124185a0aee1725439fa89c1381320ce44ac6e6a3040753ee5",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "shuffle-bag",
+      "title": "Seven-bag random piece generator",
+      "difficulty": "medium",
+      "needs": [
+        "random"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:24.565Z",
+        "lastCheckAt": "2026-12-23T18:57:28.428Z",
+        "wallClockMs": 3863,
+        "checkTimeMs": 1344,
+        "verifyDurationMs": 752
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Rng {\n  nextInt(maxExclusive: number): number;\n}\n\nconst PIECES: string[] = [\"I\", \"J\", \"L\", \"O\", \"S\", \"T\", \"Z\"];\n\nexport function nextPieces(rng: Rng, count: number): string[] {\n  if (count < 0) throw new Error(\"invalid count\");\n\n  const result: string[] = [];\n  let bag: string[] = [];\n  let index = 0;\n\n  while (result.length < count) {\n    if (index >= bag.length) {\n      bag = PIECES.slice();\n      for (let i = 6; i >= 1; i--) {\n        const j = rng.nextInt(i + 1);\n        const tmp = bag[i];\n        bag[i] = bag[j];\n        bag[j] = tmp;\n      }\n      index = 0;\n    }\n    result.push(bag[index]);\n    index++;\n  }\n\n  return result;\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1213
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 8 pass 8 fail 0",
+            "durationMs": 129,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 8 tests passed.",
+          "totalDurationMs": 1344,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:28.428Z",
+          "solutionHash": "9bcb945785a8522e0f0aff2060a6c633236d0380efad9e5e515c6b347027dc50",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 643
+          },
+          "tests": {
+            "ran": true,
+            "total": 8,
+            "passed": 8,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 8 pass 8 fail 0",
+            "durationMs": 108,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 8 tests passed.",
+          "totalDurationMs": 752,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:37.280Z",
+          "solutionHash": "9bcb945785a8522e0f0aff2060a6c633236d0380efad9e5e515c6b347027dc50",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "unified-diff-apply",
+      "title": "Apply a unified diff to text",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": false,
+      "fixRounds": 3,
+      "versions": 4,
+      "checks": 5,
+      "firstDraft": {
+        "pass": false,
+        "cause": "test-failure",
+        "primaryErrorClass": "test:assertion",
+        "errorClasses": [
+          "test:assertion"
+        ]
+      },
+      "finalCause": "test-failure",
+      "finalErrorClasses": [
+        "test:assertion"
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "fixSuccess": false,
+          "resultPass": false,
+          "resultCause": "test-failure",
+          "resultErrorClasses": [
+            "test:assertion"
+          ],
+          "postPassEdit": false,
+          "checkNumber": 1,
+          "nextCheckNumber": 2
+        },
+        {
+          "round": 2,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "fixSuccess": false,
+          "resultPass": false,
+          "resultCause": "test-failure",
+          "resultErrorClasses": [
+            "test:assertion"
+          ],
+          "postPassEdit": false,
+          "checkNumber": 2,
+          "nextCheckNumber": 3
+        },
+        {
+          "round": 3,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "fixSuccess": false,
+          "resultPass": false,
+          "resultCause": "test-failure",
+          "resultErrorClasses": [
+            "test:assertion"
+          ],
+          "postPassEdit": false,
+          "checkNumber": 3,
+          "nextCheckNumber": 4
+        }
+      ],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:25.084Z",
+        "lastCheckAt": "2026-12-23T18:58:29.638Z",
+        "wallClockMs": 64554,
+        "checkTimeMs": 5059,
+        "verifyDurationMs": 803
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "type Line = { text: string; noNewline: boolean };\n\ntype BodyLine = {\n  kind: \" \" | \"-\" | \"+\";\n  text: string;\n  oldNoNewline: boolean;\n  newNoNewline: boolean;\n};\n\ntype Hunk = {\n  oldStart: number;\n  oldCount: number;\n  newStart: number;\n  newCount: number;\n  body: BodyLine[];\n  markedOldIndex: number;\n};\n\nfunction invalid(): never {\n  throw new Error(\"invalid patch\");\n}\n\nfunction splitLines(text: string): { lines: string[]; trailingNewline: boolean } {\n  if (text === \"\") return { lines: [], trailingNewline: false };\n  const trailingNewline = text.endsWith(\"\\n\");\n  const parts = text.split(\"\\n\");\n  if (trailingNewline) parts.pop();\n  return { lines: parts, trailingNewline };\n}\n\nconst NUMBER = \"(?:0|[1-9][0-9]*)\";\nconst HEADER_RE = new RegExp(\n  `^@@ -(${NUMBER})(?:,(${NUMBER}))? \\\\+(${NUMBER})(?:,(${NUMBER}))? @@(?: .*)?$`,\n);\n\nfunction parseNumber(value: string | undefined, fallback: number): number {\n  if (value === undefined) return fallback;\n  if (!/^(?:0|[1-9][0-9]*)$/.test(value)) invalid();\n  const n = Number(value);\n  if (!Number.isSafeInteger(n)) invalid();\n  return n;\n}\n\nfunction parsePatch(patch: string): Hunk[] {\n  const { lines: rawLines } = splitLines(patch);\n  const lines = rawLines.filter((line) => line !== \"\");\n  const hunks: Hunk[] = [];\n  let i = 0;\n  let sawHunk = false;\n  let sawHeaderPair = false;\n\n  if (i < lines.length && lines[i].startsWith(\"--- \")) {\n    if (i + 1 >= lines.length || !lines[i + 1].startsWith(\"+++ \")) invalid();\n    i += 2;\n    sawHeaderPair = true;\n  }\n\n  while (i < lines.length) {\n    const line = lines[i];\n    if (line.startsWith(\"--- \") || line.startsWith(\"+++ \")) invalid();\n    if (line[0] !== \"@\") invalid();\n    sawHunk = true;\n    const match = HEADER_RE.exec(line);\n    if (match === null) invalid();\n    const oldStart = parseNumber(match[1], 0);\n    const oldCount = parseNumber(match[2], 1);\n    const newStart = parseNumber(match[3], 0);\n    const newCount = parseNumber(match[4], 1);\n    i++;\n\n    const body: BodyLine[] = [];\n    let lastBody: BodyLine | null = null;\n    let lastWasMarker = false;\n    let markedOldIndex = -1;\n    while (i < lines.length && lines[i][0] !== \"@\") {\n      const bodyLine = lines[i];\n      i++;\n      if (bodyLine === \"\\\\ No newline at end of file\") {\n        if (lastBody === null || lastWasMarker) invalid();\n        if (lastBody.kind === \" \" || lastBody.kind === \"-\") {\n          if (lastBody.oldNoNewline) invalid();\n          lastBody.oldNoNewline = true;\n          markedOldIndex = body.indexOf(lastBody);\n        }\n        if (lastBody.kind === \" \" || lastBody.kind === \"+\") {\n          if (lastBody.newNoNewline) invalid();\n          lastBody.newNoNewline = true;\n        }\n        lastWasMarker = true;\n        continue;\n      }\n      const kind = bodyLine[0];\n      if (kind !== \" \" && kind !== \"-\" && kind !== \"+\") invalid();\n      const entry: BodyLine = {\n        kind,\n        text: bodyLine.slice(1),\n        oldNoNewline: false,\n        newNoNewline: false,\n      };\n      body.push(entry);\n      lastBody = entry;\n      lastWasMarker = false;\n    }\n\n    let oldLines = 0;\n    let newLines = 0;\n    for (let k = 0; k < body.length; k++) {\n      const entry = body[k];\n      if (entry.kind === \" \" || entry.kind === \"-\") oldLines++;\n      if (entry.kind === \" \" || entry.kind === \"+\") newLines++;\n      if (entry.newNoNewline && k !== body.length - 1) {\n        let hasLaterNew = false;\n        for (let j = k + 1; j < body.length; j++) {\n          if (body[j].kind === \" \" || body[j].kind === \"+\") hasLaterNew = true;\n        }\n        if (hasLaterNew) invalid();\n      }\n    }\n    if (oldLines !== oldCount || newLines !== newCount) invalid();\n    hunks.push({ oldStart, oldCount, newStart, newCount, body, markedOldIndex });\n  }\n\n  if (!sawHunk && sawHeaderPair) return [];\n  return hunks;\n}\n\nexport function applyUnifiedDiff(original: string, patch: string): string {\n  const hunks = parsePatch(patch);\n  if (hunks.length === 0) return original;\n\n  const { lines: originalLines, trailingNewline } = splitLines(original);\n  const originalNoNewline = originalLines.length > 0 && !trailingNewline;\n  const output: Line[] = [];\n  let cursor = 0;\n  let previousEnd = 0;\n\n  for (const hunk of hunks) {\n    const start = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart - 1;\n    if (start < 0 || start + hunk.oldCount > originalLines.length) {\n      throw new Error(\"hunk out of range\");\n    }\n    if (start < previousEnd) throw new Error(\"overlapping hunks\");\n\n    let oldIndex = 0;\n    for (let k = 0; k < hunk.body.length; k++) {\n      const entry = hunk.body[k];\n      if (entry.kind === \"+\") continue;\n      const originalIndex = start + oldIndex;\n      const isLastOriginal = originalIndex === originalLines.length - 1;\n      if (originalLines[originalIndex] !== entry.text) {\n        throw new Error(`context mismatch at line ${originalIndex + 1}`);\n      }\n      oldIndex++;\n    }\n    if (hunk.markedOldIndex >= 0) {\n      const markedOriginalIndex = start + hunk.markedOldIndex;\n      if (markedOriginalIndex !== originalLines.length - 1 || !originalNoNewline) {\n        invalid();\n      }\n    }\n\n    while (cursor < start) {\n      const isLast = cursor === originalLines.length - 1;\n      output.push({\n        text: originalLines[cursor],\n        noNewline: isLast && originalNoNewline,\n      });\n      cursor++;\n    }\n\n    for (const entry of hunk.body) {\n      if (entry.kind === \"-\") continue;\n      output.push({ text: entry.text, noNewline: entry.newNoNewline });\n    }\n    cursor = start + hunk.oldCount;\n    previousEnd = cursor;\n  }\n\n  while (cursor < originalLines.length) {\n    const isLast = cursor === originalLines.length - 1;\n    output.push({\n      text: originalLines[cursor],\n      noNewline: isLast && originalNoNewline,\n    });\n    cursor++;\n  }\n\n  for (let i = 0; i < output.length - 1; i++) {\n    if (output[i].noNewline) invalid();\n  }\n  if (output.length === 0) return \"\";\n  const result = output.map((line) => line.text).join(\"\\n\");\n  return output[output.length - 1].noNewline ? result : result + \"\\n\";\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1610
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 9,
+            "failed": 1,
+            "failures": [
+              {
+                "name": "reports context mismatches with the original line number",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n",
+                "expected": {
+                  "message": "context mismatch at line 2"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:116:10)\n    at Test.runInAsyncScope (node:async_hooks:227:14)"
+              }
+            ],
+            "rawSummary": "not ok - reports context mismatches with the original line number\n# tests 10 pass 9 fail 1",
+            "durationMs": 240,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: FAIL - test failure (1 of 10 tests failed)\nFailed tests:\n  1. reports context mismatches with the original line number\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | Comparison { | +   message: 'invalid patch' | -   message: 'context mismatch at line 2' | } |\n     expected: {\"message\":\"context mismatch at line 2\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:116:10)\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 1850,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:36.887Z",
+          "solutionHash": "818b680b2676b01803c07525c066dd3424b971eeac51176abd9106e5abffbfb1",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 733
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 8,
+            "failed": 2,
+            "failures": [
+              {
+                "name": "reports context mismatches with the original line number",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n",
+                "expected": {
+                  "message": "context mismatch at line 2"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:116:10)\n    at Test.runInAsyncScope (node:async_hooks:227:14)"
+              },
+              {
+                "name": "rejects malformed patch formats",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "\"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"",
+                "expected": {
+                  "message": "invalid patch"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:182:12)\n    at Test.runInAsyncScope (node:async_hooks:227:14)\n    at Test.run (node:internal/test_runner/test:1402:25)\n    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    at Test.postRun (node:internal/test_runner/test:1542:19)\n    at Test.run (node:internal/test_runner/test:1467:12)\n    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)"
+              }
+            ],
+            "rawSummary": "not ok - reports context mismatches with the original line number\nnot ok - rejects malformed patch formats\n# tests 10 pass 8 fail 2",
+            "durationMs": 119,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: FAIL - test failure (2 of 10 tests failed)\nFailed tests:\n  1. reports context mismatches with the original line number\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | Comparison { | +   message: 'invalid patch' | -   message: 'context mismatch at line 2' | } |\n     expected: {\"message\":\"context mismatch at line 2\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:116:10)\n  2. rejects malformed patch formats\n     class: test:assertion\n     error: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n     expected: {\"message\":\"invalid patch\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:182:12)\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 854,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:57:46.549Z",
+          "solutionHash": "861f7b79f4e479f1e3a72102cf22193d27a688bdf53843f9d3ce8ef644a75e81",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 661
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 8,
+            "failed": 2,
+            "failures": [
+              {
+                "name": "reports context mismatches with the original line number",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n",
+                "expected": {
+                  "message": "context mismatch at line 2"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:116:10)\n    at Test.runInAsyncScope (node:async_hooks:227:14)"
+              },
+              {
+                "name": "rejects malformed patch formats",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "\"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"",
+                "expected": {
+                  "message": "invalid patch"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:182:12)\n    at Test.runInAsyncScope (node:async_hooks:227:14)\n    at Test.run (node:internal/test_runner/test:1402:25)\n    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    at Test.postRun (node:internal/test_runner/test:1542:19)\n    at Test.run (node:internal/test_runner/test:1467:12)\n    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)"
+              }
+            ],
+            "rawSummary": "not ok - reports context mismatches with the original line number\nnot ok - rejects malformed patch formats\n# tests 10 pass 8 fail 2",
+            "durationMs": 117,
+            "timedOut": false
+          },
+          "feedback": "CHECK 3: FAIL - test failure (2 of 10 tests failed)\nFailed tests:\n  1. reports context mismatches with the original line number\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | Comparison { | +   message: 'invalid patch' | -   message: 'context mismatch at line 2' | } |\n     expected: {\"message\":\"context mismatch at line 2\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:116:10)\n  2. rejects malformed patch formats\n     class: test:assertion\n     error: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n     expected: {\"message\":\"invalid patch\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:182:12)\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 780,
+          "checkNumber": 3,
+          "at": "2026-12-23T18:57:55.202Z",
+          "solutionHash": "b8f987cf2f2b78c7d3104b2bd21fe532ccbf98da93d63babd9cd9391b33cc790",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 677
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 8,
+            "failed": 2,
+            "failures": [
+              {
+                "name": "reports context mismatches with the original line number",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n",
+                "expected": {
+                  "message": "context mismatch at line 2"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:116:10)\n    at Test.runInAsyncScope (node:async_hooks:227:14)"
+              },
+              {
+                "name": "rejects malformed patch formats",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "\"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"",
+                "expected": {
+                  "message": "invalid patch"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:182:12)\n    at Test.runInAsyncScope (node:async_hooks:227:14)\n    at Test.run (node:internal/test_runner/test:1402:25)\n    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    at Test.postRun (node:internal/test_runner/test:1542:19)\n    at Test.run (node:internal/test_runner/test:1467:12)\n    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)"
+              }
+            ],
+            "rawSummary": "not ok - reports context mismatches with the original line number\nnot ok - rejects malformed patch formats\n# tests 10 pass 8 fail 2",
+            "durationMs": 111,
+            "timedOut": false
+          },
+          "feedback": "CHECK 4: FAIL - test failure (2 of 10 tests failed)\nFailed tests:\n  1. reports context mismatches with the original line number\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | Comparison { | +   message: 'invalid patch' | -   message: 'context mismatch at line 2' | } |\n     expected: {\"message\":\"context mismatch at line 2\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:116:10)\n  2. rejects malformed patch formats\n     class: test:assertion\n     error: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n     expected: {\"message\":\"invalid patch\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:182:12)\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 790,
+          "checkNumber": 4,
+          "at": "2026-12-23T18:58:27.838Z",
+          "solutionHash": "329309c56a4e0c9d4d72f92bdef494592d5034f09f90927f042e0f632be6738e",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 672
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 8,
+            "failed": 2,
+            "failures": [
+              {
+                "name": "reports context mismatches with the original line number",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n",
+                "expected": {
+                  "message": "context mismatch at line 2"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:116:10)\n    at Test.runInAsyncScope (node:async_hooks:227:14)"
+              },
+              {
+                "name": "rejects malformed patch formats",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "\"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"",
+                "expected": {
+                  "message": "invalid patch"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:182:12)\n    at Test.runInAsyncScope (node:async_hooks:227:14)\n    at Test.run (node:internal/test_runner/test:1402:25)\n    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    at Test.postRun (node:internal/test_runner/test:1542:19)\n    at Test.run (node:internal/test_runner/test:1467:12)\n    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)"
+              }
+            ],
+            "rawSummary": "not ok - reports context mismatches with the original line number\nnot ok - rejects malformed patch formats\n# tests 10 pass 8 fail 2",
+            "durationMs": 109,
+            "timedOut": false
+          },
+          "feedback": "CHECK 5: FAIL - test failure (2 of 10 tests failed)\nFailed tests:\n  1. reports context mismatches with the original line number\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | Comparison { | +   message: 'invalid patch' | -   message: 'context mismatch at line 2' | } |\n     expected: {\"message\":\"context mismatch at line 2\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:116:10)\n  2. rejects malformed patch formats\n     class: test:assertion\n     error: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n     expected: {\"message\":\"invalid patch\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:182:12)\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 785,
+          "checkNumber": 5,
+          "at": "2026-12-23T18:58:29.638Z",
+          "solutionHash": "329309c56a4e0c9d4d72f92bdef494592d5034f09f90927f042e0f632be6738e",
+          "testsRestored": false
+        },
+        {
+          "pass": false,
+          "cause": "test-failure",
+          "primaryErrorClass": "test:assertion",
+          "errorClasses": [
+            "test:assertion"
+          ],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 690
+          },
+          "tests": {
+            "ran": true,
+            "total": 10,
+            "passed": 8,
+            "failed": 2,
+            "failures": [
+              {
+                "name": "reports context mismatches with the original line number",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n",
+                "expected": {
+                  "message": "context mismatch at line 2"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  Comparison {\n+   message: 'invalid patch'\n-   message: 'context mismatch at line 2'\n  }\n\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:116:10)\n    at Test.runInAsyncScope (node:async_hooks:227:14)"
+              },
+              {
+                "name": "rejects malformed patch formats",
+                "kind": "assertion",
+                "errorClass": "test:assertion",
+                "errorName": "AssertionError",
+                "message": "\"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"",
+                "expected": {
+                  "message": "invalid patch"
+                },
+                "actual": {},
+                "operator": "throws",
+                "stack": "AssertionError [ERR_ASSERTION]: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n    at TestContext.<anonymous> (file:///workspace/chats/66db223e5e82a77f26d884ea/bench/runs/typescript-heldout-v2-hy4-flash-nothinking/ws/unified-diff-apply/tests/solution.test.ts:182:12)\n    at Test.runInAsyncScope (node:async_hooks:227:14)\n    at Test.run (node:internal/test_runner/test:1402:25)\n    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    at Test.postRun (node:internal/test_runner/test:1542:19)\n    at Test.run (node:internal/test_runner/test:1467:12)\n    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)"
+              }
+            ],
+            "rawSummary": "not ok - reports context mismatches with the original line number\nnot ok - rejects malformed patch formats\n# tests 10 pass 8 fail 2",
+            "durationMs": 112,
+            "timedOut": false
+          },
+          "feedback": "CHECK 6: FAIL - test failure (2 of 10 tests failed)\nFailed tests:\n  1. reports context mismatches with the original line number\n     class: test:assertion\n     error: Expected values to be strictly deep-equal: | + actual - expected | Comparison { | +   message: 'invalid patch' | -   message: 'context mismatch at line 2' | } |\n     expected: {\"message\":\"context mismatch at line 2\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:116:10)\n  2. rejects malformed patch formats\n     class: test:assertion\n     error: \"@@ -1,2 +1,2 @@\\n-a\\n\\\\ No newline at end of file\\n-b\\n+A\\n+B\\n\"\n     expected: {\"message\":\"invalid patch\"}\n     actual: {}\n     operator: throws\n     at: at TestContext.<anonymous> (tests/solution.test.ts:182:12)\nFix the failures and run ./check.sh again.",
+          "totalDurationMs": 803,
+          "checkNumber": 6,
+          "at": "2026-12-23T18:58:38.032Z",
+          "solutionHash": "329309c56a4e0c9d4d72f92bdef494592d5034f09f90927f042e0f632be6738e",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    },
+    {
+      "id": "weighted-interval-schedule",
+      "title": "Choose the best non-overlapping intervals",
+      "difficulty": "hard",
+      "needs": [
+        "pure"
+      ],
+      "finalPass": true,
+      "fixRounds": 0,
+      "versions": 1,
+      "checks": 1,
+      "firstDraft": {
+        "pass": true,
+        "cause": null,
+        "primaryErrorClass": null,
+        "errorClasses": []
+      },
+      "finalCause": null,
+      "finalErrorClasses": [],
+      "rounds": [],
+      "protocolNotes": [],
+      "timing": {
+        "preparedAt": "2026-12-23T18:57:28.429Z",
+        "lastCheckAt": "2026-12-23T18:57:34.377Z",
+        "wallClockMs": 5948,
+        "checkTimeMs": 1147,
+        "verifyDurationMs": 812
+      },
+      "finalSolution": [
+        {
+          "path": "src/solution.ts",
+          "content": "export interface Interval {\n  id: string;\n  start: number;\n  end: number;\n  weight: number;\n}\n\ntype Choice = {\n  weight: number;\n  count: number;\n  ids: string[];\n};\n\nfunction better(a: Choice, b: Choice): boolean {\n  if (a.weight !== b.weight) return a.weight > b.weight;\n  if (a.count !== b.count) return a.count < b.count;\n  for (let i = 0; i < a.ids.length; i++) {\n    if (a.ids[i] !== b.ids[i]) return a.ids[i] < b.ids[i];\n  }\n  return false;\n}\n\nexport function scheduleIntervals(intervals: Interval[]): string[] {\n  const seen: Record<string, true> = Object.create(null) as Record<string, true>;\n  for (const item of intervals) {\n    if (\n      item.id === \"\" ||\n      !Number.isInteger(item.start) ||\n      !Number.isInteger(item.end) ||\n      !Number.isInteger(item.weight) ||\n      item.end <= item.start ||\n      item.weight <= 0\n    ) {\n      throw new Error(\"invalid interval\");\n    }\n    if (seen[item.id]) throw new Error(\"duplicate id\");\n    seen[item.id] = true;\n  }\n\n  const n = intervals.length;\n  if (n === 0) return [];\n\n  const sorted = intervals\n    .map((_, i) => i)\n    .sort((i, j) => intervals[i].end - intervals[j].end || intervals[i].id.localeCompare(intervals[j].id));\n\n  const ends: number[] = sorted.map((i) => intervals[i].end);\n  const prevCompatible: number[] = new Array(n).fill(-1);\n  for (let k = 0; k < n; k++) {\n    const start = intervals[sorted[k]].start;\n    let lo = 0;\n    let hi = k;\n    while (lo < hi) {\n      const mid = Math.ceil((lo + hi) / 2);\n      if (ends[mid] <= start) lo = mid;\n      else hi = mid - 1;\n    }\n    prevCompatible[k] = ends[lo] <= start ? lo : -1;\n  }\n\n  const empty: Choice = { weight: 0, count: 0, ids: [] };\n  const dp: Choice[] = new Array(n + 1).fill(empty);\n  for (let k = 1; k <= n; k++) {\n    const idx = sorted[k - 1];\n    const item = intervals[idx];\n    const p = prevCompatible[k - 1] + 1;\n    const base = dp[p];\n    const ids = base.ids.concat(item.id).sort();\n    const take: Choice = {\n      weight: base.weight + item.weight,\n      count: base.count + 1,\n      ids,\n    };\n    dp[k] = better(take, dp[k - 1]) ? take : dp[k - 1];\n  }\n\n  return dp[n].ids.slice();\n}\n"
+        }
+      ],
+      "checkLog": [
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 1017
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 129,
+            "timedOut": false
+          },
+          "feedback": "CHECK 1: PASS - all 9 tests passed.",
+          "totalDurationMs": 1147,
+          "checkNumber": 1,
+          "at": "2026-12-23T18:57:34.377Z",
+          "solutionHash": "70a513bf59932d79e79c58c0d4997b771ac94983851252719d76c7e95f26628b",
+          "testsRestored": false
+        },
+        {
+          "pass": true,
+          "cause": null,
+          "primaryErrorClass": null,
+          "errorClasses": [],
+          "compile": {
+            "ok": true,
+            "errors": [],
+            "rawOutput": "",
+            "durationMs": 691
+          },
+          "tests": {
+            "ran": true,
+            "total": 9,
+            "passed": 9,
+            "failed": 0,
+            "failures": [],
+            "rawSummary": "# tests 9 pass 9 fail 0",
+            "durationMs": 120,
+            "timedOut": false
+          },
+          "feedback": "CHECK 2: PASS - all 9 tests passed.",
+          "totalDurationMs": 812,
+          "checkNumber": 2,
+          "at": "2026-12-23T18:58:38.835Z",
+          "solutionHash": "70a513bf59932d79e79c58c0d4997b771ac94983851252719d76c7e95f26628b",
+          "testsRestored": false,
+          "verify": true
+        }
+      ]
+    }
+  ]
+}

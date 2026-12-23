@@ -1,0 +1,59 @@
+type ResourceResult = { changed: Bool, etag: String, payload: String }
+
+fn revalidate_resource(url: String, cached_etag: String | Null) -> ResourceResult needs { http } {
+  let headers: Map<String> = { "accept": "application/json" }
+  if cached_etag != null {
+    headers.set("if-none-match", cached_etag)
+  }
+  let response = http.request(HttpRequest { method: "GET", url: url, headers: headers, body: null })
+  if response.status == 304 {
+    if cached_etag == null {
+      fail "unexpected 304"
+    }
+    return ResourceResult { changed: false, etag: cached_etag, payload: "" }
+  }
+  if response.status == 404 {
+    fail "not found"
+  }
+  if response.status != 200 {
+    fail "unexpected status: " + str.from_int(response.status)
+  }
+  let parsed = json.parse(response.body)
+  if parsed == null {
+    fail "invalid response"
+  }
+  match parsed {
+    Json.Obj(obj) => {
+      let raw_etag = obj.get("etag")
+      if raw_etag == null {
+        fail "invalid response"
+      }
+      let raw_payload = obj.get("payload")
+      if raw_payload == null {
+        fail "invalid response"
+      }
+      match raw_etag {
+        Json.Str(etag) => {
+          match raw_payload {
+            Json.Str(payload) => {
+              if etag.len == 0 {
+                fail "invalid response"
+              }
+              return ResourceResult { changed: true, etag: etag, payload: payload }
+            },
+            _ => {
+              fail "invalid response"
+            },
+          }
+        },
+        _ => {
+          fail "invalid response"
+        },
+      }
+    },
+    _ => {
+      fail "invalid response"
+    },
+  }
+  fail "invalid response"
+}

@@ -1,0 +1,6 @@
+{
+  "id": "rational-expression-eval",
+  "title": "Evaluate rational arithmetic expressions",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

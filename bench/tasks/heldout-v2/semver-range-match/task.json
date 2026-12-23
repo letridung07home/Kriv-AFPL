@@ -1,0 +1,6 @@
+{
+  "id": "semver-range-match",
+  "title": "Match semantic version ranges",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

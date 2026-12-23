@@ -1,0 +1,6 @@
+{
+  "id": "log-report",
+  "title": "Summarize log files into a JSON report",
+  "difficulty": "hard",
+  "needs": ["fs"]
+}

@@ -4,8 +4,8 @@ This folder holds the measurement kit from `docs/core-plan.md`:
 
 - `harness/`: task runner, checker, cause classifier, round counter, metrics, report writer, OpenAI-compatible agent driver.
 - [reference/typescript.md](reference/typescript.md): the language reference given to the agent in context for the TypeScript baseline.
-- [reference/kriv.md](reference/kriv.md): the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline.
-- `tasks/dev/` and `tasks/heldout/`: the dev and held-out task sets. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
+- [reference/kriv.md](reference/kriv.md): the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline. `node kriv/spec/verify.mjs` checks that the body from `# Kriv v0 reference` equals `reference.md` plus `stdlib.md`.
+- `tasks/dev/`, `tasks/heldout/`, and `tasks/heldout-v2/`: the dev, held-out, and harder held-out v2 task sets. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The held-out set stays as history; the held-out v2 set is the harder M6 Phase 0 set. The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
 - `results/`: kept report pairs (`*.json` and `*.md`).
 
 `bench/` needs Node.js 24 or newer. Install dependencies once with `npm ci` in this folder. The Kriv checks also need the compiler binary at `../kriv/target/release/kriv` (or `../kriv/target/debug/kriv`); build it with `cargo build --release --offline` in `kriv/`. Set `KRIV_BIN` to use another path.
@@ -30,7 +30,7 @@ tasks/<suite>/<task-id>/
     solution/src/solution.kriv   hidden Kriv reference solution; used by validate only
 ```
 
-`<suite>` is `dev` or `heldout`; the current task counts are in [kriv/spec/counts.md](../kriv/spec/counts.md). Each task is self-contained in one file, `src/solution.ts` (TypeScript) or `src/solution.kriv` (Kriv). In TypeScript, side effects are explicit interfaces passed as arguments: `Clock`, `Rng`, `Http`, `FileSystem`. In Kriv, the same effects use capabilities and fake providers (`needs { time }`, `fake.http`, `fake.random`, `fake.file`, `fake.missing_file`, `fs.*`), as recorded in `docs/m1-decisions.md` section 7 and each task's Kriv `spec.md`. Starter code always compiles and always fails at least one test in both languages. Select the language with `--lang typescript` (default) or `--lang kriv`.
+`<suite>` is `dev`, `heldout`, or `heldout-v2`; the current task counts are in [kriv/spec/counts.md](../kriv/spec/counts.md). Each task is self-contained in one file, `src/solution.ts` (TypeScript) or `src/solution.kriv` (Kriv). In TypeScript, side effects are explicit interfaces passed as arguments: `Clock`, `Rng`, `Http`, `FileSystem`. In Kriv, the same effects use capabilities and fake providers (`needs { time }`, `fake.http`, `fake.random`, `fake.file`, `fake.missing_file`, `fs.*`), as recorded in `docs/m1-decisions.md` section 7 and each task's Kriv `spec.md`. Starter code always compiles and always fails at least one test in both languages. Select the language with `--lang typescript` (default) or `--lang kriv`.
 
 ## Commands
 
@@ -42,6 +42,8 @@ node cli.ts validate --suite dev               # TypeScript: reference passes tw
 node cli.ts validate --suite dev --lang kriv   # Kriv: reference passes twice, starter compiles and fails
 node cli.ts validate --suite heldout           # TypeScript held-out: all valid
 node cli.ts validate --suite heldout --lang kriv  # Kriv held-out: all valid
+node cli.ts validate --suite heldout-v2        # TypeScript held-out v2: all valid
+node cli.ts validate --suite heldout-v2 --lang kriv  # Kriv held-out v2: all valid
 node cli.ts prepare --work-dir <dir> ...       # make isolated task workspaces for an external agent
 node cli.ts collect --work-dir <dir> ...       # verify final state, compute metrics, write report
 node cli.ts run --agent openai --suite dev --out results/<name> --concurrency 4
@@ -65,20 +67,22 @@ The driver uses the OpenAI chat completions API with tool calls and a fresh mess
 
 - `KRIV_BENCH_API_KEY` (or `OPENAI_API_KEY`)
 - `KRIV_BENCH_BASE_URL` (or `OPENAI_BASE_URL`, default `https://api.openai.com/v1`)
-- `KRIV_BENCH_MODEL` (or `OPENAI_MODEL`)
+- `KRIV_BENCH_MODEL` (must be `hy4-flash`; the default when unset or empty)
 
-Optional: `KRIV_BENCH_HTTP_TIMEOUT_MS` (default 180000), `KRIV_BENCH_REASONING_EFFORT` (for example `none` to turn thinking off on providers that support it; leave it unset for the provider default), and `--concurrency N` (default 1; each task still has its own fresh message history and workspace). All kept M5 runs (dev and held-out) set `KRIV_BENCH_REASONING_EFFORT=none` and `--concurrency 4`.
+Optional: `KRIV_BENCH_HTTP_TIMEOUT_MS` (default 180000), `KRIV_BENCH_REASONING_EFFORT` (must be `none`, thinking off; the default when unset or empty), and `--concurrency N` (default 1; each task still has its own fresh message history and workspace).
+
+The driver enforces the fixed setting before it prepares a workspace or sends a request, and again before each task starts. Any other `KRIV_BENCH_MODEL` or `KRIV_BENCH_REASONING_EFFORT` value stops the run with an error, because another model or thinking setting can change results and increase cost. `OPENAI_MODEL` is ignored. All kept runs use `--concurrency 4`.
 
 The base URL must point to the API root, for example `https://openrouter.ai/api/v1`. A trailing `/chat/completions` or `/responses` is removed automatically. HTTP 429 and 5xx responses get up to 5 total attempts (the first try plus 4 retries), with a wait that follows `Retry-After` (5 s steps otherwise, at most 60 s).
 
 ```bash
-KRIV_BENCH_API_KEY=... KRIV_BENCH_BASE_URL=... KRIV_BENCH_MODEL=... \
+KRIV_BENCH_API_KEY=... KRIV_BENCH_BASE_URL=... KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   node cli.ts run --agent openai --suite dev --out results/<name>
 KRIV_BENCH_API_KEY=... KRIV_BENCH_BASE_URL=... KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   node cli.ts run --agent openai --lang kriv --suite dev --out results/<name> --concurrency 4
 ```
 
-Without `--out`, the report goes to `results/baseline-typescript-hosted.{json,md}` for TypeScript and `results/baseline-kriv-hosted.{json,md}` for Kriv. Use `--title` to set the report title. In the report, `Started` is the earliest workspace preparation time. The run manifest stores `model`, `reasoningEffort` (`null` when the variable is unset), `concurrency`, and `noFix`; the report header shows the reasoning effort, concurrency, and fix-patch mode. `--no-fix` is valid for Kriv only. It removes the offered safe-fix patch from every compile error: feedback shows `state: no-fix` and no `fix:` line, and those errors count as `compile-error-no-fix`.
+Without `--out`, the report goes to `results/baseline-typescript-hosted.{json,md}` for TypeScript and `results/baseline-kriv-hosted.{json,md}` for Kriv. Use `--title` to set the report title. In the report, `Started` is the earliest workspace preparation time. The run manifest stores `model`, `reasoningEffort` (`none` for new runs; older reports may show `null` or a provider default), `concurrency`, and `noFix`; the report header shows the reasoning effort, concurrency, and fix-patch mode. `--no-fix` is valid for Kriv only. It removes the offered safe-fix patch from every compile error: feedback shows `state: no-fix` and no `fix:` line, and those errors count as `compile-error-no-fix`.
 
 Tools given to the model: `list_files`, `read_file`, `write_file` (under `src/` only), and `run_check`. The model may call `run_check` at most `maxFixRounds + 1` times (default 4 fix rounds, 5 checks). The system prompt is the same for every task and contains the task instructions, the spec, and the language reference (`reference/typescript.md` for TypeScript, `reference/kriv.md` for Kriv). For Kriv the prompt asks for `src/solution.kriv` and says not to define `fn main()`.
 

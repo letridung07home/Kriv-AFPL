@@ -13,7 +13,7 @@ export interface OpenAiConfig {
   baseUrl: string;
   model: string;
   timeoutMs: number;
-  reasoningEffort?: string;
+  reasoningEffort: string;
 }
 
 export function normalizeBaseUrl(raw: string): string {
@@ -22,31 +22,56 @@ export function normalizeBaseUrl(raw: string): string {
   return url.replace(/\/+$/, "");
 }
 
-export function loadOpenAiConfig(): OpenAiConfig {
-  const apiKey = process.env.KRIV_BENCH_API_KEY ?? process.env.OPENAI_API_KEY ?? "";
+export const BENCH_MODEL = "hy4-flash";
+export const BENCH_REASONING_EFFORT = "none";
+
+export function loadOpenAiConfig(env: NodeJS.ProcessEnv = process.env): OpenAiConfig {
+  const apiKey = env.KRIV_BENCH_API_KEY ?? env.OPENAI_API_KEY ?? "";
   const baseUrl = normalizeBaseUrl(
-    process.env.KRIV_BENCH_BASE_URL ??
-      process.env.OPENAI_BASE_URL ??
-      "https://api.openai.com/v1",
+    env.KRIV_BENCH_BASE_URL ?? env.OPENAI_BASE_URL ?? "https://api.openai.com/v1",
   );
-  const model = process.env.KRIV_BENCH_MODEL ?? process.env.OPENAI_MODEL ?? "";
-  const timeoutRaw = Number(process.env.KRIV_BENCH_HTTP_TIMEOUT_MS ?? 180000);
-  const reasoningEffortRaw = (process.env.KRIV_BENCH_REASONING_EFFORT ?? "").trim();
+  const modelRaw = (env.KRIV_BENCH_MODEL ?? "").trim();
+  const model = modelRaw || BENCH_MODEL;
+  const timeoutRaw = Number(env.KRIV_BENCH_HTTP_TIMEOUT_MS ?? 180000);
+  const reasoningRaw = (env.KRIV_BENCH_REASONING_EFFORT ?? "").trim();
+  const reasoningEffort = reasoningRaw || BENCH_REASONING_EFFORT;
+  if (model !== BENCH_MODEL) {
+    throw new Error(
+      `KRIV_BENCH_MODEL is "${model}". This benchmark allows only "${BENCH_MODEL}" so results stay comparable and cost stays bounded. Unset it or set it to "${BENCH_MODEL}".`,
+    );
+  }
+  if (reasoningEffort !== BENCH_REASONING_EFFORT) {
+    throw new Error(
+      `KRIV_BENCH_REASONING_EFFORT is "${reasoningEffort}". This benchmark allows only "${BENCH_REASONING_EFFORT}" (thinking off) so results stay comparable and cost stays bounded. Unset it or set it to "${BENCH_REASONING_EFFORT}".`,
+    );
+  }
   if (!apiKey) {
     throw new Error(
       "No API key. Set KRIV_BENCH_API_KEY (or OPENAI_API_KEY) in the environment to run the hosted-model baseline.",
     );
-  }
-  if (!model) {
-    throw new Error("No model. Set KRIV_BENCH_MODEL (or OPENAI_MODEL) in the environment.");
   }
   return {
     apiKey,
     baseUrl,
     model,
     timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 180000,
-    reasoningEffort: reasoningEffortRaw.length > 0 ? reasoningEffortRaw : undefined,
+    reasoningEffort,
   };
+}
+
+export function assertFixedSetting(
+  config: Pick<OpenAiConfig, "model" | "reasoningEffort">,
+): void {
+  if (config.model !== BENCH_MODEL) {
+    throw new Error(
+      `Model "${config.model}" is not allowed. This benchmark allows only "${BENCH_MODEL}" so results stay comparable and cost stays bounded.`,
+    );
+  }
+  if (config.reasoningEffort !== BENCH_REASONING_EFFORT) {
+    throw new Error(
+      `Reasoning effort "${config.reasoningEffort}" is not allowed. This benchmark allows only "${BENCH_REASONING_EFFORT}" (thinking off) so results stay comparable and cost stays bounded.`,
+    );
+  }
 }
 
 interface ToolCall {
@@ -237,6 +262,7 @@ export async function runOpenAiTask(
   config: OpenAiConfig,
   options: { maxFixRounds: number; maxSteps?: number; noFix?: boolean },
 ): Promise<OpenAiTaskOutcome> {
+  assertFixedSetting(config);
   const maxFixRounds = options.maxFixRounds;
   const maxSteps = options.maxSteps ?? 30;
   const maxChecks = maxFixRounds + 1;
@@ -287,8 +313,8 @@ ${reference}
       tools: TOOLS,
       tool_choice: "auto",
       temperature: 0,
+      reasoning_effort: config.reasoningEffort,
     };
-    if (config.reasoningEffort) requestBody.reasoning_effort = config.reasoningEffort;
     const { message } = await chatCompletion(config, requestBody);
     console.log(
       `[run] ${task.config.id} step ${steps + 1}: ${Date.now() - callStarted} ms, tools=[${(message.tool_calls ?? [])
@@ -447,7 +473,7 @@ export async function runOpenAiSuite(
   const language: Language = options.language ?? "typescript";
   const requestedWorkers =
     Number.isInteger(options.concurrency) && (options.concurrency ?? 1) > 0 ? options.concurrency! : 1;
-  const reasoningEffort = config.reasoningEffort ?? null;
+  const reasoningEffort = config.reasoningEffort;
   const noFix = options.noFix === true;
   const manifestPath = path.join(options.workDir, "manifest.json");
   mkdirSync(options.workDir, { recursive: true });

@@ -60,12 +60,12 @@ Use this order so generated files and counts stay correct:
 
 ## 4. Run and judge the dev set
 
-Use the M5 setting from [Project context](../progress/context.md#benchmark-setting) and [bench/README.md](../../bench/README.md): the dev set, hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, fresh chat per task, 4 fix rounds, and `fix` patches offered (except a `--no-fix` comparison).
+Use the fixed setting from [Project context](../progress/context.md#benchmark-setting) and [bench/README.md](../../bench/README.md): the dev set, hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, fresh chat per task, 4 fix rounds, and `fix` patches offered (except a `--no-fix` comparison). The harness enforces the setting: `KRIV_BENCH_MODEL` must be `hy4-flash` and `KRIV_BENCH_REASONING_EFFORT` must be `none` when set (both are the defaults when unset), and any other value stops the run before it starts.
 
 Before the run:
 
 1. Rebuild the release compiler after the last code change: `cargo build --release --offline --manifest-path kriv/Cargo.toml`. `collect` verifies with the release binary, so an old binary gives wrong results.
-2. Run the spec checks and workspace tests.
+2. Run the spec checks and workspace tests. `node kriv/spec/verify.mjs` also checks that `bench/reference/kriv.md` matches `reference.md` plus `stdlib.md`.
 3. Use a new report name, work directory, and run ID. Do not reuse an old work directory.
 
 From `bench/`:
@@ -96,7 +96,7 @@ Compare the new report with the current baseline before deciding:
 | --- | --- | --- |
 | Safe fix | Apply the keep rule in [Project context](../progress/context.md#rules-for-new-fixes): the class needs fewer rounds, one-try rises, and no new task fails. | Reject it. Keep the code, fixture, and report on a pushed `experiment/<name>` branch as the record. Do not merge it. |
 | No-fix diagnostic | The error is clear, recovery stops the target cascade, and the error clears after one edit in the tasks that hit it. Record the net dev result and every caveat. | Fix the scope or recovery. If the net result is worse, do not keep it. |
-| Held-out check | Run once after dev improves to confirm the gain. | Do not tune to held-out. Record the result, and stop work on the class if the gain does not hold. |
+| Held-out or held-out v2 check | Run held-out v2 (or the older held-out set) once per language after dev improves to confirm the gain. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class if the gain does not hold. |
 
 A diagnostic is not a fix class, so the fix keep rule does not apply. Do not run held-out for a diagnostic alone when it adds no fix class and the dev gain is small.
 
@@ -148,4 +148,4 @@ After merge:
 - Update [docs/progress/README.md](../progress/README.md), [patch-plan.md](../progress/patch-plan.md), and add a [progress-log.md](../progress/progress-log.md) entry if the merge changed the state.
 - When a plan is finished, replaced, or rejected, archive it with the steps in [docs/archive/plans/README.md](../archive/plans/README.md). Keep current plans in their active location.
 - Keep rejected work on its `experiment/` branch. Do not copy rejected code back to the working line.
-- Run held-out only when the dev gate is met and a fix stage is ready to confirm.
+- Run held-out or held-out v2 only when the dev gate is met and a fix stage is ready to confirm. Held-out v2 uses the same one-run gate.

@@ -1,0 +1,256 @@
+type IniEntry = { section: String, key: String, value: String }
+type IniData = { sections: [String], entries: [IniEntry] }
+
+fn has_string(items: [String], text: String) -> Bool {
+  for item in items {
+    if item == text {
+      return true
+    }
+  }
+  return false
+}
+
+fn is_digit(ch: String) -> Bool {
+  return "0123456789".contains(ch)
+}
+
+fn is_lower(ch: String) -> Bool {
+  return "abcdefghijklmnopqrstuvwxyz".contains(ch)
+}
+
+fn is_upper(ch: String) -> Bool {
+  return "ABCDEFGHIJKLMNOPQRSTUVWXYZ".contains(ch)
+}
+
+fn is_key_char(ch: String) -> Bool {
+  return is_lower(ch) or is_digit(ch) or ch == "_" or ch == "." or ch == "-"
+}
+
+fn is_section_char(ch: String) -> Bool {
+  return is_key_char(ch) or is_upper(ch)
+}
+
+fn trim_space_tab(text: String) -> String {
+  let start = 0
+  let leading = true
+  for i in 0..text.len {
+    if leading and (text[i] == " " or text[i] == "\t") {
+      start = start + 1
+    } else {
+      leading = false
+    }
+  }
+  let end = text.len
+  let trailing = true
+  for k in 0..text.len {
+    let i = text.len - 1 - k
+    if trailing and i >= start and (text[i] == " " or text[i] == "\t") {
+      end = end - 1
+    } else {
+      trailing = false
+    }
+  }
+  return text.slice(start, end)
+}
+
+fn parse_quoted(raw: String, line: Int) -> String {
+  let out = ""
+  let i = 1
+  let closed = false
+  for _ in 0..raw.len {
+    if i >= raw.len {
+      break
+    }
+    let ch = raw[i]
+    if ch == "\\" {
+      if i + 1 >= raw.len {
+        fail "unclosed quote: " + str.from_int(line)
+      }
+      let esc = raw[i + 1]
+      if esc == "\\" {
+        out = out + "\\"
+      } else if esc == "\"" {
+        out = out + "\""
+      } else if esc == "n" {
+        out = out + "\n"
+      } else if esc == "t" {
+        out = out + "\t"
+      } else {
+        fail "invalid escape: " + str.from_int(line)
+      }
+      i = i + 2
+      continue
+    }
+    if ch == "\"" {
+      if i != raw.len - 1 {
+        fail "invalid line: " + str.from_int(line)
+      }
+      closed = true
+      break
+    }
+    out = out + ch
+    i = i + 1
+  }
+  if not closed {
+    fail "unclosed quote: " + str.from_int(line)
+  }
+  return out
+}
+
+fn parse_ini(text: String) -> IniData {
+  let sections: [String] = []
+  let entries: [IniEntry] = []
+  let lines = text.split("\n")
+  let current = ""
+  let has_section = false
+  for idx in 0..lines.len {
+    let line_number = idx + 1
+    let line = lines[idx]
+    if line.len > 0 and line[line.len - 1] == "\r" {
+      line = line.slice(0, line.len - 1)
+    }
+    let trimmed = trim_space_tab(line)
+    if trimmed.len == 0 {
+      continue
+    }
+    if trimmed[0] == ";" or trimmed[0] == "#" {
+      continue
+    }
+    if trimmed[0] == "[" {
+      if trimmed.len < 3 or trimmed[trimmed.len - 1] != "]" {
+        fail "invalid section: " + str.from_int(line_number)
+      }
+      let name = trimmed.slice(1, trimmed.len - 1)
+      if name.len == 0 {
+        fail "invalid section: " + str.from_int(line_number)
+      }
+      for j in 0..name.len {
+        if not is_section_char(name[j]) {
+          fail "invalid section: " + str.from_int(line_number)
+        }
+      }
+      current = name
+      has_section = true
+      if not has_string(sections, name) {
+        sections.push(name)
+      }
+      continue
+    }
+    let eq = line.index_of("=")
+    if eq < 0 {
+      fail "invalid line: " + str.from_int(line_number)
+    }
+    let key = trim_space_tab(line.slice(0, eq)).to_lower()
+    if key.len == 0 {
+      fail "invalid line: " + str.from_int(line_number)
+    }
+    for j in 0..key.len {
+      if not is_key_char(key[j]) {
+        fail "invalid line: " + str.from_int(line_number)
+      }
+    }
+    if not has_section {
+      fail "key outside section: " + str.from_int(line_number)
+    }
+    for existing in entries {
+      if existing.section == current and existing.key == key {
+        fail "duplicate key: " + current + "." + key
+      }
+    }
+    let raw = trim_space_tab(line.slice(eq + 1, line.len))
+    let value = raw
+    if raw.len > 0 and raw[0] == "\"" {
+      value = parse_quoted(raw, line_number)
+    }
+    entries.push(IniEntry { section: current, key: key, value: value })
+  }
+  return IniData { sections: sections, entries: entries }
+}
+
+fn format_value(value: String) -> String {
+  let quote = value.len == 0
+  if not quote {
+    let first = value[0]
+    let last = value[value.len - 1]
+    if first == " " or first == "\t" or last == " " or last == "\t" {
+      quote = true
+    }
+  }
+  if not quote {
+    for i in 0..value.len {
+      let ch = value[i]
+      if ch == ";" or ch == "#" or ch == "\"" or ch == "\\" or ch == "\n" or ch == "\t" {
+        quote = true
+        break
+      }
+    }
+  }
+  if not quote {
+    return value
+  }
+  let out = "\""
+  for i in 0..value.len {
+    let ch = value[i]
+    if ch == "\\" {
+      out = out + "\\\\"
+    } else if ch == "\"" {
+      out = out + "\\\""
+    } else if ch == "\n" {
+      out = out + "\\n"
+    } else if ch == "\t" {
+      out = out + "\\t"
+    } else {
+      out = out + ch
+    }
+  }
+  return out + "\""
+}
+
+fn merge_ini(base: String, overlay: String) -> String {
+  let merged = parse_ini(base)
+  let extra = parse_ini(overlay)
+  let sections = merged.sections
+  let entries = merged.entries
+  for section in extra.sections {
+    if not has_string(sections, section) {
+      sections.push(section)
+    }
+  }
+  for entry in extra.entries {
+    let found = false
+    for i in 0..entries.len {
+      if entries[i].section == entry.section and entries[i].key == entry.key {
+        entries[i].value = entry.value
+        found = true
+        break
+      }
+    }
+    if not found {
+      entries.push(IniEntry { section: entry.section, key: entry.key, value: entry.value })
+    }
+  }
+  let sorted_sections: [String] = []
+  for section in sections {
+    sorted_sections.push(section)
+  }
+  sorted_sections.sort()
+  let out = ""
+  for section in sorted_sections {
+    out = out + "[" + section + "]\n"
+    let keys: [String] = []
+    for entry in entries {
+      if entry.section == section and not has_string(keys, entry.key) {
+        keys.push(entry.key)
+      }
+    }
+    keys.sort()
+    for key in keys {
+      for entry in entries {
+        if entry.section == section and entry.key == key {
+          out = out + key + "=" + format_value(entry.value) + "\n"
+        }
+      }
+    }
+  }
+  return out
+}

@@ -1,0 +1,145 @@
+type CidrRange = { start: Int, end: Int }
+
+fn parse_cidr_number(text: String, max_value: Int) -> Int {
+  if text.len == 0 {
+    fail "invalid cidr"
+  }
+  if text.len > 1 and text[0] == "0" {
+    fail "invalid cidr"
+  }
+  let value = 0
+  for i in 0..text.len {
+    let digit = "0123456789".index_of(text[i])
+    if digit < 0 {
+      fail "invalid cidr"
+    }
+    value = value * 10 + digit
+    if value > max_value {
+      fail "invalid cidr"
+    }
+  }
+  return value
+}
+
+fn parse_ipv4(text: String) -> Int {
+  let parts = text.split(".")
+  if parts.len != 4 {
+    fail "invalid cidr"
+  }
+  let value = 0
+  for i in 0..4 {
+    let octet = parse_cidr_number(parts[i], 255)
+    value = value * 256 + octet
+  }
+  return value
+}
+
+fn pow2(exp: Int) -> Int {
+  let result = 1
+  for _ in 0..exp {
+    result = result * 2
+  }
+  return result
+}
+
+fn parse_cidr(text: String) -> CidrRange {
+  let parts = text.split("/")
+  if parts.len != 2 {
+    fail "invalid cidr"
+  }
+  let value = parse_ipv4(parts[0])
+  let prefix = parse_cidr_number(parts[1], 32)
+  let size = pow2(32 - prefix)
+  let start = (value / size) * size
+  return CidrRange { start: start, end: start + size - 1 }
+}
+
+fn format_ipv4(value: Int) -> String {
+  let a = value / 16777216
+  let r1 = value % 16777216
+  let b = r1 / 65536
+  let r2 = r1 % 65536
+  let c = r2 / 256
+  let d = r2 % 256
+  return str.from_int(a) + "." + str.from_int(b) + "." + str.from_int(c) + "." + str.from_int(d)
+}
+
+fn range_before(a: CidrRange, b: CidrRange) -> Bool {
+  if a.start != b.start {
+    return a.start < b.start
+  }
+  return a.end < b.end
+}
+
+fn sort_ranges(ranges: [CidrRange]) {
+  let n = ranges.len
+  for i in 0..n {
+    let best = i
+    for j in (i + 1)..n {
+      if range_before(ranges[j], ranges[best]) {
+        best = j
+      }
+    }
+    if best != i {
+      let tmp = ranges[i]
+      ranges[i] = ranges[best]
+      ranges[best] = tmp
+    }
+  }
+}
+
+fn split_range(range_start: Int, range_end: Int) -> [String] {
+  let out: [String] = []
+  let current = range_start
+  for _ in 0..200 {
+    if current > range_end {
+      break
+    }
+    let chosen = 32
+    for prefix in 0..33 {
+      let size = pow2(32 - prefix)
+      if current % size == 0 and current + size - 1 <= range_end {
+        chosen = prefix
+        break
+      }
+    }
+    let block_size = pow2(32 - chosen)
+    out.push(format_ipv4(current) + "/" + str.from_int(chosen))
+    current = current + block_size
+  }
+  return out
+}
+
+fn aggregate_cidrs(cidrs: [String]) -> [String] {
+  let ranges: [CidrRange] = []
+  for cidr in cidrs {
+    ranges.push(parse_cidr(cidr))
+  }
+  sort_ranges(ranges)
+  let merged: [CidrRange] = []
+  if ranges.len > 0 {
+    let cur_start = ranges[0].start
+    let cur_end = ranges[0].end
+    for i in 1..ranges.len {
+      let range = ranges[i]
+      if range.start <= cur_end + 1 {
+        if range.end > cur_end {
+          cur_end = range.end
+        }
+      } else {
+        merged.push(CidrRange { start: cur_start, end: cur_end })
+        cur_start = range.start
+        cur_end = range.end
+      }
+    }
+    merged.push(CidrRange { start: cur_start, end: cur_end })
+  }
+  let out: [String] = []
+  for range in merged {
+    let blocks = split_range(range.start, range.end)
+    for block in blocks {
+      out.push(block)
+    }
+  }
+  return out
+}

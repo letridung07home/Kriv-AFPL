@@ -1,0 +1,131 @@
+type Job = { id: String, duration: Int, deps: [String] }
+type CriticalPath = { duration: Int, path: [String] }
+
+fn no_ids() -> [String] {
+  return []
+}
+
+fn has_str(items: [String], target: String) -> Bool {
+  for item in items {
+    if item == target {
+      return true
+    }
+  }
+  return false
+}
+
+fn find_job(jobs: [Job], target: String) -> Int {
+  for i in 0..jobs.len {
+    if jobs[i].id == target {
+      return i
+    }
+  }
+  return 0 - 1
+}
+
+fn compare_paths(a: [String], b: [String]) -> Int {
+  let n = min(a.len, b.len)
+  for i in 0..n {
+    if a[i] < b[i] {
+      return 0 - 1
+    }
+    if a[i] > b[i] {
+      return 1
+    }
+  }
+  if a.len < b.len {
+    return 0 - 1
+  }
+  if a.len > b.len {
+    return 1
+  }
+  return 0
+}
+
+fn is_better(candidate: CriticalPath, current: CriticalPath) -> Bool {
+  if candidate.duration != current.duration {
+    return candidate.duration > current.duration
+  }
+  return compare_paths(candidate.path, current.path) < 0
+}
+
+fn critical_path(jobs: [Job]) -> CriticalPath {
+  let ids: [String] = []
+  for job in jobs {
+    if job.id.len == 0 {
+      fail "invalid id"
+    }
+    if job.duration < 0 {
+      fail "invalid duration"
+    }
+    if has_str(ids, job.id) {
+      fail "duplicate id"
+    }
+    ids.push(job.id)
+  }
+  for job in jobs {
+    let seen: [String] = []
+    for dep in job.deps {
+      if find_job(jobs, dep) == 0 - 1 {
+        fail "unknown dependency: " + dep
+      }
+      if has_str(seen, dep) {
+        fail "duplicate dependency: " + dep
+      }
+      seen.push(dep)
+    }
+  }
+  if jobs.len == 0 {
+    return CriticalPath { duration: 0, path: no_ids() }
+  }
+  let indeg: [Int] = []
+  let best: [CriticalPath] = []
+  for i in 0..jobs.len {
+    indeg.push(jobs[i].deps.len)
+    best.push(CriticalPath { duration: 0, path: no_ids() })
+  }
+  let queue: [Int] = []
+  for i in 0..jobs.len {
+    if indeg[i] == 0 {
+      let root_path: [String] = []
+      root_path.push(jobs[i].id)
+      best[i] = CriticalPath { duration: jobs[i].duration, path: root_path }
+      queue.push(i)
+    }
+  }
+  let processed = 0
+  for q in 0..jobs.len {
+    if q >= queue.len {
+      break
+    }
+    let id = queue[q]
+    processed = processed + 1
+    for i in 0..jobs.len {
+      if has_str(jobs[i].deps, jobs[id].id) {
+        let candidate_path: [String] = []
+        for step in best[id].path {
+          candidate_path.push(step)
+        }
+        candidate_path.push(jobs[i].id)
+        let candidate = CriticalPath { duration: best[id].duration + jobs[i].duration, path: candidate_path }
+        if best[i].path.len == 0 or is_better(candidate, best[i]) {
+          best[i] = candidate
+        }
+        indeg[i] = indeg[i] - 1
+        if indeg[i] == 0 {
+          queue.push(i)
+        }
+      }
+    }
+  }
+  if processed != jobs.len {
+    fail "cycle"
+  }
+  let result = best[0]
+  for i in 1..jobs.len {
+    if is_better(best[i], result) {
+      result = best[i]
+    }
+  }
+  return result
+}

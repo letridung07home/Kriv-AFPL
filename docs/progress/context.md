@@ -6,7 +6,7 @@ Stable facts for day-to-day work. For current numbers and next steps, start at [
 
 Kriv-AFPL is an agent-first programming language. We compare Kriv v0 with TypeScript on the same tasks and tests. The main number is the **one-try rate**; the definition is in [GLOSSARY.md](../../GLOSSARY.md).
 
-Use the dev set to find error classes and test fixes. Run the held-out set once after dev improves to confirm a gain. Do not tune a fix to a task by name.
+Use the dev set to find error classes and test fixes. Run held-out v2 once per language after dev improves to confirm a gain; the older held-out set stays as history. Do not tune a fix to a task by name.
 
 ## Frozen v0 language
 
@@ -14,20 +14,30 @@ Use the dev set to find error classes and test fixes. Run the held-out set once 
 - Pure code plus world capabilities (`console`, `fs`, `http`, `net`, `random`, `time`). No closures, user generics, threads, or servers in v0.
 - One loop form: `for x in list` and `for i in a..b`. There is no `while`.
 - Every compile error is structured data: code, place, found text, needed text, state, and one patch when state is `fix`. Every no-fix class stores a reason. If two repairs are plausible, the class is no-fix.
-- Current counts: [kriv/spec/counts.md](../../kriv/spec/counts.md) is the generated ledger for error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. Every `fix` class has at least one fixture. `KRV-E344` is the `while` no-fix diagnostic with loop recovery.
+- Current counts: [kriv/spec/counts.md](../../kriv/spec/counts.md) is the generated ledger for error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and task-set counts. Every `fix` class has at least one fixture. `KRV-E344` is the `while` no-fix diagnostic with loop recovery.
 
 Spec links: [reference.md](../../kriv/spec/reference.md), [stdlib.md](../../kriv/spec/stdlib.md), [errors.md](../../kriv/spec/errors.md), [no-fix.md](../../kriv/spec/no-fix.md), [counts.md](../../kriv/spec/counts.md), and [repairs](../../kriv/spec/repairs/README.md).
 
 ## Benchmark setting
 
-All kept M5 runs use the same setting:
+All kept runs use the fixed setting:
 
 - hosted `hy4-flash`, thinking off: `KRIV_BENCH_REASONING_EFFORT=none`;
-- concurrency 4, a fresh chat per task, and 4 fix rounds (5 checks);
+- concurrency 4, a fresh chat per task, and 4 fix rounds (5 checks), fix patches offered;
 - dev set: TypeScript, Kriv, and Kriv no-fix runs;
 - held-out set: one TypeScript run and one Kriv run.
 
+The harness enforces the setting for hosted runs: `KRIV_BENCH_MODEL` must be `hy4-flash` (the default when unset) and `KRIV_BENCH_REASONING_EFFORT` must be `none` (the default when unset). Any other value stops the run before it starts, because another model or thinking setting can change results and increase cost. `OPENAI_MODEL` is ignored. There is no second model or second setting.
+
 The no-fix run removes the offered fix patch from compile feedback (`--no-fix`), so fix-class errors count as `compile-error-no-fix`. A resume must use the same model, reasoning effort, concurrency, and no-fix mode. Full details: [m5-report.md](../m5-report.md) and [m5-decisions.md](../m5-decisions.md).
+
+### M6 Phase 0 protocol (locked 2026-12-23)
+
+- **Dev repeat baseline:** three repeat runs per language on the dev set at the fixed setting: hosted `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, concurrency 4, fresh chat per task, 4 fix rounds, fix patches offered. Each run gets a new report name, work directory, and run ID: `repeat1-kriv-hy4-flash-nothinking`, `repeat2-kriv-hy4-flash-nothinking`, `repeat3-kriv-hy4-flash-nothinking` (run IDs `kriv-dev-repeat<N>-hy4-flash-nothinking`), and `repeat1-typescript-hy4-flash-nothinking` through `repeat3-typescript-hy4-flash-nothinking` (run IDs `typescript-dev-repeat<N>-hy4-flash-nothinking`).
+- **Held-out v2:** new suite directory `bench/tasks/heldout-v2/` with 12 tasks (the task budget; see [counts.md](../../kriv/spec/counts.md)). It uses the same 9-file task layout, test rules, and Kriv translation rules as held-out. The older held-out set and its reports stay as history. A TypeScript ceiling run at the fixed setting must show below-ceiling results before the task list is locked and frozen; the ceiling check uses report name and run ID `typescript-heldout-v2-hy4-flash-nothinking`. After dev improves, run held-out v2 once per language with a new report name, work directory, and run ID: `kriv-heldout-v2-hy4-flash-nothinking` for Kriv and `typescript-heldout-v2-confirm-hy4-flash-nothinking` for TypeScript (the ceiling check already holds the `typescript-heldout-v2-hy4-flash-nothinking` name). - **Reference sync:** `node kriv/spec/verify.mjs` checks that the body of `bench/reference/kriv.md`, from `# Kriv v0 reference` to the end, equals `kriv/spec/reference.md` plus a blank line and `kriv/spec/stdlib.md`. Run it before new benchmark runs.
+- **Stage gates:** the measured variance and final gates are in [patch-plan.md](patch-plan.md#stage-goal-and-gates).
+
+**Phase 0 outcome:** the held-out v2 TypeScript ceiling check got 11/12 one-try and final pass, below both ceilings, so the task list is locked and frozen. Numbers: [dev-results.md](dev-results.md#m6-phase-0-repeat-baseline-2026-12-23).
 
 ## Terms
 
@@ -79,6 +89,7 @@ From `bench/`:
 npm test
 node cli.ts validate --suite dev --lang kriv
 node cli.ts validate --suite heldout --lang kriv
+node cli.ts validate --suite heldout-v2 --lang kriv
 ```
 
 Dev run (set the API key, base URL, and model in the environment; keep secrets out of files):
@@ -108,11 +119,11 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`kriv/spec/errors.md`](../../kriv/spec/errors.md) | Source of truth for every error code, state, message, and reason. |
 | [`kriv/spec/m0-errors.md`](../../kriv/spec/m0-errors.md) | TypeScript baseline error classes and the Kriv answer for each. |
 | [`kriv/spec/no-fix.md`](../../kriv/spec/no-fix.md) | Generated list of no-fix compile classes with reasons. |
-| [`kriv/spec/counts.md`](../../kriv/spec/counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. |
+| [`kriv/spec/counts.md`](../../kriv/spec/counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and task-set counts. |
 | [`kriv/spec/reference-tokens.json`](../../kriv/spec/reference-tokens.json) | Measured tokenizer counts for the reference; update with `reference.md`. |
 | [`kriv/spec/repairs/`](../../kriv/spec/repairs/README.md) | Repair fixtures: `broken/`, `fixed/`, and exact `error.json` data. |
 | [`kriv/spec/spec_sources.mjs`](../../kriv/spec/spec_sources.mjs) | Shared spec-source reader and ledger calculation for `gen_tables.mjs` and `verify.mjs`: parses the catalog and stdlib list, measures the reference, validates the repair fixtures (shape, templates, patches, coverage, README table, numbering), and lists the task sets once. |
-| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs` and `docs/development/routes.mjs`: repair-fixture problems, counts ledger, links, anchors, reachability, and the generated route/check tables and checklist sections. |
+| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs` and `docs/development/routes.mjs`: bench reference sync, repair-fixture problems, counts ledger, links, anchors, reachability, and the generated route/check tables and checklist sections. |
 | [`kriv/compiler/tools/gen_tables.mjs`](../../kriv/compiler/tools/gen_tables.mjs) | Writes `catalog.rs`, `stdlib.rs`, `no-fix.md`, and `counts.md` from the shared spec-source reader and ledger. |
 | [`kriv/compiler/src/lexer.rs`](../../kriv/compiler/src/lexer.rs) | Tokens, keywords, and lex errors. |
 | [`kriv/compiler/src/ast.rs`](../../kriv/compiler/src/ast.rs) | Syntax tree, types, and the error and edit data shapes. |
@@ -141,14 +152,14 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`bench/harness/rounds.ts`](../../bench/harness/rounds.ts) | Counts rounds and fix success from check logs. |
 | [`bench/harness/metrics.ts`](../../bench/harness/metrics.ts) | Computes metrics and class costs, and renders the Markdown report. |
 | [`bench/harness/workspace.ts`](../../bench/harness/workspace.ts) | Makes isolated task workspaces and `./check.sh`. |
-| [`bench/harness/validate.ts`](../../bench/harness/validate.ts) | Validates dev and held-out task sets for both languages. |
+| [`bench/harness/validate.ts`](../../bench/harness/validate.ts) | Validates the dev, held-out, and held-out v2 task sets for both languages. |
 | [`bench/harness/collect.ts`](../../bench/harness/collect.ts) | Final verification, run manifest, and report output. |
 | [`bench/harness/agent-openai.ts`](../../bench/harness/agent-openai.ts) | Hosted OpenAI-compatible agent driver and resume logic. |
 | [`bench/harness/check-entry.ts`](../../bench/harness/check-entry.ts) | Entry for workspace `./check.sh`. |
 | [`bench/harness/reporter.mjs`](../../bench/harness/reporter.mjs) | Custom `node --test` reporter. |
 | [`bench/harness/harness.test.ts`](../../bench/harness/harness.test.ts) | Harness unit tests. |
 | [`bench/reference/typescript.md`](../../bench/reference/typescript.md), [`kriv.md`](../../bench/reference/kriv.md) | Language references given to the benchmarked agent. |
-| [`bench/tasks/dev/`](../../bench/tasks/dev/), [`bench/tasks/heldout/`](../../bench/tasks/heldout/) | Dev and held-out task sets, TypeScript and Kriv versions. |
+| [`bench/tasks/dev/`](../../bench/tasks/dev/), [`bench/tasks/heldout/`](../../bench/tasks/heldout/), [`bench/tasks/heldout-v2/`](../../bench/tasks/heldout-v2/) | Dev, held-out, and held-out v2 task sets, TypeScript and Kriv versions. |
 | [`bench/results/`](../../bench/results/README.md) | Kept report pairs and the report catalogue. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |
 | [`docs/`](../) | Stage plans, M1-M5 decisions and report, progress, development guide, and archived plans. |

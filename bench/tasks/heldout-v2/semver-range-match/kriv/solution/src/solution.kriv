@@ -1,0 +1,497 @@
+type SemVer = { major: Int, minor: Int, patch: Int, pre: [String] }
+
+type Comparator = { op: String, ver: SemVer }
+
+type Pattern = { kind: Int, major: Int, minor: Int, patch: Int, pre: [String] }
+
+fn is_digits(text: String) -> Bool {
+  if text.len == 0 {
+    return false
+  }
+  let digits = "0123456789"
+  for i in 0..text.len {
+    if not digits.contains(text[i]) {
+      return false
+    }
+  }
+  return true
+}
+
+fn is_ident(text: String) -> Bool {
+  if text.len == 0 {
+    return false
+  }
+  let chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"
+  for i in 0..text.len {
+    if not chars.contains(text[i]) {
+      return false
+    }
+  }
+  return true
+}
+
+fn valid_numeric(text: String) -> Bool {
+  if not is_digits(text) {
+    return false
+  }
+  if text.len > 1 and text[0] == "0" {
+    return false
+  }
+  return true
+}
+
+fn parse_numeric(text: String, message: String) -> Int {
+  if not valid_numeric(text) {
+    fail message
+  }
+  let n = str.parse_int(text)
+  if n == null {
+    fail message
+  }
+  return n
+}
+
+fn parse_prerelease(text: String, message: String) -> [String] {
+  if text.len == 0 {
+    fail message
+  }
+  let parts = text.split(".")
+  for part in parts {
+    if not is_ident(part) {
+      fail message
+    }
+    if is_digits(part) and part.len > 1 and part[0] == "0" {
+      fail message
+    }
+  }
+  return parts
+}
+
+fn parse_build(text: String, message: String) {
+  if text.len == 0 {
+    fail message
+  }
+  let parts = text.split(".")
+  for part in parts {
+    if not is_ident(part) {
+      fail message
+    }
+  }
+}
+
+fn parse_version(text: String) -> SemVer {
+  let message = "invalid version"
+  if text.len == 0 {
+    fail message
+  }
+  let rest = text
+  let plus = rest.index_of("+")
+  if plus >= 0 {
+    parse_build(rest.slice(plus + 1, rest.len), message)
+    rest = rest.slice(0, plus)
+  }
+  let pre: [String] = []
+  let dash = rest.index_of("-")
+  if dash >= 0 {
+    pre = parse_prerelease(rest.slice(dash + 1, rest.len), message)
+    rest = rest.slice(0, dash)
+  }
+  let parts = rest.split(".")
+  if parts.len != 3 {
+    fail message
+  }
+  let major = parse_numeric(parts[0], message)
+  let minor = parse_numeric(parts[1], message)
+  let patch = parse_numeric(parts[2], message)
+  return SemVer { major: major, minor: minor, patch: patch, pre: pre }
+}
+
+fn ident_compare(x: String, y: String) -> Int {
+  if x == y {
+    return 0
+  }
+  let xn = is_digits(x)
+  let yn = is_digits(y)
+  if xn and yn {
+    let xi = str.parse_int(x)
+    let yi = str.parse_int(y)
+    if xi == null {
+      if x < y {
+        return -1
+      }
+      return 1
+    }
+    if yi == null {
+      if x < y {
+        return -1
+      }
+      return 1
+    }
+    if xi < yi {
+      return -1
+    }
+    return 1
+  }
+  if xn {
+    return -1
+  }
+  if yn {
+    return 1
+  }
+  if x < y {
+    return -1
+  }
+  return 1
+}
+
+fn cmp_versions(a: SemVer, b: SemVer) -> Int {
+  if a.major != b.major {
+    if a.major < b.major {
+      return -1
+    }
+    return 1
+  }
+  if a.minor != b.minor {
+    if a.minor < b.minor {
+      return -1
+    }
+    return 1
+  }
+  if a.patch != b.patch {
+    if a.patch < b.patch {
+      return -1
+    }
+    return 1
+  }
+  if a.pre.len == 0 and b.pre.len == 0 {
+    return 0
+  }
+  if a.pre.len == 0 {
+    return 1
+  }
+  if b.pre.len == 0 {
+    return -1
+  }
+  let n = a.pre.len
+  if b.pre.len < n {
+    n = b.pre.len
+  }
+  for i in 0..n {
+    let c = ident_compare(a.pre[i], b.pre[i])
+    if c != 0 {
+      return c
+    }
+  }
+  if a.pre.len == b.pre.len {
+    return 0
+  }
+  if a.pre.len < b.pre.len {
+    return -1
+  }
+  return 1
+}
+
+fn make_ver(major: Int, minor: Int, patch: Int) -> SemVer {
+  let pre: [String] = []
+  return SemVer { major: major, minor: minor, patch: patch, pre: pre }
+}
+
+fn parse_pattern(text: String, allow_wildcard: Bool, message: String) -> Pattern {
+  if text.len == 0 {
+    fail message
+  }
+  if text.contains("+") {
+    fail message
+  }
+  let core = text
+  let pre: [String] = []
+  let dash = core.index_of("-")
+  if dash >= 0 {
+    pre = parse_prerelease(core.slice(dash + 1, core.len), message)
+    core = core.slice(0, dash)
+  }
+  let parts = core.split(".")
+  if parts.len < 1 or parts.len > 3 {
+    fail message
+  }
+  let values: [Int] = []
+  let saw_wild = false
+  for part in parts {
+    if part == "*" or part == "x" or part == "X" {
+      if not allow_wildcard {
+        fail message
+      }
+      saw_wild = true
+      continue
+    }
+    if saw_wild {
+      fail message
+    }
+    values.push(parse_numeric(part, message))
+  }
+  if pre.len > 0 and (parts.len != 3 or saw_wild) {
+    fail message
+  }
+  let major = 0
+  let minor = 0
+  let patch = 0
+  if values.len >= 1 {
+    major = values[0]
+  }
+  if values.len >= 2 {
+    minor = values[1]
+  }
+  if values.len >= 3 {
+    patch = values[2]
+  }
+  return Pattern { kind: values.len, major: major, minor: minor, patch: patch, pre: pre }
+}
+
+fn any_constraints() -> [Comparator] {
+  let zero = make_ver(0, 0, 0)
+  let out: [Comparator] = [Comparator { op: ">=", ver: zero }]
+  return out
+}
+
+fn expand_comparator(token: String) -> [Comparator] {
+  let message = "invalid range"
+  let op = ""
+  let rest = token
+  if token.starts_with(">=") {
+    op = ">="
+    rest = token.slice(2, token.len)
+  } else if token.starts_with("<=") {
+    op = "<="
+    rest = token.slice(2, token.len)
+  } else if token.starts_with("^") {
+    op = "^"
+    rest = token.slice(1, token.len)
+  } else if token.starts_with("~") {
+    op = "~"
+    rest = token.slice(1, token.len)
+  } else if token.starts_with(">") {
+    op = ">"
+    rest = token.slice(1, token.len)
+  } else if token.starts_with("<") {
+    op = "<"
+    rest = token.slice(1, token.len)
+  } else if token.starts_with("=") {
+    op = "="
+    rest = token.slice(1, token.len)
+  }
+  let p = parse_pattern(rest, true, message)
+  if p.kind == 0 {
+    if op == ">" or op == "<" {
+      fail message
+    }
+    return any_constraints()
+  }
+  if p.kind == 3 {
+    let v = SemVer { major: p.major, minor: p.minor, patch: p.patch, pre: p.pre }
+    let single: [Comparator] = []
+    if op == ">" {
+      single.push(Comparator { op: ">", ver: v })
+      return single
+    }
+    if op == ">=" {
+      single.push(Comparator { op: ">=", ver: v })
+      return single
+    }
+    if op == "<" {
+      single.push(Comparator { op: "<", ver: v })
+      return single
+    }
+    if op == "<=" {
+      single.push(Comparator { op: "<=", ver: v })
+      return single
+    }
+    if op == "=" or op == "" {
+      single.push(Comparator { op: "=", ver: v })
+      return single
+    }
+    let upper = make_ver(0, 0, 0)
+    if op == "^" {
+      if v.major > 0 {
+        upper = make_ver(v.major + 1, 0, 0)
+      } else if v.minor > 0 {
+        upper = make_ver(0, v.minor + 1, 0)
+      } else {
+        upper = make_ver(0, 0, v.patch + 1)
+      }
+    } else {
+      upper = make_ver(v.major, v.minor + 1, 0)
+    }
+    let pair: [Comparator] = [Comparator { op: ">=", ver: v }]
+    pair.push(Comparator { op: "<", ver: upper })
+    return pair
+  }
+  if p.kind == 2 {
+    let lower = make_ver(p.major, p.minor, 0)
+    let single: [Comparator] = []
+    if op == ">=" {
+      single.push(Comparator { op: ">=", ver: lower })
+      return single
+    }
+    if op == ">" {
+      single.push(Comparator { op: ">=", ver: make_ver(p.major, p.minor + 1, 0) })
+      return single
+    }
+    if op == "<" {
+      single.push(Comparator { op: "<", ver: lower })
+      return single
+    }
+    if op == "<=" {
+      single.push(Comparator { op: "<", ver: make_ver(p.major, p.minor + 1, 0) })
+      return single
+    }
+    let upper = make_ver(p.major, p.minor + 1, 0)
+    if op == "^" {
+      if p.major > 0 {
+        upper = make_ver(p.major + 1, 0, 0)
+      } else {
+        upper = make_ver(0, p.minor + 1, 0)
+      }
+    }
+    let pair: [Comparator] = [Comparator { op: ">=", ver: lower }]
+    pair.push(Comparator { op: "<", ver: upper })
+    return pair
+  }
+  let lower = make_ver(p.major, 0, 0)
+  let single: [Comparator] = []
+  if op == ">=" {
+    single.push(Comparator { op: ">=", ver: lower })
+    return single
+  }
+  if op == ">" {
+    single.push(Comparator { op: ">=", ver: make_ver(p.major + 1, 0, 0) })
+    return single
+  }
+  if op == "<" {
+    single.push(Comparator { op: "<", ver: lower })
+    return single
+  }
+  if op == "<=" {
+    single.push(Comparator { op: "<", ver: make_ver(p.major + 1, 0, 0) })
+    return single
+  }
+  let pair: [Comparator] = [Comparator { op: ">=", ver: lower }]
+  pair.push(Comparator { op: "<", ver: make_ver(p.major + 1, 0, 0) })
+  return pair
+}
+
+fn parse_hyphen(low_text: String, high_text: String) -> [Comparator] {
+  let message = "invalid range"
+  let low = parse_pattern(low_text, false, message)
+  let high = parse_pattern(high_text, false, message)
+  let lower_ver = SemVer { major: low.major, minor: low.minor, patch: low.patch, pre: low.pre }
+  let out: [Comparator] = [Comparator { op: ">=", ver: lower_ver }]
+  if high.kind == 3 {
+    let upper_ver = SemVer { major: high.major, minor: high.minor, patch: high.patch, pre: high.pre }
+    out.push(Comparator { op: "<=", ver: upper_ver })
+  } else if high.kind == 2 {
+    out.push(Comparator { op: "<", ver: make_ver(high.major, high.minor + 1, 0) })
+  } else {
+    out.push(Comparator { op: "<", ver: make_ver(high.major + 1, 0, 0) })
+  }
+  return out
+}
+
+fn parse_range(range: String) -> [[Comparator]] {
+  let message = "invalid range"
+  if range.len == 0 {
+    fail message
+  }
+  let allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.*-+^~<>=| "
+  for i in 0..range.len {
+    if not allowed.contains(range[i]) {
+      fail message
+    }
+  }
+  let sets: [[Comparator]] = []
+  for raw_alt in range.split("||") {
+    let alt = raw_alt.trim()
+    if alt.len == 0 {
+      fail message
+    }
+    let tokens: [String] = []
+    for t in alt.split(" ") {
+      if t.len > 0 {
+        tokens.push(t)
+      }
+    }
+    if tokens.len == 0 {
+      fail message
+    }
+    let has_dash = false
+    for t in tokens {
+      if t == "-" {
+        has_dash = true
+      }
+    }
+    let constraints: [Comparator] = []
+    if has_dash {
+      if tokens.len != 3 or tokens[1] != "-" {
+        fail message
+      }
+      for c in parse_hyphen(tokens[0], tokens[2]) {
+        constraints.push(c)
+      }
+    } else {
+      for t in tokens {
+        for c in expand_comparator(t) {
+          constraints.push(c)
+        }
+      }
+    }
+    sets.push(constraints)
+  }
+  return sets
+}
+
+fn matches_constraint(v: SemVer, c: Comparator) -> Bool {
+  let cmp = cmp_versions(v, c.ver)
+  if c.op == "=" {
+    return cmp == 0
+  }
+  if c.op == "<" {
+    return cmp < 0
+  }
+  if c.op == "<=" {
+    return cmp <= 0
+  }
+  if c.op == ">" {
+    return cmp > 0
+  }
+  return cmp >= 0
+}
+
+fn matches_set(v: SemVer, set: [Comparator]) -> Bool {
+  for c in set {
+    if not matches_constraint(v, c) {
+      return false
+    }
+  }
+  if v.pre.len > 0 {
+    let allowed = false
+    for c in set {
+      if c.ver.pre.len > 0 and c.ver.major == v.major and c.ver.minor == v.minor and c.ver.patch == v.patch {
+        allowed = true
+      }
+    }
+    if not allowed {
+      return false
+    }
+  }
+  return true
+}
+
+fn satisfies_range(version: String, range: String) -> Bool {
+  let v = parse_version(version)
+  let sets = parse_range(range)
+  for set in sets {
+    if matches_set(v, set) {
+      return true
+    }
+  }
+  return false
+}

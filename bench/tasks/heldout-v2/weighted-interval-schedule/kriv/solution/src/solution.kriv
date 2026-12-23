@@ -1,0 +1,124 @@
+type Interval = { id: String, start: Int, end: Int, weight: Int }
+type Candidate = { weight: Int, ids: [String] }
+
+fn has_id(ids: [String], target: String) -> Bool {
+  for id in ids {
+    if id == target {
+      return true
+    }
+  }
+  return false
+}
+
+fn sorted_ids(ids: [String]) -> [String] {
+  let copy: [String] = []
+  for id in ids {
+    copy.push(id)
+  }
+  copy.sort()
+  return copy
+}
+
+fn compare_ids(a: [String], b: [String]) -> Int {
+  let n = min(a.len, b.len)
+  for i in 0..n {
+    if a[i] < b[i] {
+      return 0 - 1
+    }
+    if a[i] > b[i] {
+      return 1
+    }
+  }
+  if a.len < b.len {
+    return 0 - 1
+  }
+  if a.len > b.len {
+    return 1
+  }
+  return 0
+}
+
+fn better(a: Candidate, b: Candidate) -> Bool {
+  if a.weight != b.weight {
+    return a.weight > b.weight
+  }
+  if a.ids.len != b.ids.len {
+    return a.ids.len < b.ids.len
+  }
+  return compare_ids(a.ids, b.ids) < 0
+}
+
+fn interval_before(a: Interval, b: Interval) -> Bool {
+  if a.end != b.end {
+    return a.end < b.end
+  }
+  if a.start != b.start {
+    return a.start < b.start
+  }
+  return a.id < b.id
+}
+
+fn schedule_intervals(intervals: [Interval]) -> [String] {
+  let seen: [String] = []
+  for interval in intervals {
+    if interval.id.len == 0 or interval.end <= interval.start or interval.weight <= 0 {
+      fail "invalid interval"
+    }
+    if has_id(seen, interval.id) {
+      fail "duplicate id"
+    }
+    seen.push(interval.id)
+  }
+  if intervals.len == 0 {
+    return []
+  }
+  let order: [Int] = []
+  for i in 0..intervals.len {
+    order.push(i)
+  }
+  for i in 0..order.len {
+    let best_index = i
+    for j in i..order.len {
+      if j == i {
+        continue
+      }
+      if interval_before(intervals[order[j]], intervals[order[best_index]]) {
+        best_index = j
+      }
+    }
+    if best_index != i {
+      let tmp = order[i]
+      order[i] = order[best_index]
+      order[best_index] = tmp
+    }
+  }
+  let sorted: [Interval] = []
+  for index in order {
+    sorted.push(intervals[index])
+  }
+  let empty_ids: [String] = []
+  let dp: [Candidate] = [Candidate { weight: 0, ids: empty_ids }]
+  let total = sorted.len + 1
+  for i in 1..total {
+    let current = sorted[i - 1]
+    let best = dp[i - 1]
+    let compatible = 0
+    for j in 1..i {
+      if sorted[j - 1].end <= current.start {
+        compatible = j
+      }
+    }
+    let previous = dp[compatible]
+    let ids: [String] = []
+    for id in previous.ids {
+      ids.push(id)
+    }
+    ids.push(current.id)
+    let take = Candidate { weight: previous.weight + current.weight, ids: sorted_ids(ids) }
+    if better(take, best) {
+      best = take
+    }
+    dp.push(best)
+  }
+  return dp[sorted.len].ids
+}

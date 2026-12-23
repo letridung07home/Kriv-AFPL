@@ -18,3 +18,4 @@ Generated from [errors.md](errors.md), [stdlib.md](stdlib.md), [reference.md](re
 | Measured `o200k_base` tokens | 1,886 |
 | Dev tasks | 25 |
 | Held-out tasks | 25 |
+| Held-out v2 tasks | 12 |

@@ -1,0 +1,6 @@
+{
+  "id": "unified-diff-apply",
+  "title": "Apply a unified diff to text",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

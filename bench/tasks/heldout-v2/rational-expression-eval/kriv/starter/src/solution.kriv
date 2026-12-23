@@ -1,0 +1,3 @@
+fn evaluate_rational(expression: String) -> String {
+  return ""
+}

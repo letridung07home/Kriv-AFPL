@@ -1,0 +1,73 @@
+import { CriticalPath, Job, critical_path } from "../src/solution.kriv"
+
+fn job(id: String, duration: Int, deps: [String]) -> Job {
+  return Job { id: id, duration: duration, deps: deps }
+}
+
+fn no_jobs() -> [Job] {
+  return []
+}
+
+fn no_ids() -> [String] {
+  return []
+}
+
+test "follows the documented example" {
+  let jobs: [Job] = [job("a", 3, []), job("b", 2, ["a"]), job("c", 4, ["a"]), job("d", 5, ["b", "c"])]
+  expect critical_path(jobs) == CriticalPath { duration: 12, path: ["a", "c", "d"] }
+}
+
+test "finds the longest chain in a diamond" {
+  let jobs: [Job] = [job("root", 1, []), job("left", 2, ["root"]), job("right", 10, ["root"]), job("join", 1, ["left", "right"])]
+  expect critical_path(jobs) == CriticalPath { duration: 12, path: ["root", "right", "join"] }
+}
+
+test "handles disconnected components" {
+  let tie: [Job] = [job("a", 2, []), job("b", 3, ["a"]), job("x", 4, []), job("y", 1, ["x"])]
+  expect critical_path(tie) == CriticalPath { duration: 5, path: ["a", "b"] }
+  let longer: [Job] = [job("a", 2, []), job("b", 3, ["a"]), job("x", 4, []), job("y", 1, ["x"]), job("z", 1, ["y"])]
+  expect critical_path(longer) == CriticalPath { duration: 6, path: ["x", "y", "z"] }
+}
+
+test "handles zero-duration jobs and prefix tie-break" {
+  let jobs: [Job] = [job("z", 0, []), job("a", 0, ["z"]), job("b", 5, [])]
+  expect critical_path(jobs) == CriticalPath { duration: 5, path: ["b"] }
+  let zeros: [Job] = [job("z", 0, []), job("a", 0, ["z"]), job("m", 0, []), job("n", 0, ["m"])]
+  expect critical_path(zeros) == CriticalPath { duration: 0, path: ["m"] }
+}
+
+test "breaks duration ties lexicographically" {
+  let roots: [Job] = [job("b", 3, []), job("a", 3, [])]
+  expect critical_path(roots) == CriticalPath { duration: 3, path: ["a"] }
+  let branches: [Job] = [job("r", 1, []), job("b", 5, ["r"]), job("a", 5, ["r"])]
+  expect critical_path(branches) == CriticalPath { duration: 6, path: ["r", "a"] }
+  let join: [Job] = [job("r", 1, []), job("b", 3, ["r"]), job("a", 3, ["r"]), job("join", 1, ["a", "b"])]
+  expect critical_path(join) == CriticalPath { duration: 5, path: ["r", "a", "join"] }
+}
+
+test "rejects unknown and duplicate dependencies" {
+  expect_fail critical_path([job("a", 1, ["missing"])]), "unknown dependency: missing"
+  expect_fail critical_path([job("a", 1, []), job("b", 2, ["a", "a"])]), "duplicate dependency: a"
+  expect_fail critical_path([job("a", 1, ["nope", "nope"])]), "unknown dependency: nope"
+}
+
+test "rejects cycles" {
+  expect_fail critical_path([job("a", 1, ["a"])]), "cycle"
+  expect_fail critical_path([job("a", 1, ["b"]), job("b", 1, ["a"])]), "cycle"
+  expect_fail critical_path([job("r", 1, []), job("a", 1, ["r", "c"]), job("b", 1, ["a"]), job("c", 1, ["b"])]), "cycle"
+  expect_fail critical_path([job("ok", 1, []), job("x", 1, ["y"]), job("y", 1, ["x"])]), "cycle"
+}
+
+test "validates ids and durations in input order" {
+  expect_fail critical_path([job("", 1, [])]), "invalid id"
+  expect_fail critical_path([job("a", 0 - 1, [])]), "invalid duration"
+  expect_fail critical_path([job("a", 1, []), job("b", 2, []), job("a", 3, [])]), "duplicate id"
+  expect_fail critical_path([job("", 0 - 1, [])]), "invalid id"
+  expect_fail critical_path([job("a", 1, []), job("a", 0 - 1, [])]), "invalid duration"
+}
+
+test "handles empty and single-job inputs" {
+  expect critical_path(no_jobs()) == CriticalPath { duration: 0, path: no_ids() }
+  expect critical_path([job("only", 7, [])]) == CriticalPath { duration: 7, path: ["only"] }
+  expect critical_path([job("zero", 0, [])]) == CriticalPath { duration: 0, path: ["zero"] }
+}
