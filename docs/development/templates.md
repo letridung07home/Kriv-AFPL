@@ -22,7 +22,7 @@ Add a new entry at the top of [progress-log.md](../progress/progress-log.md), un
 Add a row to the fix table in [dev-results.md](../progress/dev-results.md). Put the full report path in the last cell.
 
 ```md
-| YYYY-MM-DD | <short commit> | <class and scope> | <one-try %> (<n>/25) | <final pass %> (<n>/25) | <mean rounds> | <top classes with cost> | <keep or reject> | <report path; new failures and recoveries> |
+| YYYY-MM-DD | <short commit> | <class and scope> | <one-try %> (<n>/<total>) | <final pass %> (<n>/<total>) | <mean rounds> | <top classes with cost> | <keep or reject> | <report path; new failures and recoveries> |
 ```
 
 After the table, add a short analysis:
@@ -38,7 +38,7 @@ After the table, add a short analysis:
 Add a row to the diagnostic table in [dev-results.md](../progress/dev-results.md).
 
 ```md
-| YYYY-MM-DD | <change and scope; say "no fix class"> | <one-try %> (<n>/25) | <final pass %> (<n>/25) | <first draft %> (<n>/25) | <mean rounds> | <fix success %> (<n>/<rounds>) | <top classes with cost> | <keep or reject> | <report path; cascade result, new failures, recoveries> |
+| YYYY-MM-DD | <change and scope; say "no fix class"> | <one-try %> (<n>/<total>) | <final pass %> (<n>/<total>) | <first draft %> (<n>/<total>) | <mean rounds> | <fix success %> (<n>/<rounds>) | <top classes with cost> | <keep or reject> | <report path; cascade result, new failures, recoveries> |
 ```
 
 After the table, add a short analysis:
@@ -53,7 +53,7 @@ After the table, add a short analysis:
 Add a row to the non-fix table in [dev-results.md](../progress/dev-results.md).
 
 ```md
-| YYYY-MM-DD | <change and scope; say "no fix class"> | <one-try %> (<n>/25) | <final pass %> (<n>/25) | <first draft %> (<n>/25) | <mean rounds> | <top classes with cost> | <keep or reject> | <report path or "run pending"; class cost changes, new failures, recoveries> |
+| YYYY-MM-DD | <change and scope; say "no fix class"> | <one-try %> (<n>/<total>) | <final pass %> (<n>/<total>) | <first draft %> (<n>/<total>) | <mean rounds> | <top classes with cost> | <keep or reject> | <report path or "run pending"; class cost changes, new failures, recoveries> |
 ```
 
 After the table, add a short analysis:

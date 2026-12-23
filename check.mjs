@@ -60,7 +60,7 @@ const steps = [
     args: ["build", "--release", "--offline", "--manifest-path", "kriv/Cargo.toml"],
   },
   {
-    label: "Spec, fixture, doc, count, link, and anchor checks",
+    label: "Spec, fixture, doc, count, link, anchor, and agent-doc checks",
     cmd: NODE,
     args: ["kriv/spec/verify.mjs"],
   },

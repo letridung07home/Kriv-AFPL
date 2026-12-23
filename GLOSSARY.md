@@ -1,0 +1,33 @@
+# Glossary
+
+Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, commands, settings, and measured numbers stay in their owner docs.
+
+## Project and language
+
+- **Kriv-AFPL:** the project: an agent-first programming language. We compare Kriv v0 with TypeScript on the same tasks and tests.
+- **Kriv v0:** the frozen first language version: pure code plus the closed world capabilities `console`, `fs`, `http`, `net`, `random`, and `time`. Rules: [context.md](docs/progress/context.md#frozen-v0-language).
+- **Fix:** a compile error state with one exact, safe patch that `kriv fix` can apply. The error carries the edit.
+- **No-fix:** an error class state with no safe patch. Compile classes store a reason; test and runtime failures are `no-fix` too and carry no patch.
+- **Safe fix:** a change that adds a `fix` class: one exact, deterministic patch, a repair fixture, and tests. It is kept only if the dev keep rule passes.
+- **No-fix diagnostic:** a change that adds or improves a `no-fix` class: a clear error and recovery, no patch, and no repair fixture.
+- **Repair fixture:** a broken program, its fixed copy, and `error.json` with one error and one patch in [kriv/spec/repairs/](kriv/spec/repairs/README.md). Every `fix` class has at least one.
+- **Error class:** a code (`KRV-Exxx`, `KRV-Rxxx`, or `KRV-Txxx`) used to group rounds, failures, and costs. The catalog is [errors.md](kriv/spec/errors.md).
+- **Target class:** a no-fix compile class selected by the target rule in [context.md](docs/progress/context.md#rules-for-new-fixes).
+- **Experiment branch:** a pushed `experiment/<name>` branch that keeps a rejected change as the record. It is not merged.
+
+## Benchmark
+
+- **Benchmark setting:** the fixed model and run settings used for kept runs. Owner: [context.md](docs/progress/context.md#benchmark-setting).
+- **Dev set:** the tasks in `bench/tasks/dev/`, used to find error classes and test changes.
+- **Held-out set:** the tasks in `bench/tasks/heldout/`, kept aside. Run it once after dev improves to confirm a gain. Do not tune a fix to it.
+- **Baseline:** the comparison run on the same tasks. The TypeScript baseline shows the result in a language we already have; the Kriv baseline shows Kriv v0 at the same setting.
+- **No-fix comparison:** a Kriv run with `--no-fix`, which removes the offered patch from compile feedback. The gap to full Kriv shows what the fixes themselves give.
+- **Reference:** the short language manual in the agent context: `kriv/spec/reference.md` with `kriv/spec/stdlib.md` (the bench prompt adds a short preamble). `kriv spec` prints the reference plus the generated stdlib and error lists. In a task, the hidden **reference solution** (`solution/`) is the known-good answer used by validation only.
+- **Tokens:** the pieces of text a language model reads. The reference has a fixed token budget; the budget rule is in [kriv/spec/README.md](kriv/spec/README.md#token-budget), and the current size and CI gate are in [kriv/spec/counts.md](kriv/spec/counts.md).
+- **Fix round:** one edit to solution code after a failed check. The first draft is round 0. A `kriv fix` run that applies a patch counts as the edit it makes; a check with no new edit adds no round. A run allows 4 fix rounds (5 checks).
+- **First draft:** the first check of the first solution, before any fix round.
+- **One-try rate:** the share of tasks that pass all tests with 0 or 1 fix rounds. This is the main number.
+- **Final pass rate:** the share of tasks that pass at the end, within the round limit.
+- **Fix success rate:** the share of applied rounds where the primary error class goes away in the next check and no new class appears.
+- **Round cause:** the cause of the failing check that triggered an edit: `compile-error-with-fix`, `compile-error-no-fix`, `test-failure`, or `runtime-error`.
+- **Class round cost (shared round cost):** each failing round's cost is split evenly over the error classes in its triggering feedback. Primary cost counts only the first error class. Harness counting rules: [bench/README.md](bench/README.md#rounds-and-metrics).

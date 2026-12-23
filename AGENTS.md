@@ -1,26 +1,28 @@
 # Agent guide (Kriv-AFPL)
 
-Entry point for AI agents that work in this repository. It gives the reading order and the few guardrails that are easy to miss. Rules, settings, commands, and counts stay in their owner files; link to the owner instead of copying them here.
+Entry point for AI agents that work in this repository. Pick your change type, read only the docs in its row, then work and finish the checklist. Rules, settings, commands, and counts stay in their owner files; link to the owner instead of copying them here.
 
-Kriv-AFPL is an agent-first programming language. We compare Kriv v0 with TypeScript on the same tasks and tests. The main number is the **one-try rate**.
+Kriv-AFPL is an agent-first programming language. We compare Kriv v0 with TypeScript on the same tasks and tests. The main number is the **one-try rate**. Domain terms: [GLOSSARY.md](GLOSSARY.md).
 
-## Start here
+## 1. Route your change
 
-1. Read [Current state](docs/progress/README.md) and [Project context](docs/progress/context.md).
-2. Read the active plan in [patch-plan.md](docs/progress/patch-plan.md).
+1. Read [Current state](docs/progress/README.md). It is short and names the active plan.
+2. Find your change type in the table. Read the owner docs and guide in that row.
 3. Check the branch and working tree: `git branch --show-current`, `git status --short`.
-4. Pick one target or change. Follow [workflow.md](docs/development/workflow.md) and the matching checklist in [checklists.md](docs/development/checklists.md).
-5. Record the work in [progress-log.md](docs/progress/progress-log.md) and update the state files that changed.
+4. Do the work, then use [Before you finish](#before-you-finish).
 
-Read only the files for your change:
+If a change touches two areas, follow both rows.
 
-| Change | Owner docs and guide |
-| --- | --- |
-| Safe fix (`state: fix`) | [context](docs/progress/context.md), [patch-plan](docs/progress/patch-plan.md), [workflow steps 1-4](docs/development/workflow.md#1-pick-one-target), [checklist A](docs/development/checklists.md#a-safe-fix-class-state-fix), [repairs README](kriv/spec/repairs/README.md) |
-| No-fix diagnostic (`state: no-fix`) | [context](docs/progress/context.md), [patch-plan](docs/progress/patch-plan.md), [workflow](docs/development/workflow.md), [checklist B](docs/development/checklists.md#b-no-fix-diagnostic-state-no-fix) |
-| Docs only | [progress README](docs/progress/README.md), [development README](docs/development/README.md), [checklist C](docs/development/checklists.md#c-docs-only-change) |
-| Benchmark, harness, or task files | [bench README](bench/README.md), [results README](bench/results/README.md), [benchmark setting](docs/progress/context.md#benchmark-setting), [checklist D](docs/development/checklists.md#d-benchmark-or-report-change) |
-| Archive an old plan | [archive README](docs/archive/plans/README.md), [checklist E](docs/development/checklists.md#e-archive-an-old-plan) |
+| Change | Owner docs (facts and rules) | Guide and templates |
+| --- | --- | --- |
+| Safe fix (`state: fix`) | [context](docs/progress/context.md) · [patch-plan](docs/progress/patch-plan.md) · [repairs README](kriv/spec/repairs/README.md) | [workflow steps 1-4](docs/development/workflow.md#1-pick-one-target) · [checklist A](docs/development/checklists.md#a-safe-fix-class-state-fix) · [templates](docs/development/templates.md) |
+| No-fix diagnostic (`state: no-fix`) | [context](docs/progress/context.md) · [patch-plan](docs/progress/patch-plan.md) | [workflow steps 1-4](docs/development/workflow.md#1-pick-one-target) · [checklist B](docs/development/checklists.md#b-no-fix-diagnostic-state-no-fix) · [templates](docs/development/templates.md#diagnostic-experiment-row) |
+| Docs or progress update | [progress README](docs/progress/README.md) · [development README](docs/development/README.md) · [glossary](GLOSSARY.md) | [workflow step 2](docs/development/workflow.md#2-scope-the-change) · [checklist C](docs/development/checklists.md#c-docs-only-change) · [templates](docs/development/templates.md#progress-log-entry) |
+| Benchmark run, report, or task files | [benchmark setting](docs/progress/context.md#benchmark-setting) · [bench README](bench/README.md) · [results README](bench/results/README.md) | [workflow step 4](docs/development/workflow.md#4-run-and-judge-the-dev-set) · [checklist D](docs/development/checklists.md#d-benchmark-or-report-change) · [templates](docs/development/templates.md#benchmark-naming) |
+| Harness, check, or CI workflow files | [bench README](bench/README.md) · [context commands](docs/progress/context.md#commands) · [spec README](kriv/spec/README.md) | [workflow step 3](docs/development/workflow.md#3-implement) · [when to run which check](docs/development/checklists.md#when-to-run-which-check) · [ready to ship](docs/development/checklists.md#ready-to-ship) |
+| Archive an old plan | [archive README](docs/archive/plans/README.md) | [checklist E](docs/development/checklists.md#e-archive-an-old-plan) |
+
+Code map: [context.md#file-map](docs/progress/context.md#file-map) lists each module and its role: compiler, spec, runtime, benchmark harness, and reports.
 
 ## Guardrails
 
@@ -29,7 +31,7 @@ Read only the files for your change:
 - Keep secrets and raw runs out of git: raw workspaces stay in `bench/runs/`, report pairs in `bench/results/`, and no API key goes in a file or commit. A dev-set run needs `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` from the environment or project secrets.
 - If a check or dev run cannot be made (missing `cargo`, API key, or another prerequisite), do the local checks you can, say exactly what you could not run, and give the exact command from [workflow.md](docs/development/workflow.md#4-run-and-judge-the-dev-set). Do not add a placeholder report or a guessed number. A local check is not a dev result.
 - Branch policy and the PR flow are in [workflow.md](docs/development/workflow.md#6-commit-push-and-open-a-pr): fresh branch from `main`, a docs-only change in its own PR, rejected experiments on `experiment/<name>`.
-- Each fact has one owner. Update every count and link the checklists name; never edit generated files (`kriv/compiler/src/catalog.rs`, `kriv/compiler/src/stdlib.rs`, `kriv/spec/no-fix.md`) by hand.
+- Each fact has one owner. Current counts live in the generated [counts.md](kriv/spec/counts.md); update every count and link the checklists name. Never edit generated files (`kriv/compiler/src/catalog.rs`, `kriv/compiler/src/stdlib.rs`, `kriv/spec/no-fix.md`, `kriv/spec/counts.md`) by hand.
 
 ## Before you finish
 

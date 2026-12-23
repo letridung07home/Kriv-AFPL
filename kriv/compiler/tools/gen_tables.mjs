@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 const LANG = path.resolve(import.meta.dirname, '../..');
+const ROOT = path.resolve(LANG, '..');
 const SPEC = path.join(LANG, 'spec');
 const OUT = path.join(LANG, 'compiler', 'src');
 function splitRow(line){return line.replaceAll('\\|','\u0000').split('|').slice(1,-1).map(c=>c.trim().replaceAll('\u0000','|'));}
@@ -45,4 +46,38 @@ for (const e of noFix) {
   nf += `| \`${e.code}\` | \`${escCell(e.template)}\` | ${escCell(e.rule)} |\n`;
 }
 writeFileSync(path.join(SPEC, 'no-fix.md'), nf);
-console.log('errors', entries.length, 'stdlib', sigs.length, 'fix', fixCodes.length, 'no-fix', noFix.length);
+// Current counts: one generated ledger for docs to link to.
+const fmtInt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const eCount = entries.filter((e) => e.code.startsWith('KRV-E')).length;
+const rCount = entries.filter((e) => e.code.startsWith('KRV-R')).length;
+const tCount = entries.filter((e) => e.code.startsWith('KRV-T')).length;
+const fixShare = ((fixCodes.length / eCount) * 100).toFixed(1);
+const repairDir = path.join(SPEC, 'repairs');
+const fixtureCount = readdirSync(repairDir).filter((d) => statSync(path.join(repairDir, d)).isDirectory()).length;
+const refText = readFileSync(path.join(SPEC, 'reference.md'), 'utf8').replace(/\r\n/g, '\n');
+const refWords = refText.split(/\s+/).filter(Boolean).length;
+const refGate = Math.ceil(refText.length / 3.4);
+const tokenBudget = 2000;
+const tokens = JSON.parse(readFileSync(path.join(SPEC, 'reference-tokens.json'), 'utf8'));
+const countDirs = (dir) => readdirSync(dir).filter((d) => statSync(path.join(dir, d)).isDirectory()).length;
+const devTasks = countDirs(path.join(ROOT, 'bench', 'tasks', 'dev'));
+const heldoutTasks = countDirs(path.join(ROOT, 'bench', 'tasks', 'heldout'));
+let cnt = '# Kriv v0 counts (generated)\n\n';
+cnt += 'Generated from [errors.md](errors.md), [stdlib.md](stdlib.md), [reference.md](reference.md), [reference-tokens.json](reference-tokens.json), the [repair fixtures](repairs/README.md), and the benchmark task sets by `kriv/compiler/tools/gen_tables.mjs`. Do not edit by hand.\n\n';
+cnt += '| Count | Value |\n| --- | --- |\n';
+cnt += `| Error codes | ${entries.length} |\n`;
+cnt += `| Compile codes | ${eCount} (${fixCodes.length} \`fix\`, ${noFix.length} \`no-fix\` with reasons) |\n`;
+cnt += `| Runtime codes | ${rCount} |\n`;
+cnt += `| Test codes | ${tCount} |\n`;
+cnt += `| Fix share of compile codes | ${fixCodes.length} of ${eCount} (${fixShare}%) |\n`;
+cnt += `| Repair fixtures | ${fixtureCount} |\n`;
+cnt += `| Stdlib signatures | ${sigs.length} |\n`;
+cnt += `| Reference characters | ${fmtInt(refText.length)} |\n`;
+cnt += `| Reference words | ${fmtInt(refWords)} |\n`;
+cnt += `| CI token gate | \`ceil(chars / 3.4)\` = ${fmtInt(refGate)} ≤ ${fmtInt(tokenBudget)} budget |\n`;
+cnt += `| Measured \`cl100k_base\` tokens | ${fmtInt(tokens.cl100k_base)} |\n`;
+cnt += `| Measured \`o200k_base\` tokens | ${fmtInt(tokens.o200k_base)} |\n`;
+cnt += `| Dev tasks | ${devTasks} |\n`;
+cnt += `| Held-out tasks | ${heldoutTasks} |\n`;
+writeFileSync(path.join(SPEC, 'counts.md'), cnt);
+console.log('errors', entries.length, 'stdlib', sigs.length, 'fix', fixCodes.length, 'no-fix', noFix.length, 'fixtures', fixtureCount, 'dev', devTasks, 'heldout', heldoutTasks, 'ledger', 'kriv/spec/counts.md');

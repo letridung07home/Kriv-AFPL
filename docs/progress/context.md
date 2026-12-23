@@ -4,9 +4,9 @@ Stable facts for day-to-day work. For current numbers and next steps, start at [
 
 ## Goal
 
-Kriv-AFPL is an agent-first programming language. We compare Kriv v0 with TypeScript on the same tasks and tests. The main number is the **one-try rate**: the share of tasks that pass all tests with 0 or 1 fix rounds.
+Kriv-AFPL is an agent-first programming language. We compare Kriv v0 with TypeScript on the same tasks and tests. The main number is the **one-try rate**; the definition is in [GLOSSARY.md](../../GLOSSARY.md).
 
-Use the 25-task dev set to find error classes and test fixes. Run the 25-task held-out set once after dev improves to confirm a gain. Do not tune a fix to a task by name.
+Use the dev set to find error classes and test fixes. Run the held-out set once after dev improves to confirm a gain. Do not tune a fix to a task by name.
 
 ## Frozen v0 language
 
@@ -14,9 +14,9 @@ Use the 25-task dev set to find error classes and test fixes. Run the 25-task he
 - Pure code plus world capabilities (`console`, `fs`, `http`, `net`, `random`, `time`). No closures, user generics, threads, or servers in v0.
 - One loop form: `for x in list` and `for i in a..b`. There is no `while`.
 - Every compile error is structured data: code, place, found text, needed text, state, and one patch when state is `fix`. Every no-fix class stores a reason. If two repairs are plausible, the class is no-fix.
-- Current counts: 88 codes (73 compile: 17 `fix`, 56 `no-fix` with reasons; 9 runtime; 6 test) and 19 repair fixtures. Every `fix` class has at least one fixture. `KRV-E344` is the `while` no-fix diagnostic with loop recovery.
+- Current counts: [kriv/spec/counts.md](../../kriv/spec/counts.md) is the generated ledger for error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. Every `fix` class has at least one fixture. `KRV-E344` is the `while` no-fix diagnostic with loop recovery.
 
-Spec links: [reference.md](../../kriv/spec/reference.md), [stdlib.md](../../kriv/spec/stdlib.md), [errors.md](../../kriv/spec/errors.md), [no-fix.md](../../kriv/spec/no-fix.md), and [repairs](../../kriv/spec/repairs/README.md).
+Spec links: [reference.md](../../kriv/spec/reference.md), [stdlib.md](../../kriv/spec/stdlib.md), [errors.md](../../kriv/spec/errors.md), [no-fix.md](../../kriv/spec/no-fix.md), [counts.md](../../kriv/spec/counts.md), and [repairs](../../kriv/spec/repairs/README.md).
 
 ## Benchmark setting
 
@@ -24,19 +24,14 @@ All kept M5 runs use the same setting:
 
 - hosted `hy4-flash`, thinking off: `KRIV_BENCH_REASONING_EFFORT=none`;
 - concurrency 4, a fresh chat per task, and 4 fix rounds (5 checks);
-- dev set: 25 tasks, with TypeScript, Kriv, and Kriv no-fix runs;
-- held-out set: 25 tasks, with one TypeScript run and one Kriv run.
+- dev set: TypeScript, Kriv, and Kriv no-fix runs;
+- held-out set: one TypeScript run and one Kriv run.
 
 The no-fix run removes the offered fix patch from compile feedback (`--no-fix`), so fix-class errors count as `compile-error-no-fix`. A resume must use the same model, reasoning effort, concurrency, and no-fix mode. Full details: [m5-report.md](../m5-report.md) and [m5-decisions.md](../m5-decisions.md).
 
 ## Terms
 
-- **Fix round:** one edit to solution code after failing feedback. The first draft is round 0.
-- **One-try rate:** tasks that pass with 0 or 1 fix rounds.
-- **Final pass rate:** tasks that pass at the end, within the round limit.
-- **Fix success rate:** applied rounds where the primary error class goes away and no new class appears.
-- **Round cause:** `compile-error-no-fix`, `compile-error-with-fix`, `test-failure`, or `runtime-error`.
-- **Class round cost:** each failing round's cost is split evenly over its error classes; primary cost counts only the first class.
+Domain terms such as fix round, one-try rate, dev set, and held-out set are defined in [GLOSSARY.md](../../GLOSSARY.md). Metric formulas and harness counting rules stay in [bench/README.md](../../bench/README.md#rounds-and-metrics).
 
 ## Rules for new fixes
 
@@ -64,6 +59,8 @@ node kriv/spec/verify.mjs
 cargo test --workspace --manifest-path kriv/Cargo.toml
 node kriv/compiler/tools/gen_tables.mjs
 ```
+
+For a focused loop while editing, filter one Rust test by name: `cargo test --workspace --manifest-path kriv/Cargo.toml --offline <test-name>`. Run `node kriv/spec/verify.mjs` after doc changes.
 
 Build the compiler before benchmark runs:
 
@@ -95,23 +92,60 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 
 | Path | Role |
 | --- | --- |
-| `AGENTS.md` | Agent entry point: reading order by change type, guardrails, and links to the owner docs. |
-| `check.mjs` | One local check command: tool check, whitespace check, Rust tests and release build, spec checks, harness tests and typecheck, and Kriv and TypeScript task validation. |
-| `.github/workflows/spec.yml` | CI on every push and pull request: spec, fixture, count, link, and anchor checks. |
-| `.github/workflows/ci.yml` | CI on changes to `kriv/`, `bench/`, `check.mjs`, and workflows: runs `node check.mjs`. |
-| `kriv/compiler/src/parser.rs` | Parser and syntax errors (E0xx). |
-| `kriv/compiler/src/checker/` | Names, types, calls, conditions, statements, and needs checks. |
-| `kriv/compiler/src/fixer.rs` | Applies one-patch edits from errors to source files. |
-| `kriv/compiler/src/catalog.rs` | Generated error catalog tables. |
-| `kriv/compiler/tools/gen_tables.mjs` | Writes `catalog.rs`, `stdlib.rs`, and `no-fix.md` from `errors.md` and `stdlib.md`. |
-| `kriv/spec/errors.md` | Source of truth for every error code and reason. |
-| `kriv/spec/repairs/` | Broken and fixed programs with exact `error.json` data. |
-| `kriv/compiler/tests/` | Integration tests (`m2.rs`, `m3.rs`, `m4.rs`) and fixture runner. |
-| `kriv/spec/verify.mjs` | Spec, fixture, doc number, summary count, link, and anchor checks. |
-| `bench/tasks/` | Dev and held-out task files for TypeScript and Kriv. |
-| `bench/results/` | Kept baseline reports and JSON. |
-| `bench/runs/` | Raw benchmark workspaces, manifests, and check logs. |
-| `docs/` | Stage plans, decisions, M5 report, this progress folder, the development guide, and archived plans. |
-| `docs/development/` | Stable development workflow, checklists, and templates. |
-| `docs/archive/plans/` | Archived finished, replaced, or rejected plans and their index. |
-| `docs/progress/` | Current state, stable context, dev results, patch plan, and log. |
+| [`GLOSSARY.md`](../../GLOSSARY.md) | Domain terms: one definition per term for the project and benchmark. |
+| [`AGENTS.md`](../../AGENTS.md) | Agent entry point: route by change type, guardrails, and finish steps. |
+| [`README.md`](../../README.md) | Repo overview and links to the main owner docs. |
+| [`check.mjs`](../../check.mjs) | One local check command: tool check, whitespace check, Rust tests and release build, spec checks, harness tests and typecheck, and Kriv and TypeScript task validation. |
+| [`.github/workflows/spec.yml`](../../.github/workflows/spec.yml) | CI on every push and pull request: runs `node kriv/spec/verify.mjs`. |
+| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | CI on changes to `kriv/`, `bench/`, `check.mjs`, and workflows: runs `node check.mjs`. |
+| [`kriv/spec/reference.md`](../../kriv/spec/reference.md) | Language reference given to the benchmarked agent; inside the token budget. |
+| [`kriv/spec/stdlib.md`](../../kriv/spec/stdlib.md) | Stdlib signatures and rules, one line each; source for the generated compiler table. |
+| [`kriv/spec/errors.md`](../../kriv/spec/errors.md) | Source of truth for every error code, state, message, and reason. |
+| [`kriv/spec/m0-errors.md`](../../kriv/spec/m0-errors.md) | TypeScript baseline error classes and the Kriv answer for each. |
+| [`kriv/spec/no-fix.md`](../../kriv/spec/no-fix.md) | Generated list of no-fix compile classes with reasons. |
+| [`kriv/spec/counts.md`](../../kriv/spec/counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. |
+| [`kriv/spec/reference-tokens.json`](../../kriv/spec/reference-tokens.json) | Measured tokenizer counts for the reference; update with `reference.md`. |
+| [`kriv/spec/repairs/`](../../kriv/spec/repairs/README.md) | Repair fixtures: `broken/`, `fixed/`, and exact `error.json` data. |
+| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks: counts ledger, repairs README table, links, anchors, reachability, and agent routes. |
+| [`kriv/compiler/tools/gen_tables.mjs`](../../kriv/compiler/tools/gen_tables.mjs) | Writes `catalog.rs`, `stdlib.rs`, `no-fix.md`, and `counts.md` from the spec sources, fixtures, and task sets. |
+| [`kriv/compiler/src/lexer.rs`](../../kriv/compiler/src/lexer.rs) | Tokens, keywords, and lex errors. |
+| [`kriv/compiler/src/ast.rs`](../../kriv/compiler/src/ast.rs) | Syntax tree, types, and the error and edit data shapes. |
+| [`kriv/compiler/src/parser.rs`](../../kriv/compiler/src/parser.rs) | Recursive-descent parser, syntax errors, and parser recovery. |
+| [`kriv/compiler/src/diagnostics.rs`](../../kriv/compiler/src/diagnostics.rs) | Error construction from catalog templates and fix edits. |
+| [`kriv/compiler/src/loader.rs`](../../kriv/compiler/src/loader.rs) | Module loading: imports, files, and import cycle and duplicate errors. |
+| [`kriv/compiler/src/checker/`](../../kriv/compiler/src/checker/) | Name, type, call, condition, statement, and needs checks: `types.rs`, `exprs.rs`, `calls.rs`, `cond.rs`, `stmts.rs`, `needs.rs`, `decls.rs`; shared state in `mod.rs`, `model.rs`, `context.rs`. |
+| [`kriv/compiler/src/fixer.rs`](../../kriv/compiler/src/fixer.rs) | Applies one-patch edits from errors to source files, across files when needed. |
+| [`kriv/compiler/src/formatter.rs`](../../kriv/compiler/src/formatter.rs) | Canonical formatter: one layout, no line wrap. |
+| [`kriv/compiler/src/codegen.rs`](../../kriv/compiler/src/codegen.rs) | Emits C11 that links the runtime static library. |
+| [`kriv/compiler/src/driver.rs`](../../kriv/compiler/src/driver.rs) | Commands `check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; calls the C compiler. |
+| [`kriv/compiler/src/catalog.rs`](../../kriv/compiler/src/catalog.rs) | Generated error catalog tables (never edit by hand). |
+| [`kriv/compiler/src/stdlib.rs`](../../kriv/compiler/src/stdlib.rs) | Generated stdlib tables (never edit by hand). |
+| [`kriv/compiler/tests/`](../../kriv/compiler/tests/) | Integration tests: `m2.rs` repairs, sample, spec command, formatter; `m3.rs` world and fakes; `m4.rs` fix and no-fix classes. |
+| [`kriv/runtime/src/world.rs`](../../kriv/runtime/src/world.rs) | World capability ABI; real providers for run and build, fake providers for test. |
+| [`kriv/runtime/src/world_real.rs`](../../kriv/runtime/src/world_real.rs) | Real world providers for `kriv run` and `kriv build`. |
+| [`kriv/runtime/src/world_fake.rs`](../../kriv/runtime/src/world_fake.rs) | Deterministic fake world providers for `kriv test`. |
+| [`kriv/runtime/src/test.rs`](../../kriv/runtime/src/test.rs) | Test harness: expectations, pass and error results, and reporting. |
+| [`kriv/runtime/src/runtime.rs`](../../kriv/runtime/src/runtime.rs) | Runtime state, failures, handlers, and stack frames. |
+| [`kriv/runtime/src/`](../../kriv/runtime/src/) other modules | Values, collections, strings, JSON, equality, escaping, rendering, and RNG. |
+| [`kriv/examples/`](../../kriv/examples/) | Sample programs: `sample/`, its broken copy, and `world/`. |
+| [`bench/cli.ts`](../../bench/cli.ts) | Commands: `list`, `validate`, `prepare`, `collect`, `run`, and `report`. |
+| [`bench/harness/tasks.ts`](../../bench/harness/tasks.ts), [`types.ts`](../../bench/harness/types.ts) | Task loading and shared types. |
+| [`bench/harness/checker.ts`](../../bench/harness/checker.ts) | Restores tests, compiles, runs tests, and formats feedback; batches TypeScript compile checks. |
+| [`bench/harness/classify.ts`](../../bench/harness/classify.ts) | Parses compiler and test output into error classes and round causes. |
+| [`bench/harness/rounds.ts`](../../bench/harness/rounds.ts) | Counts rounds and fix success from check logs. |
+| [`bench/harness/metrics.ts`](../../bench/harness/metrics.ts) | Computes metrics and class costs, and renders the Markdown report. |
+| [`bench/harness/workspace.ts`](../../bench/harness/workspace.ts) | Makes isolated task workspaces and `./check.sh`. |
+| [`bench/harness/validate.ts`](../../bench/harness/validate.ts) | Validates dev and held-out task sets for both languages. |
+| [`bench/harness/collect.ts`](../../bench/harness/collect.ts) | Final verification, run manifest, and report output. |
+| [`bench/harness/agent-openai.ts`](../../bench/harness/agent-openai.ts) | Hosted OpenAI-compatible agent driver and resume logic. |
+| [`bench/harness/check-entry.ts`](../../bench/harness/check-entry.ts) | Entry for workspace `./check.sh`. |
+| [`bench/harness/reporter.mjs`](../../bench/harness/reporter.mjs) | Custom `node --test` reporter. |
+| [`bench/harness/harness.test.ts`](../../bench/harness/harness.test.ts) | Harness unit tests. |
+| [`bench/reference/typescript.md`](../../bench/reference/typescript.md), [`kriv.md`](../../bench/reference/kriv.md) | Language references given to the benchmarked agent. |
+| [`bench/tasks/dev/`](../../bench/tasks/dev/), [`bench/tasks/heldout/`](../../bench/tasks/heldout/) | Dev and held-out task sets, TypeScript and Kriv versions. |
+| [`bench/results/`](../../bench/results/README.md) | Kept report pairs and the report catalogue. |
+| `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |
+| [`docs/`](../) | Stage plans, M1-M5 decisions and report, progress, development guide, and archived plans. |
+| [`docs/development/`](../development/README.md) | Workflow, checklists, and templates. |
+| [`docs/archive/plans/`](../archive/plans/README.md) | Archived finished, replaced, or rejected plans and their index. |
+| [`docs/progress/`](README.md) | Current state, stable context, dev results, patch plan, and log. |

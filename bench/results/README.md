@@ -4,6 +4,7 @@ This folder holds seven report pairs: the three M5 dev-set runs (TypeScript, Kri
 
 ## Conventions
 
+- Terms are defined in [GLOSSARY.md](../../GLOSSARY.md).
 - All seven runs use `hy4-flash` via the project hosted endpoint, `KRIV_BENCH_REASONING_EFFORT=none` (thinking off), concurrency 4, a fresh chat per task, and 4 fix rounds.
 - The revised held-out Kriv run, the `while` diagnostic run, and the error-detail run use the 54-signature reference (with `fake.missing_file`). The three M5 dev-set reports use the earlier 53-signature reference.
 - All manifests record `reasoningEffort` and `concurrency`, and the report headers show them. The two held-out, `while`, and error-detail manifests record `noFix: false` (`Fix patches | offered`); the no-fix report records `noFix: true` (`Fix patches | removed (no-fix run)`). The two earliest dev reports (TypeScript and Kriv) predate the `noFix` field and that row.
@@ -12,7 +13,7 @@ This folder holds seven report pairs: the three M5 dev-set runs (TypeScript, Kri
 
 ## Report pairs
 
-One-try is the main number: tasks that pass with 0 or 1 fix rounds. Full metrics, class costs, and analysis are in [docs/progress/dev-results.md](../../docs/progress/dev-results.md) and the report files.
+One-try is the main number. Full metrics, class costs, and analysis are in [docs/progress/dev-results.md](../../docs/progress/dev-results.md) and the report files.
 
 | Report pair | What it is | One-try | Outcome | Details |
 | --- | --- | ---: | --- | --- |

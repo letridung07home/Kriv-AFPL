@@ -1,6 +1,6 @@
 # Broken programs and their repairs
 
-Nineteen broken Kriv programs with one safe repair each. Fixtures 01-10 come from M1; fixtures 11-19 were added in M4 so that every `fix` class in the catalog has at least one repair test, including duplicate capability, duplicate import, the six M4 fix classes, and a capability chain that spans two files. A fixture is a directory:
+Broken Kriv programs with one safe repair each; [counts.md](../counts.md) has the current count. Fixtures 01-10 come from M1; fixtures 11-19 were added in M4 so that every `fix` class in the catalog has at least one repair test, including duplicate capability, duplicate import, the six M4 fix classes, and a capability chain that spans two files. A fixture is a directory:
 
 ```
 NN-name/
@@ -35,4 +35,4 @@ NN-name/
 
 `node kriv/spec/verify.mjs` checks every fixture: the code is a `fix` class in the catalog, `message` matches the catalog template for that code, `found` starts at `line:column` in the broken file, every edit matches its exact `old` text at its place, the patched files equal `fixed/`, and `needed` appears in `fixed/`. It also checks that every `fix` class has at least one fixture.
 
-Since M2 the repair runner in `kriv/compiler/tests/m2.rs` compiles each `broken/` program, compares the emitted error object with `error.json`, applies the patch with `kriv fix`, and checks that the error is gone, no new one appears, and the files equal `fixed/`. The `fix` class count and the visible no-fix list are covered by [../no-fix.md](../no-fix.md) and `kriv/compiler/tests/m4.rs`.
+Since M2 the repair runner in `kriv/compiler/tests/m2.rs` compiles each `broken/` program, compares the emitted error object with `error.json`, applies the patch with `kriv fix`, and checks that the error is gone, no new one appears, and the files equal `fixed/`. The current counts and the visible no-fix list are covered by [../counts.md](../counts.md), [../no-fix.md](../no-fix.md), and `kriv/compiler/tests/m4.rs`.
