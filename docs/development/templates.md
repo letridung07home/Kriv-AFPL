@@ -13,7 +13,7 @@ Add a new entry at the top of [progress-log.md](../progress/progress-log.md), un
 - **Done:** <files, code, tests, docs, and reports added or changed>
 - **Checks:** <commands and results>
 - **Dev run at the fixed setting:** <one-try, final pass, first draft, mean rounds, target class result, new failures and recoveries; if blocked, say why and give the exact command> (omit if no run)
-- **Decision:** <keep, reject, or docs-only; held-out status; caveats>
+- **Decision:** <keep, reject, or docs-only; held-out v2 status; caveats>
 - **Next:** <the next target or action>
 ```
 
@@ -31,7 +31,7 @@ After the table, add a short analysis:
 - List every new failure and every recovered task.
 - State the reference version difference and first-draft variance when they matter.
 - State the keep or reject decision and the reason.
-- If rejected, name the pushed `experiment/` branch and commit that hold the record.
+- If rejected, say that the code was reverted; if rejected code stays on a pushed `experiment/` branch, name the branch and commit.
 
 ## Diagnostic experiment row
 
@@ -46,7 +46,7 @@ After the table, add a short analysis:
 - Compare the target cascade count and cost with the baseline.
 - Say how often the new error appeared and whether it cleared after one edit.
 - List new failures and recovered tasks.
-- State the decision. A diagnostic is not a fix class; say whether held-out was skipped.
+- State the decision. A diagnostic is not a fix class; say whether held-out v2 was skipped.
 
 ## Non-fix experiment row
 
@@ -60,7 +60,7 @@ After the table, add a short analysis:
 
 - Compare one-try, final pass, first draft, mean rounds, and class costs with the previous run.
 - List every new failure and every recovered task.
-- State whether held-out was skipped or run once to confirm the gain.
+- State whether held-out v2 was skipped or run once to confirm the gain.
 - State the keep or reject decision and the reason. For a rejected non-fix change, name the code revert and the `experiment/` branch if pushed.
 
 ## Benchmark naming
@@ -68,13 +68,11 @@ After the table, add a short analysis:
 Use a name that says what changed, and put the report in the folder for its stage and phase. Keep the report file name and the work directory name the same; do not rename a report when a stage closes. Put `dev`, `heldout`, or `heldout-v2` in the run ID.
 
 - Report folder: the folder for the run's stage and phase under `bench/results/`; see [Folder layout](../../bench/results/README.md#folder-layout). For example, `bench/results/m6/phase1/arrow-as-hy4-flash-nothinking` for a phase, or `bench/results/m5/baseline-kriv-hy4-flash-nothinking` for a stage without phases.
-- Report file name: `<class-or-change>-hy4-flash-nothinking`, with a `.md` and a `.json` file.
-- Work directory: `bench/runs/<class-or-change>-hy4-flash-nothinking` (raw runs stay ungrouped under `bench/runs/`).
-- Dev run ID: `kriv-dev-<name>` or `typescript-dev-<name>`.
-- Held-out run ID: `kriv-heldout-<name>` or `typescript-heldout-<name>`.
-- Held-out v2 run ID: `kriv-heldout-v2-<name>` or `typescript-heldout-v2-<name>`.
+- Report file name: `<name>-hy4-flash-nothinking`, with a `.md` and a `.json` file. Include the language or suite when the change name alone is not clear (for example `repeat1-kriv-hy4-flash-nothinking`); the locked M6 Phase 0 names are in [context.md](../progress/context.md#benchmark-setting).
+- Work directory: `bench/runs/<report-name>` (raw runs stay ungrouped under `bench/runs/`).
+- Run IDs: `<language>-dev-<name>`, `<language>-heldout-<name>`, or `<language>-heldout-v2-<name>`, where `<language>` is `kriv` or `typescript` (for example `kriv-dev-repeat1-hy4-flash-nothinking`).
 
-Run held-out or held-out v2 once per language after dev improves.
+Run held-out v2 once per language after dev improves; the older held-out set stays as history.
 
 ## Patch-plan entry
 
@@ -147,11 +145,11 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Notes
 
-- <Follow-up, held-out status, or related PRs left unchanged>
+- <Follow-up, held-out v2 status, or related PRs left unchanged>
 ```
 
 ## Close-out text
 
 ```text
-Merged into main. Updated docs/progress/README.md, dev-results.md, patch-plan.md, and progress-log.md. Next target: <next target or action>. Held-out: <not run / run once with result>.
+Merged into main. Updated docs/progress/README.md, dev-results.md, patch-plan.md, and progress-log.md. Next target: <next target or action>. Held-out v2: <not run / run once per language with result>.
 ```

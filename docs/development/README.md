@@ -31,8 +31,8 @@ Each fact has one owner. Link to the owner instead of copying it.
 | Agent entry point, change routes, and reading order | [AGENTS.md](../../AGENTS.md) |
 | Change routes, check steps, required checks, and generated table sources | [routes.mjs](routes.mjs) |
 | Domain terms | [GLOSSARY.md](../../GLOSSARY.md) |
-| Spec checks CI (every push and PR) | [.github/workflows/spec.yml](../../.github/workflows/spec.yml) |
-| Rust and harness CI (code paths) | [.github/workflows/ci.yml](../../.github/workflows/ci.yml) |
+| Spec checks CI (pushes to `main` and PRs) | [.github/workflows/spec.yml](../../.github/workflows/spec.yml) |
+| Rust and harness CI (code paths on pushes to `main` and PRs) | [.github/workflows/ci.yml](../../.github/workflows/ci.yml) |
 | How to do a work block | This folder: [workflow.md](workflow.md), [checklists.md](checklists.md), [templates.md](templates.md) |
 | Current state and next step | [docs/progress/README.md](../progress/README.md) |
 | Active plan and experiment history | [docs/progress/patch-plan.md](../progress/patch-plan.md), [docs/progress/dev-results.md](../progress/dev-results.md) |
@@ -47,7 +47,7 @@ Each fact has one owner. Link to the owner instead of copying it.
 What the repo setup gives an AI agent:
 
 - **Entry point:** [AGENTS.md](../../AGENTS.md) routes an agent by change type, links the owner docs for each route, and points to the [glossary](../../GLOSSARY.md) and the code map. The route table and the checklist matrix are generated from [routes.mjs](routes.mjs).
-- **Automatic enforcement:** [spec.yml](../../.github/workflows/spec.yml) runs [kriv/spec/verify.mjs](../../kriv/spec/verify.mjs) on every push and PR. [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on changes to `kriv/`, `bench/`, `check.mjs`, `docs/development/routes.mjs`, and workflows, so CI exercises the same full command an agent runs.
+- **Automatic enforcement:** [spec.yml](../../.github/workflows/spec.yml) runs [kriv/spec/verify.mjs](../../kriv/spec/verify.mjs) on pushes to `main` and pull requests. [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on pushes to `main` and pull requests that change `kriv/`, `bench/`, `check.mjs`, `docs/development/routes.mjs`, or workflows, so CI exercises the same full command an agent runs.
 - **Drift feedback:** `verify.mjs` checks the generated counts ledger against the spec sources, fixtures, and task sets; that `bench/reference/kriv.md` matches the spec reference and stdlib; that living docs link to the ledger and do not copy spec counts; the repairs README table against the fixtures; every repo doc link and anchor; that every doc is reachable from README or AGENTS; and that the generated AGENTS.md route table and checklist matrix match [routes.mjs](routes.mjs) and that every checklist section heading matches its route, so stale or orphaned docs fail early. `gen_tables.mjs` and `verify.mjs` share one spec-source parser, repair-fixture validator, and ledger calculation in `kriv/spec/spec_sources.mjs`, and the compiler tests read the generated tables and ledger instead of parsing `errors.md` and `stdlib.md`.
 - **One local check command:** `node check.mjs` checks the required tools, then runs every required repo check in order and stops at the first failure; `node check.mjs <route>` runs only the checks for one route. Steps and check sets come from [routes.mjs](routes.mjs). It installs benchmark dependencies in `bench/` when they are missing. Prerequisites are in [context.md](../progress/context.md#commands).
 - **Blocked handoff:** when a tool, an API key, or another prerequisite is missing, the agent runs the checks it can (or sees `node check.mjs` stop at the missing tool), records what could not run, and gives the exact command. See [workflow.md](workflow.md#4-run-and-judge-the-dev-set).

@@ -48,7 +48,7 @@ Kriv shared round cost per repeat:
 | `KRV-E101` | 1.6 | 1.7 | 2.2 | 1.8 | 1.6–2.2 |
 | `KRV-E317` | 0.8 | 1.9 | 0.6 | 1.1 | 0.6–1.9 |
 
-`KRV-E332` costs 1.0 in each repeat (mean 1.0). Every other class outside the table has a mean below 0.7; `KRV-R003` appears only in repeat 2 (2.0). Class costs move between repeats: `KRV-E007` varies by 2.8 points, `KRV-E324` by 5.5 points, and `KRV-T001` by 4.0 points. Six classes are in the top eight in every repeat: `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, and `KRV-E313`. The classes at or above cost 2.0 in the repeat mean are `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, `KRV-T001`, and `KRV-E313`; these match the Phase 1 targets.
+`KRV-E332` costs 1.0 in each repeat (mean 1.0). Every other class outside the table has a mean below 0.7; `KRV-R003` appears only in repeat 2 (2.0). Class costs move between repeats: `KRV-E007` varies by 2.8 points, `KRV-E324` by 5.5 points, and `KRV-T001` by 4.0 points. Six classes are in the top eight in every repeat: `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, and `KRV-E313`. The no-fix compile classes at or above cost 2.0 in the repeat mean are `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, and `KRV-E313`; these meet the target rule in [context.md](context.md#rules-for-new-fixes). `KRV-T001` is the top test-failure class.
 
 ## Held-out v2
 
@@ -145,7 +145,7 @@ Compared with `while-diagnostic-hy4-flash-nothinking`:
 
 ## Held-out reference
 
-The older 25-task held-out set stays as history after M6 Phase 0. It is run once after dev improves; do not use it to choose a fix.
+The older held-out set stays as history after M6 Phase 0. Held-out v2 is the confirmation set (see [context.md](context.md#benchmark-setting)); do not use the older set to choose a fix.
 
 | Run | One-try | Final pass | First draft | Mean fix rounds | Report |
 | --- | ---: | ---: | ---: | ---: | --- |
