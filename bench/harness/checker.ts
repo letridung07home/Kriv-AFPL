@@ -414,10 +414,151 @@ function workspaceNoFix(workspaceDir: string): boolean {
   }
 }
 
+const TSC_FLAGS = [
+  "--noEmit",
+  "--pretty",
+  "false",
+  "--strict",
+  "--target",
+  "ES2022",
+  "--module",
+  "NodeNext",
+  "--moduleResolution",
+  "NodeNext",
+  "--allowImportingTsExtensions",
+  "--erasableSyntaxOnly",
+  "--verbatimModuleSyntax",
+  "--skipLibCheck",
+  "--types",
+  "node",
+];
+
+function typeScriptFiles(workspaceDir: string): { srcRel: string[]; testRel: string[] } {
+  const srcRel = listFiles(path.join(workspaceDir, "src"))
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => toPosix(path.relative(workspaceDir, f)));
+  const testRel = listFiles(path.join(workspaceDir, "tests"))
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => toPosix(path.relative(workspaceDir, f)));
+  return { srcRel, testRel };
+}
+
+function tscArgs(root: string, files: string[]): string[] {
+  return [
+    path.join(root, "node_modules", "typescript", "bin", "tsc"),
+    ...TSC_FLAGS,
+    ...files,
+  ];
+}
+
+function compileTypeScriptResult(proc: ProcessResult): CompileResult {
+  const raw = `${proc.stdout}\n${proc.stderr}`.trim();
+  let errors = parseTscOutput(raw);
+  if (proc.timedOut) {
+    errors = [
+      {
+        code: "TSC-TIMEOUT",
+        file: "<compiler>",
+        line: 0,
+        column: 0,
+        message: "Type check did not finish within 25 seconds.",
+        fixState: "no-fix",
+      },
+    ];
+  } else if (proc.code !== 0 && errors.length === 0) {
+    errors = [
+      {
+        code: "TSC-ERROR",
+        file: "<compiler>",
+        line: 0,
+        column: 0,
+        message: trimText(raw, 500) || `tsc exited with code ${proc.code}`,
+        fixState: "no-fix",
+      },
+    ];
+  }
+  return {
+    ok: proc.code === 0 && !proc.timedOut && errors.length === 0,
+    errors,
+    rawOutput: raw,
+    durationMs: proc.durationMs,
+  };
+}
+
+async function compileTypeScriptWorkspace(
+  root: string,
+  workspaceDir: string,
+  srcRel: string[],
+  testRel: string[],
+): Promise<CompileResult> {
+  const proc = await runProcess(process.execPath, tscArgs(root, [...srcRel, ...testRel]), {
+    cwd: workspaceDir,
+    timeoutMs: 25000,
+  });
+  return compileTypeScriptResult(proc);
+}
+
+// Type-check several prepared workspaces with one tsc process. If the batch
+// reports any problem, rerun the normal isolated check for every workspace so
+// each task still gets the exact same diagnostics and timeout.
+export async function precompileTypeScriptWorkspaces(
+  workspaceDirs: string[],
+  root: string,
+): Promise<Map<string, CompileResult>> {
+  const results = new Map<string, CompileResult>();
+  const entries = workspaceDirs
+    .map((workspaceDir) => ({ workspaceDir, ...typeScriptFiles(workspaceDir) }))
+    .filter((entry) => entry.srcRel.length > 0);
+  if (entries.length === 0) return results;
+  if (entries.length === 1) {
+    const entry = entries[0];
+    results.set(
+      entry.workspaceDir,
+      await compileTypeScriptWorkspace(root, entry.workspaceDir, entry.srcRel, entry.testRel),
+    );
+    return results;
+  }
+
+  const rootNames = entries.flatMap((entry) =>
+    [...entry.srcRel, ...entry.testRel].map((rel) => path.join(entry.workspaceDir, rel)),
+  );
+  const proc = await runProcess(process.execPath, tscArgs(root, rootNames), {
+    cwd: root,
+    timeoutMs: 60000,
+  });
+  const raw = `${proc.stdout}\n${proc.stderr}`.trim();
+  if (proc.code === 0 && !proc.timedOut && raw.length === 0) {
+    for (const entry of entries) {
+      results.set(entry.workspaceDir, {
+        ok: true,
+        errors: [],
+        rawOutput: "",
+        durationMs: proc.durationMs,
+      });
+    }
+    return results;
+  }
+
+  for (const entry of entries) {
+    results.set(
+      entry.workspaceDir,
+      await compileTypeScriptWorkspace(root, entry.workspaceDir, entry.srcRel, entry.testRel),
+    );
+  }
+  return results;
+}
+
+export interface ExecuteCheckOptions {
+  benchRoot?: string;
+  checkNumber?: number;
+  noFix?: boolean;
+  compiled?: CompileResult;
+}
+
 export async function executeCheck(
   task: Task,
   workspaceDir: string,
-  options: { benchRoot?: string; checkNumber?: number; noFix?: boolean } = {},
+  options: ExecuteCheckOptions = {},
 ): Promise<ExecutedCheck> {
   const root = options.benchRoot ?? benchRoot();
   const checkNumber = options.checkNumber ?? 0;
@@ -437,13 +578,7 @@ export async function executeCheck(
     );
   }
 
-  const srcDir = path.join(workspaceDir, "src");
-  const srcRel = listFiles(srcDir)
-    .filter((f) => f.endsWith(".ts"))
-    .map((f) => toPosix(path.relative(workspaceDir, f)));
-  const testRel = listFiles(path.join(workspaceDir, "tests"))
-    .filter((f) => f.endsWith(".ts"))
-    .map((f) => toPosix(path.relative(workspaceDir, f)));
+  const { srcRel, testRel } = typeScriptFiles(workspaceDir);
 
   let compile: CompileResult;
   if (srcRel.length === 0) {
@@ -462,64 +597,10 @@ export async function executeCheck(
       rawOutput: "No TypeScript source files found under src/.",
       durationMs: 0,
     };
+  } else if (options.compiled) {
+    compile = options.compiled;
   } else {
-    const tscBin = path.join(root, "node_modules", "typescript", "bin", "tsc");
-    const tscArgs = [
-      tscBin,
-      "--noEmit",
-      "--pretty",
-      "false",
-      "--strict",
-      "--target",
-      "ES2022",
-      "--module",
-      "NodeNext",
-      "--moduleResolution",
-      "NodeNext",
-      "--allowImportingTsExtensions",
-      "--erasableSyntaxOnly",
-      "--verbatimModuleSyntax",
-      "--skipLibCheck",
-      "--types",
-      "node",
-      ...srcRel,
-      ...testRel,
-    ];
-    const proc = await runProcess(process.execPath, tscArgs, {
-      cwd: workspaceDir,
-      timeoutMs: 25000,
-    });
-    const raw = `${proc.stdout}\n${proc.stderr}`.trim();
-    let errors = parseTscOutput(raw);
-    if (proc.timedOut) {
-      errors = [
-        {
-          code: "TSC-TIMEOUT",
-          file: "<compiler>",
-          line: 0,
-          column: 0,
-          message: "Type check did not finish within 25 seconds.",
-          fixState: "no-fix",
-        },
-      ];
-    } else if (proc.code !== 0 && errors.length === 0) {
-      errors = [
-        {
-          code: "TSC-ERROR",
-          file: "<compiler>",
-          line: 0,
-          column: 0,
-          message: trimText(raw, 500) || `tsc exited with code ${proc.code}`,
-          fixState: "no-fix",
-        },
-      ];
-    }
-    compile = {
-      ok: proc.code === 0 && !proc.timedOut && errors.length === 0,
-      errors,
-      rawOutput: raw,
-      durationMs: proc.durationMs,
-    };
+    compile = await compileTypeScriptWorkspace(root, workspaceDir, srcRel, testRel);
   }
 
   const tests: TestsResult = {

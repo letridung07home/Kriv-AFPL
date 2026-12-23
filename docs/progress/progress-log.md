@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-23 — Cut task-validation time without fewer checks
+
+- **Goal:** cut CI time without weakening checks, starting with the slow TypeScript task validation.
+- **Done:** `bench/harness/checker.ts` now batches the strict `tsc` check for all prepared TypeScript workspaces and falls back to the existing isolated 25s check for every workspace if the batch reports any problem. `bench/harness/validate.ts` keeps all three compile passes (starter, first reference, second reference) and all three test runs, and runs test checks with up to 4 workers. Kriv validation and output are unchanged. CI still runs `node check.mjs`, so no workflow edit was needed.
+- **Checks:** `npm test` passed 21/21; `npm run typecheck` passed; all four validation suites passed 25/25; a copy test with a broken reference and broken starter still reported `TS2322` through the isolated fallback; clean `node check.mjs` passed all 11 checks in 160.5s (2m40s), down from 238.6s (3m59s) before. TypeScript validation: dev 17.9s vs 82.6s, held-out 15.5s vs 78.3s (later full run 20.3s and 16.3s). GitHub CI was not re-run from this branch.
+- **Decision:** keep batched TypeScript compile with isolated fallback and bounded test concurrency; leave `.github/workflows/ci.yml` unchanged because it already gets the faster path through `node check.mjs`.
+- **Next:** unchanged: reassess E319 (`KRV-E345`) or inspect the remaining top classes; run the 25 dev tasks after each fix.
+
 ## 2026-12-22 — Fix CI checkout for pull requests
 
 - **Goal:** make the new CI workflows run on PR #19. Both failed at the checkout step because `actions/checkout@v4` could not fetch the PR merge ref.
