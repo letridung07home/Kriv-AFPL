@@ -44,13 +44,14 @@ Domain terms such as fix round, one-try rate, dev set, and held-out set are defi
 
 ## Commands
 
-Needed tools: Node.js 24 or newer, `git`, Rust (`cargo`, `rustc`), `npm`, and a C compiler (`cc`; set `KRIV_CC` to use another C compiler). From the repo root, run every required repo check with one command:
+Needed tools: Node.js 24 or newer, `git`, Rust (`cargo`, `rustc`), `npm`, and a C compiler (`cc`; set `KRIV_CC` to use another C compiler). From the repo root, run every required repo check with one command, or the checks for one change route with `node check.mjs <route>`:
 
 ```bash
 node check.mjs
+node check.mjs <route>
 ```
 
-It checks the required tools first, then runs in order and stops at the first failure: `git diff HEAD --check`, `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`, the release build, `node kriv/spec/verify.mjs`, `npm ci` in `bench/` when dependencies are missing, `npm test`, `npm run typecheck`, and `validate` for the dev and held-out sets in TypeScript and Kriv. It does not run the hosted-model benchmarks.
+It checks the required tools for the selected steps, then runs them in order and stops at the first failure. The route names are in [AGENTS.md](../../AGENTS.md#1-route-your-change); the step commands and each route's check set live in [docs/development/routes.mjs](../development/routes.mjs). It installs benchmark dependencies in `bench/` when they are missing and does not run the hosted-model benchmarks.
 
 Individual checks, from the repo root:
 
@@ -58,7 +59,10 @@ Individual checks, from the repo root:
 node kriv/spec/verify.mjs
 cargo test --workspace --manifest-path kriv/Cargo.toml
 node kriv/compiler/tools/gen_tables.mjs
+node docs/development/routes.mjs --write
 ```
+
+`node docs/development/routes.mjs --write` regenerates the route table in `AGENTS.md` and the check matrix in `docs/development/checklists.md` from [docs/development/routes.mjs](../development/routes.mjs).
 
 For a focused loop while editing, filter one Rust test by name: `cargo test --workspace --manifest-path kriv/Cargo.toml --offline <test-name>`. Run `node kriv/spec/verify.mjs` after doc changes.
 
@@ -95,9 +99,10 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`GLOSSARY.md`](../../GLOSSARY.md) | Domain terms: one definition per term for the project and benchmark. |
 | [`AGENTS.md`](../../AGENTS.md) | Agent entry point: route by change type, guardrails, and finish steps. |
 | [`README.md`](../../README.md) | Repo overview and links to the main owner docs. |
-| [`check.mjs`](../../check.mjs) | One local check command: tool check, whitespace check, Rust tests and release build, spec checks, harness tests and typecheck, and Kriv and TypeScript task validation. |
+| [`check.mjs`](../../check.mjs) | One local check command: `node check.mjs [route]` runs the full required set or one change route from [routes.mjs](../development/routes.mjs), checks the required tools, and stops at the first failure. |
+| [`docs/development/routes.mjs`](../development/routes.mjs) | Change route module: check step commands, route check sets, owner docs, guide links, and checklist sections; renders the generated route table in `AGENTS.md` and check matrix in `docs/development/checklists.md`. |
 | [`.github/workflows/spec.yml`](../../.github/workflows/spec.yml) | CI on every push and pull request: runs `node kriv/spec/verify.mjs`. |
-| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | CI on changes to `kriv/`, `bench/`, `check.mjs`, and workflows: runs `node check.mjs`. |
+| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | CI on changes to `kriv/`, `bench/`, `check.mjs`, `docs/development/routes.mjs`, and workflows: runs `node check.mjs`. |
 | [`kriv/spec/reference.md`](../../kriv/spec/reference.md) | Language reference given to the benchmarked agent; inside the token budget. |
 | [`kriv/spec/stdlib.md`](../../kriv/spec/stdlib.md) | Stdlib signatures and rules, one line each; source for the generated compiler table. |
 | [`kriv/spec/errors.md`](../../kriv/spec/errors.md) | Source of truth for every error code, state, message, and reason. |
@@ -106,8 +111,8 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`kriv/spec/counts.md`](../../kriv/spec/counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. |
 | [`kriv/spec/reference-tokens.json`](../../kriv/spec/reference-tokens.json) | Measured tokenizer counts for the reference; update with `reference.md`. |
 | [`kriv/spec/repairs/`](../../kriv/spec/repairs/README.md) | Repair fixtures: `broken/`, `fixed/`, and exact `error.json` data. |
-| [`kriv/spec/spec_sources.mjs`](../../kriv/spec/spec_sources.mjs) | Shared spec-source reader and ledger calculation for `gen_tables.mjs` and `verify.mjs`: parses the catalog and stdlib list, measures the reference, and lists the fixtures and task sets once. |
-| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs`: counts ledger, repairs README table, links, anchors, reachability, and agent routes. |
+| [`kriv/spec/spec_sources.mjs`](../../kriv/spec/spec_sources.mjs) | Shared spec-source reader and ledger calculation for `gen_tables.mjs` and `verify.mjs`: parses the catalog and stdlib list, measures the reference, validates the repair fixtures (shape, templates, patches, coverage, README table, numbering), and lists the task sets once. |
+| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs` and `docs/development/routes.mjs`: repair-fixture problems, counts ledger, links, anchors, reachability, and the generated route/check tables and checklist sections. |
 | [`kriv/compiler/tools/gen_tables.mjs`](../../kriv/compiler/tools/gen_tables.mjs) | Writes `catalog.rs`, `stdlib.rs`, `no-fix.md`, and `counts.md` from the shared spec-source reader and ledger. |
 | [`kriv/compiler/src/lexer.rs`](../../kriv/compiler/src/lexer.rs) | Tokens, keywords, and lex errors. |
 | [`kriv/compiler/src/ast.rs`](../../kriv/compiler/src/ast.rs) | Syntax tree, types, and the error and edit data shapes. |
@@ -147,6 +152,6 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`bench/results/`](../../bench/results/README.md) | Kept report pairs and the report catalogue. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |
 | [`docs/`](../) | Stage plans, M1-M5 decisions and report, progress, development guide, and archived plans. |
-| [`docs/development/`](../development/README.md) | Workflow, checklists, and templates. |
+| [`docs/development/`](../development/README.md) | Workflow, checklists, templates, and change routes (`routes.mjs`). |
 | [`docs/archive/plans/`](../archive/plans/README.md) | Archived finished, replaced, or rejected plans and their index. |
 | [`docs/progress/`](README.md) | Current state, stable context, dev results, patch plan, and log. |

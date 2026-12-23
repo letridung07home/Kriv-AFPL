@@ -55,4 +55,4 @@ cnt += '| Count | Value |\n| --- | --- |\n';
 for (const [label, value] of ledger) cnt += `| ${label} | ${value} |\n`;
 writeFileSync(path.join(SPEC, 'counts.md'), cnt);
 
-console.log('errors', counts.codes, 'stdlib', sources.signatures.length, 'fix', counts.fix, 'no-fix', counts.noFix, 'fixtures', sources.fixtures.length, 'dev', sources.tasks.dev, 'heldout', sources.tasks.heldout, 'ledger', 'kriv/spec/counts.md');
+console.log('errors', counts.codes, 'stdlib', sources.signatures.length, 'fix', counts.fix, 'no-fix', counts.noFix, 'fixtures', sources.repairs.dirs.length, 'dev', sources.tasks.dev, 'heldout', sources.tasks.heldout, 'ledger', 'kriv/spec/counts.md');

@@ -56,7 +56,7 @@ Use this order so generated files and counts stay correct:
 2. **Fix fixture (safe fix only).** Add a fixture `kriv/spec/repairs/NN-name/` with `broken/`, `fixed/`, and `error.json`; update [repairs/README.md](../../kriv/spec/repairs/README.md). `error.json` has one error and one patch that gives a clean check. A `no-fix` class gets no fixture.
 3. **Compiler and tests.** Add the parser, checker, or fixer code. Add focused tests in `kriv/compiler/tests/m4.rs` for error data, scope limits, and recovery. Check the exact error set so one unrelated error cannot slip in.
 4. **Counts and docs.** After a fixture or spec change, rerun `node kriv/compiler/tools/gen_tables.mjs` so [counts.md](../../kriv/spec/counts.md) and the generated tables stay current. Then run `node kriv/spec/verify.mjs`; fix every stale count, link, or anchor it reports. Use [checklists.md](checklists.md#counts-and-generated-files) for the fixture-table and test-count rules.
-5. **Local checks.** Run the smallest focused test while working. Before the dev run or PR, run `node check.mjs` from the repository root; it checks the required tools and runs every required repo check in order. The rows in [checklists.md](checklists.md#when-to-run-which-check) list the checks for each change type.
+5. **Local checks.** Run the smallest focused test while working. While editing, run `node check.mjs <route>` for your change route. Before the dev run or PR, run `node check.mjs` from the repository root; it checks the required tools and runs every required repo check in order. Route names and check sets are in [routes.mjs](routes.mjs); the generated table in [checklists.md](checklists.md#when-to-run-which-check) lists the checks for each route.
 
 ## 4. Run and judge the dev set
 
