@@ -1,17 +1,29 @@
 #!/usr/bin/env node
 // M1 spec checks. Run from anywhere: node kriv/spec/verify.mjs
-// No dependencies. Checks the reference budget, keyword list, error catalog,
+// No npm dependencies; spec parsing and the counts ledger come from
+// spec_sources.mjs. Checks the reference budget, keyword list, error catalog,
 // stdlib list, M0 error-class coverage, the broken/repair fixtures and their
 // README table, the generated no-fix list, the generated counts ledger, doc
 // links and anchors, doc reachability, and the AGENTS.md route table.
 
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readdirSync, statSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import {
+  CHARS_PER_TOKEN,
+  TOKEN_BUDGET,
+  buildLedger,
+  formatInt,
+  loadSpecSources,
+  readText,
+  splitTableRow,
+} from "./spec_sources.mjs";
 
 const HERE = import.meta.dirname;
 const LANG = path.resolve(HERE, "..");
 const ROOT = path.resolve(LANG, "..");
+// Missing fixture or task directories stay check failures, not import errors.
+const SOURCES = loadSpecSources(LANG, { allowMissingDirs: true });
 const failures = [];
 const checks = [];
 
@@ -28,20 +40,6 @@ function check(name, fn) {
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);
-}
-
-function readText(p) {
-  return readFileSync(p, "utf8").replace(/\r\n/g, "\n");
-}
-
-// Split one markdown table row into trimmed cells. `\|` is a literal pipe
-// inside a cell, not a column divider.
-function splitTableRow(line) {
-  return line
-    .replaceAll("\\|", "\u0000")
-    .split("|")
-    .slice(1, -1)
-    .map((c) => c.trim().replaceAll("\u0000", "|"));
 }
 
 function badTableRows(text, expectedCells) {
@@ -72,27 +70,23 @@ function listFilesRel(dir) {
 // 1. Reference token budget
 // ---------------------------------------------------------------------------
 
-const REFERENCE = readText(path.join(HERE, "reference.md"));
+const REFERENCE = SOURCES.reference.text;
+const estimatedTokens = SOURCES.reference.estimatedTokens;
+const REFERENCE_WORDS = SOURCES.reference.words;
 
-// Deterministic, dependency-free approximation used as the CI gate. It is
+// Deterministic approximation used as the CI gate, from spec_sources.mjs. It is
 // slightly conservative on English + code prose: ceil(chars / 3.4) is about
 // 4% above the cl100k_base count on kriv/spec/reference.md. The measured
 // cl100k_base and o200k_base counts are in reference-tokens.json; the counts
 // ledger check reads and validates them below. Re-measure with a real
 // tokenizer whenever reference.md changes.
-const TOKEN_BUDGET = 2000;
-const CHARS_PER_TOKEN = 3.4;
-const estimatedTokens = Math.ceil(REFERENCE.length / CHARS_PER_TOKEN);
-const REFERENCE_WORDS = REFERENCE.split(/\s+/).filter(Boolean).length;
-
-const formatInt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 check("reference budget: estimated tokens <= 2000", () => {
   assert(
     estimatedTokens <= TOKEN_BUDGET,
     `estimated ${estimatedTokens} tokens (${REFERENCE.length} chars / ${CHARS_PER_TOKEN}) exceeds ${TOKEN_BUDGET}`,
   );
-  return `${estimatedTokens} tokens (chars/3.4), ${REFERENCE.length} chars`;
+  return `${estimatedTokens} tokens (chars/${CHARS_PER_TOKEN}), ${REFERENCE.length} chars`;
 });
 
 check("reference budget: <= 1500 words", () => {
@@ -127,30 +121,11 @@ check("keywords: single list, exact set, no duplicates", () => {
 // 3. Error catalog
 // ---------------------------------------------------------------------------
 
-const ERRORS_TEXT = readText(path.join(HERE, "errors.md"));
+const ERRORS_TEXT = SOURCES.errorsText;
 const CODE_RE = /KRV-[ERT]\d{3}/g;
-
-const catalog = new Map();
-const catalogProblems = [];
-for (const line of ERRORS_TEXT.split("\n")) {
-  const m = line.match(/^\|\s*(KRV-[ERT]\d{3})\s*\|/);
-  if (!m) continue;
-  const code = m[1];
-  if (catalog.has(code)) catalogProblems.push(`duplicate catalog definition for ${code}`);
-  const cells = splitTableRow(line);
-  if (cells.length !== 5) {
-    catalogProblems.push(`${code}: expected 5 table cells, got ${cells.length}`);
-    continue;
-  }
-  const rawState = cells[3];
-  const rule = cells[4];
-  if (rawState !== "fix" && rawState !== "no-fix") {
-    catalogProblems.push(`${code}: bad state '${rawState}'`);
-    continue;
-  }
-  if (rule.length === 0) catalogProblems.push(`${code}: empty fix rule or reason`);
-  catalog.set(code, { code, state: rawState, rule, message: cells[1], needed: cells[2] });
-}
+const catalog = SOURCES.catalog;
+const catalogProblems = SOURCES.catalogProblems;
+const catalogCounts = SOURCES.counts;
 
 check("error catalog: one definition per code, no unknown codes", () => {
   assert(catalogProblems.length === 0, catalogProblems.join("; "));
@@ -161,18 +136,14 @@ check("error catalog: one definition per code, no unknown codes", () => {
   assert(tableDefs === catalog.size, `${tableDefs} table definitions for ${catalog.size} codes`);
   const badRows = badTableRows(ERRORS_TEXT, 5);
   assert(badRows.length === 0, `markdown table rows without 5 cells: ${badRows.join(" | ")}`);
-  const eCount = [...catalog.keys()].filter((c) => c.startsWith("KRV-E")).length;
-  const rCount = [...catalog.keys()].filter((c) => c.startsWith("KRV-R")).length;
-  const tCount = [...catalog.keys()].filter((c) => c.startsWith("KRV-T")).length;
+  const { compile: eCount, runtime: rCount, test: tCount } = catalogCounts;
   assert(eCount > 0 && rCount > 0 && tCount > 0, "catalog must define E, R and T codes");
   return `${catalog.size} codes (${eCount} compile, ${rCount} runtime, ${tCount} test)`;
 });
 
 check("error catalog: compile classes have fix or no-fix state", () => {
-  const compile = [...catalog.values()].filter((c) => c.code.startsWith("KRV-E"));
-  const fix = compile.filter((c) => c.state === "fix").length;
-  const noFix = compile.filter((c) => c.state === "no-fix").length;
-  assert(fix + noFix === compile.length, "unclassified compile code");
+  const { compile, fix, noFix } = catalogCounts;
+  assert(fix + noFix === compile, "unclassified compile code");
   return `${fix} fix, ${noFix} no-fix`;
 });
 
@@ -213,13 +184,12 @@ check("capabilities: reference order and catalog closed list agree", () => {
 // 4. Stdlib list
 // ---------------------------------------------------------------------------
 
-const STDLIB = readText(path.join(HERE, "stdlib.md"));
-const SIGNATURES = STDLIB.split("\n")
-  .map((line) => line.match(/^- `([^`]+)` — (.+)$/))
-  .filter((m) => m !== null)
-  .map((m) => ({ sig: m[1], rule: m[2] }));
+const STDLIB = SOURCES.stdlibText;
+const SIGNATURES = SOURCES.signatures;
+const stdlibProblems = SOURCES.stdlibProblems;
 
 check("stdlib: signature lines have unique names and rules", () => {
+  assert(stdlibProblems.length === 0, stdlibProblems.join("; "));
   assert(SIGNATURES.length >= 20, `only ${SIGNATURES.length} signature lines found`);
   const sigs = SIGNATURES.map((s) => s.sig);
   const dupes = sigs.filter((s, i) => sigs.indexOf(s) !== i);
@@ -295,12 +265,7 @@ check("m0-errors: table shape and summary counts match the rows", () => {
 // ---------------------------------------------------------------------------
 
 const REPAIRS_DIR = path.join(HERE, "repairs");
-
-function fixtureDirs() {
-  return readdirSync(REPAIRS_DIR)
-    .filter((d) => statSync(path.join(REPAIRS_DIR, d)).isDirectory())
-    .sort();
-}
+const FIXTURE_DIRS = SOURCES.fixtures;
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -344,7 +309,7 @@ function applyEdit(files, edit, label) {
 }
 
 check("repairs: fixtures are numbered 01..N in order", () => {
-  const dirs = fixtureDirs();
+  const dirs = FIXTURE_DIRS;
   assert(dirs.length > 0, "no repair fixtures found");
   dirs.forEach((d, i) => {
     const prefix = String(i + 1).padStart(2, "0");
@@ -354,7 +319,7 @@ check("repairs: fixtures are numbered 01..N in order", () => {
 });
 
 check("repairs: each fixture has a valid error and patch that gives fixed/", () => {
-  const dirs = fixtureDirs();
+  const dirs = FIXTURE_DIRS;
   const notes = [];
   const REQUIRED = ["code", "file", "line", "column", "state", "message", "found", "needed", "fix"];
   for (const name of dirs) {
@@ -375,7 +340,7 @@ check("repairs: each fixture has a valid error and patch that gives fixed/", () 
     assert(cat, `${name}: error code ${error.code} is not in the catalog`);
     assert(cat.state === "fix", `${name}: catalog state for ${error.code} is not fix`);
     assert(typeof error.message === "string" && error.message.length > 0, `${name}: empty message`);
-    const template = cat.message.replace(/^`(.*)`$/, "$1");
+    const template = cat.template;
     assert(
       messageMatchesTemplate(template, error.message),
       `${name}: message ${JSON.stringify(error.message)} does not match the ${error.code} template ${JSON.stringify(template)}`,
@@ -422,7 +387,7 @@ check("repairs: each fixture has a valid error and patch that gives fixed/", () 
 });
 
 check("repairs: every fix class has at least one fixture", () => {
-  const dirs = fixtureDirs();
+  const dirs = FIXTURE_DIRS;
   const covered = new Set();
   for (const name of dirs) {
     const error = JSON.parse(readText(path.join(REPAIRS_DIR, name, "error.json")));
@@ -448,7 +413,7 @@ check("repairs: README table lists every fixture with its code", () => {
     if (rows.has(m[1])) problems.push(`${m[1]} listed more than once`);
     rows.set(m[1], m[2]);
   }
-  const dirs = fixtureDirs();
+  const dirs = FIXTURE_DIRS;
   for (const name of dirs) {
     const code = JSON.parse(readText(path.join(REPAIRS_DIR, name, "error.json"))).code;
     if (!rows.has(name)) problems.push(`${name} missing from the table`);
@@ -488,7 +453,7 @@ check("no-fix list: generated doc matches the catalog with reasons", () => {
     }
     if (cells[2] !== c.rule) problems.push(`${c.code} reason differs from catalog`);
     const tpl = cells[1].replace(/^`(.*)`$/, "$1");
-    const catTpl = c.message.replace(/^`(.*)`$/, "$1").replaceAll("\\|", "|");
+    const catTpl = c.template;
     if (tpl !== catTpl) problems.push(`${c.code} message template differs from catalog`);
   }
   for (const code of rows.keys()) {
@@ -514,51 +479,6 @@ check("no-fix list: generated doc matches the catalog with reasons", () => {
 // 7. Counts ledger and docs: links, reachability, and the agent route
 // ---------------------------------------------------------------------------
 
-function taskCount(suite) {
-  const dir = path.join(ROOT, "bench", "tasks", suite);
-  return readdirSync(dir).filter((name) => statSync(path.join(dir, name)).isDirectory()).length;
-}
-
-function ledgerRows() {
-  let measurements;
-  try {
-    measurements = JSON.parse(readText(path.join(HERE, "reference-tokens.json")));
-  } catch (err) {
-    throw new Error(`reference-tokens.json: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  const measuredCl = measurements.cl100k_base;
-  const measuredO = measurements.o200k_base;
-  assert(
-    Number.isInteger(measuredCl) && measuredCl > 0,
-    "reference-tokens.json: cl100k_base must be a positive integer",
-  );
-  assert(
-    Number.isInteger(measuredO) && measuredO > 0,
-    "reference-tokens.json: o200k_base must be a positive integer",
-  );
-  const codes = [...catalog.values()];
-  const compile = codes.filter((c) => c.code.startsWith("KRV-E"));
-  const fix = compile.filter((c) => c.state === "fix");
-  const noFix = compile.filter((c) => c.state === "no-fix");
-  const fixShare = ((fix.length / compile.length) * 100).toFixed(1);
-  return [
-    ["Error codes", String(codes.length)],
-    ["Compile codes", `${compile.length} (${fix.length} \`fix\`, ${noFix.length} \`no-fix\` with reasons)`],
-    ["Runtime codes", String(codes.filter((c) => c.code.startsWith("KRV-R")).length)],
-    ["Test codes", String(codes.filter((c) => c.code.startsWith("KRV-T")).length)],
-    ["Fix share of compile codes", `${fix.length} of ${compile.length} (${fixShare}%)`],
-    ["Repair fixtures", String(fixtureDirs().length)],
-    ["Stdlib signatures", String(SIGNATURES.length)],
-    ["Reference characters", formatInt(REFERENCE.length)],
-    ["Reference words", formatInt(REFERENCE_WORDS)],
-    ["CI token gate", `\`ceil(chars / 3.4)\` = ${formatInt(estimatedTokens)} ≤ ${formatInt(TOKEN_BUDGET)} budget`],
-    ["Measured \`cl100k_base\` tokens", formatInt(measuredCl)],
-    ["Measured \`o200k_base\` tokens", formatInt(measuredO)],
-    ["Dev tasks", String(taskCount("dev"))],
-    ["Held-out tasks", String(taskCount("heldout"))],
-  ];
-}
-
 check("counts ledger: generated counts.md matches the live sources", () => {
   const countsText = readText(path.join(HERE, "counts.md"));
   assert(
@@ -579,7 +499,7 @@ check("counts ledger: generated counts.md matches the live sources", () => {
     if (rows.has(cells[0])) problems.push(`duplicate row: ${cells[0]}`);
     rows.set(cells[0], cells[1]);
   }
-  const expected = ledgerRows();
+  const expected = buildLedger(SOURCES);
   for (const [label, value] of expected) {
     if (!rows.has(label)) problems.push(`${label} missing`);
     else if (rows.get(label) !== value) problems.push(`${label}: ${JSON.stringify(rows.get(label))} != ${JSON.stringify(value)}`);
@@ -805,8 +725,7 @@ check("m2: kriv spec prints the reference and generated tables", () => {
   let codes = 0;
   let noFix = 0;
   for (const [code, row] of catalog) {
-    const template = row.message.replace(/^`(.*)`$/, "$1").replaceAll("\\|", "|");
-    const line = `- \`${code}\` ${row.state} — \`${template}\``;
+    const line = `- \`${code}\` ${row.state} — \`${row.template}\``;
     assert(out.includes(line), `kriv spec is missing error line: ${code}`);
     codes += 1;
     if (code.startsWith("KRV-E") && row.state === "no-fix") {

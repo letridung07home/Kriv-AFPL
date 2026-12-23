@@ -5,6 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use kriv::catalog::CATALOG;
+use kriv::stdlib::STDLIB;
+
 fn kriv() -> &'static str {
     env!("CARGO_BIN_EXE_kriv")
 }
@@ -75,6 +78,21 @@ fn base_name(p: &Path) -> String {
     p.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string()
 }
 
+/// Read a whole-number row from the generated counts ledger (spec/counts.md).
+fn ledger_count(label: &str) -> usize {
+    let text = fs::read_to_string(root().join("spec/counts.md")).expect("read spec/counts.md");
+    let prefix = format!("| {} |", label);
+    let line = text
+        .lines()
+        .find(|line| line.starts_with(&prefix))
+        .unwrap_or_else(|| panic!("spec/counts.md has no {:?} row", label));
+    line[prefix.len()..]
+        .trim_end_matches('|')
+        .trim()
+        .parse()
+        .unwrap_or_else(|_| panic!("spec/counts.md {:?} row is not a whole number: {:?}", label, line))
+}
+
 #[test]
 fn repairs_check_json_exact_and_fix_to_clean() {
     let repairs = root().join("spec/repairs");
@@ -84,7 +102,7 @@ fn repairs_check_json_exact_and_fix_to_clean() {
         .filter(|p| p.is_dir())
         .collect();
     dirs.sort();
-    assert_eq!(dirs.len(), 19, "expected 19 repair fixtures");
+    assert_eq!(dirs.len(), ledger_count("Repair fixtures"), "repair fixture count differs from spec/counts.md");
 
     for dir in dirs {
         let name = base_name(&dir);
@@ -207,41 +225,17 @@ fn spec_command_prints_reference_and_generated_tables() {
         "kriv spec must start with kriv/spec/reference.md"
     );
 
-    let stdlib = fs::read_to_string(root.join("spec/stdlib.md")).expect("stdlib");
-    let mut sig_count = 0;
-    for line in stdlib.lines() {
-        if line.starts_with("- `") {
-            sig_count += 1;
-            assert!(text.contains(line), "kriv spec is missing stdlib line: {}", line);
-        }
+    for (sig, rule) in STDLIB {
+        let line = format!("- `{}` — {}", sig, rule);
+        assert!(text.contains(&line), "kriv spec is missing stdlib line: {}", line);
     }
-    assert_eq!(sig_count, 54, "expected 54 stdlib signatures");
+    assert_eq!(STDLIB.len(), ledger_count("Stdlib signatures"), "stdlib line count differs from spec/counts.md");
 
-    let errors = fs::read_to_string(root.join("spec/errors.md")).expect("errors");
-    let mut code_count = 0;
-    for line in errors.lines() {
-        if !line.starts_with("| KRV-") {
-            continue;
-        }
-        let cells: Vec<String> = {
-            let replaced = line.replace("\\|", "\u{0}");
-            let parts: Vec<String> = replaced.split('|').map(|c| c.trim().replace('\u{0}', "|")).collect();
-            parts[1..parts.len() - 1].to_vec()
-        };
-        if cells.len() != 5 {
-            continue;
-        }
-        let code = cells[0].as_str();
-        let mut template = cells[1].as_str();
-        if template.starts_with('`') && template.ends_with('`') && template.len() >= 2 {
-            template = &template[1..template.len() - 1];
-        }
-        let state = cells[3].as_str();
-        code_count += 1;
-        let expected = format!("- `{}` {} — `{}`", code, state, template);
-        assert!(text.contains(&expected), "kriv spec is missing error line: {}", expected);
+    for m in CATALOG {
+        let line = format!("- `{}` {} — `{}`", m.code, m.state, m.template);
+        assert!(text.contains(&line), "kriv spec is missing error line: {}", line);
     }
-    assert_eq!(code_count, 88, "expected 88 error codes");
+    assert_eq!(CATALOG.len(), ledger_count("Error codes"), "error code count differs from spec/counts.md");
 }
 
 #[test]

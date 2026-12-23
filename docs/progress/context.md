@@ -106,8 +106,9 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`kriv/spec/counts.md`](../../kriv/spec/counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. |
 | [`kriv/spec/reference-tokens.json`](../../kriv/spec/reference-tokens.json) | Measured tokenizer counts for the reference; update with `reference.md`. |
 | [`kriv/spec/repairs/`](../../kriv/spec/repairs/README.md) | Repair fixtures: `broken/`, `fixed/`, and exact `error.json` data. |
-| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks: counts ledger, repairs README table, links, anchors, reachability, and agent routes. |
-| [`kriv/compiler/tools/gen_tables.mjs`](../../kriv/compiler/tools/gen_tables.mjs) | Writes `catalog.rs`, `stdlib.rs`, `no-fix.md`, and `counts.md` from the spec sources, fixtures, and task sets. |
+| [`kriv/spec/spec_sources.mjs`](../../kriv/spec/spec_sources.mjs) | Shared spec-source reader and ledger calculation for `gen_tables.mjs` and `verify.mjs`: parses the catalog and stdlib list, measures the reference, and lists the fixtures and task sets once. |
+| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs`: counts ledger, repairs README table, links, anchors, reachability, and agent routes. |
+| [`kriv/compiler/tools/gen_tables.mjs`](../../kriv/compiler/tools/gen_tables.mjs) | Writes `catalog.rs`, `stdlib.rs`, `no-fix.md`, and `counts.md` from the shared spec-source reader and ledger. |
 | [`kriv/compiler/src/lexer.rs`](../../kriv/compiler/src/lexer.rs) | Tokens, keywords, and lex errors. |
 | [`kriv/compiler/src/ast.rs`](../../kriv/compiler/src/ast.rs) | Syntax tree, types, and the error and edit data shapes. |
 | [`kriv/compiler/src/parser.rs`](../../kriv/compiler/src/parser.rs) | Recursive-descent parser, syntax errors, and parser recovery. |
@@ -120,7 +121,7 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`kriv/compiler/src/driver.rs`](../../kriv/compiler/src/driver.rs) | Commands `check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; calls the C compiler. |
 | [`kriv/compiler/src/catalog.rs`](../../kriv/compiler/src/catalog.rs) | Generated error catalog tables (never edit by hand). |
 | [`kriv/compiler/src/stdlib.rs`](../../kriv/compiler/src/stdlib.rs) | Generated stdlib tables (never edit by hand). |
-| [`kriv/compiler/tests/`](../../kriv/compiler/tests/) | Integration tests: `m2.rs` repairs, sample, spec command, formatter; `m3.rs` world and fakes; `m4.rs` fix and no-fix classes. |
+| [`kriv/compiler/tests/`](../../kriv/compiler/tests/) | Integration tests: `m2.rs` repairs, sample, spec command, formatter; `m3.rs` world and fakes; `m4.rs` fix and no-fix classes. Totals come from the generated tables and `kriv/spec/counts.md`. |
 | [`kriv/runtime/src/world.rs`](../../kriv/runtime/src/world.rs) | World capability ABI; real providers for run and build, fake providers for test. |
 | [`kriv/runtime/src/world_real.rs`](../../kriv/runtime/src/world_real.rs) | Real world providers for `kriv run` and `kriv build`. |
 | [`kriv/runtime/src/world_fake.rs`](../../kriv/runtime/src/world_fake.rs) | Deterministic fake world providers for `kriv test`. |
