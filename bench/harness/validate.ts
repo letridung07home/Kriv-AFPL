@@ -16,12 +16,12 @@ export interface ValidationResult {
   starterDurationMs: number;
 }
 
-const VALIDATION_WORKERS = Math.max(1, Math.min(4, os.availableParallelism()));
+const MAX_VALIDATION_WORKERS = Math.min(4, os.availableParallelism());
 
 async function runConcurrent<T>(items: T[], run: (item: T) => Promise<void>): Promise<void> {
   if (items.length === 0) return;
   let next = 0;
-  const workerCount = Math.max(1, Math.min(VALIDATION_WORKERS, items.length));
+  const workerCount = Math.min(MAX_VALIDATION_WORKERS, items.length);
   const worker = async (): Promise<void> => {
     for (;;) {
       const index = next;
