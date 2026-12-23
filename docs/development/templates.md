@@ -48,6 +48,21 @@ After the table, add a short analysis:
 - List new failures and recovered tasks.
 - State the decision. A diagnostic is not a fix class; say whether held-out was skipped.
 
+## Non-fix experiment row
+
+Add a row to the non-fix table in [dev-results.md](../progress/dev-results.md).
+
+```md
+| YYYY-MM-DD | <change and scope; say "no fix class"> | <one-try %> (<n>/25) | <final pass %> (<n>/25) | <first draft %> (<n>/25) | <mean rounds> | <top classes with cost> | <keep or reject> | <report path or "run pending"; class cost changes, new failures, recoveries> |
+```
+
+After the table, add a short analysis:
+
+- Compare one-try, final pass, first draft, mean rounds, and class costs with the previous run.
+- List every new failure and every recovered task.
+- State whether held-out was skipped or run once to confirm the gain.
+- State the keep or reject decision and the reason. For a rejected non-fix change, name the code revert and the `experiment/` branch if pushed.
+
 ## Benchmark naming
 
 Use a name that says what changed. Use the same name for the report and work directory, and put `dev` or `heldout` in the run ID.

@@ -107,6 +107,7 @@ Use the row for your change type for a focused loop while editing. Run `node che
 | --- | --- |
 | Docs only | `node kriv/spec/verify.mjs`; `git diff --check` |
 | Spec, catalog, fixture, compiler, parser, or test | `node kriv/spec/verify.mjs`; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; release build; `git diff --check` |
+| Error-detail or other non-fix compiler/harness change | `node kriv/spec/verify.mjs`; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; release build; `cd bench && npm test` and `npm run typecheck`; `cd bench && node cli.ts validate --suite dev --lang kriv` and `--suite heldout --lang kriv`; `git diff --check` |
 | Benchmark harness or task files | `cd bench && npm test`; `node cli.ts validate --suite dev --lang kriv`; `node cli.ts validate --suite heldout --lang kriv`; `node kriv/spec/verify.mjs`; release build before any report; `git diff --check` |
 | Kept dev report | Release build first; spec verify; workspace tests; `git diff --check` |
 
