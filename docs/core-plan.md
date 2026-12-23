@@ -14,7 +14,7 @@ Why the C output first: it needs the least code generation work and uses a matur
 
 ## 2. The number we serve
 
-**Fix round:** one corrective action by the agent after it gets feedback. Feedback is a compile error, a failed test, or a runtime error. A corrective action is an edit to solution code, or a run of `kriv fix`. The first draft is round 0.
+**Fix round:** one edit to solution code after the agent gets feedback. Feedback is a compile error, a failed test, or a runtime error. A `kriv fix` run that applies a patch counts as the edit it makes; a check with no new edit adds no round. The first draft is round 0.
 
 **Main number: one-try rate.** The share of tasks that pass all tests with 0 or 1 fix rounds.
 
@@ -168,4 +168,4 @@ Settled in [m1-decisions.md](m1-decisions.md) and [kriv/spec/reference.md](../kr
 - Needs: closed ordered list `console, fs, http, net, random, time`; test blocks are roots and must use fakeable capabilities.
 - Stdlib: [kriv/spec/stdlib.md](../kriv/spec/stdlib.md).
 
-M5 (first real number) is complete: the dev-set TypeScript and Kriv baselines and the Kriv no-fix comparison are published, and the final revised held-out set was run once per language (TypeScript one-try 100.0%, final pass 100.0%; Kriv one-try 88.0%, final pass 96.0%) at one fixed model and setting (`hy4-flash`, thinking off). The final short report ([m5-report.md](m5-report.md)) recommends more fixes for the highest-cost no-fix compile classes; a harder held-out set or a second model is needed to measure further gains.
+M5 (first real number) is complete: the dev-set TypeScript and Kriv baselines and the Kriv no-fix comparison are published, and the final revised held-out set was run once per language (TypeScript one-try 100.0%, final pass 100.0%; Kriv one-try 88.0%, final pass 96.0%) at one fixed model and setting (`hy4-flash`, thinking off). The final short report ([m5-report.md](m5-report.md)) recommended more fixes for the highest-cost no-fix compile classes. After M5, the feasibility review found no other safe narrow fix, so no plan is open ([patch-plan.md](progress/patch-plan.md)). A harder held-out set or a second model is needed to measure further gains.

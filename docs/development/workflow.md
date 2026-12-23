@@ -3,7 +3,8 @@
 This page gives the order of one work block and its decision gates. Rules, settings, commands, and terms have one owner:
 
 - [Project context](../progress/context.md) owns the goal, frozen v0 rules, benchmark setting, rules for new fixes, terms, commands, and file map.
-- [Bench README](../../bench/README.md) owns harness commands, report layout, task format, classification, and metric definitions.
+- [Bench README](../../bench/README.md) owns harness commands, task format, classification, and metric definitions.
+- [Bench results README](../../bench/results/README.md) owns the report catalogue, shared run conventions, and headline results.
 - [Spec README](../../kriv/spec/README.md) and [repairs README](../../kriv/spec/repairs/README.md) own catalog, fixture, and spec-check rules.
 
 Record results with [templates.md](templates.md). Update files with [checklists.md](checklists.md).
@@ -12,7 +13,7 @@ Record results with [templates.md](templates.md). Update files with [checklists.
 
 Read [Current state](../progress/README.md), [Project context](../progress/context.md), and [patch-plan.md](../progress/patch-plan.md). Check the branch and working tree.
 
-Use the target rule in [m5-report.md](../m5-report.md#recommendation-more-fixes): target no-fix classes with cost at least 2.0 on dev, plus classes with cost at least 0.9 on held-out. Reassess a low-cost class before spending work on it. Stop work on a class when it no longer appears at the top of round cost.
+Use the target rule in [Project context](../progress/context.md#rules-for-new-fixes): target no-fix classes with cost at least 2.0 on dev, plus classes with cost at least 0.9 on held-out. Reassess a low-cost class before spending work on it. Stop work on a class when it no longer appears at the top of round cost.
 
 Held-out cost can select a target. Held-out runs only confirm a gain after dev improves. Do not tune a fix to held-out or to a task by name.
 
@@ -104,7 +105,7 @@ After the decision, update the records:
 - Update [docs/progress/README.md](../progress/README.md) with the new state and next step.
 - Add a dated entry to [progress-log.md](../progress/progress-log.md).
 - Update [patch-plan.md](../progress/patch-plan.md).
-- If the report is kept, add it to [bench/README.md](../../bench/README.md) and [bench/results/README.md](../../bench/results/README.md).
+- If the report is kept, add it to [bench/results/README.md](../../bench/results/README.md).
 
 ## 5. Review and check
 

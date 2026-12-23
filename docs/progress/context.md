@@ -40,11 +40,12 @@ The no-fix run removes the offered fix patch from compile feedback (`--no-fix`),
 
 ## Rules for new fixes
 
-1. Add a patch only when it is exact and deterministic and does not need the author's value, branch, or name choice.
-2. Do not mark a broad class as `fix` if only a narrow case is safe. Add a narrow fix class and keep the broad class `no-fix` for the other cases.
-3. Each fix class needs a repair fixture: `broken/`, `fixed/`, and `error.json` with one error and one patch that gives a clean check. Raw fixture rules are in [repairs/README.md](../../kriv/spec/repairs/README.md).
-4. Re-run the dev set after each new fix at the same setting. Keep the fix only if tasks in that class need fewer rounds and one-try rises without new failures. Re-run held-out once after dev improves.
-5. Stop work on a class when it no longer appears at the top of round cost.
+1. Target the no-fix compile classes by round cost: all no-fix classes with cost at least 2.0 on dev, plus classes with cost at least 0.9 on held-out. Reassess a low-cost class before spending work on it. Held-out cost can select a target; held-out runs only confirm a gain after dev improves. Do not tune a fix to held-out or to a task by name.
+2. Add a patch only when it is exact and deterministic and does not need the author's value, branch, or name choice.
+3. Do not mark a broad class as `fix` if only a narrow case is safe. Add a narrow fix class and keep the broad class `no-fix` for the other cases.
+4. Each fix class needs a repair fixture: `broken/`, `fixed/`, and `error.json` with one error and one patch that gives a clean check. Raw fixture rules are in [repairs/README.md](../../kriv/spec/repairs/README.md).
+5. Re-run the dev set after each new fix at the same setting. Keep the fix only if tasks in that class need fewer rounds and one-try rises without new failures. Re-run held-out once after dev improves.
+6. Stop work on a class when it no longer appears at the top of round cost.
 
 ## Commands
 

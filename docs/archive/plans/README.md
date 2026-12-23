@@ -40,5 +40,5 @@ Checklist: [checklists.md](../../development/checklists.md#e-archive-an-old-plan
 | --- | --- | --- | --- | --- |
 | 2026-12-23 | Error detail for no-fix compile errors | rejected | None | [2026-12-23-error-detail.md](2026-12-23-error-detail.md) |
 | 2026-12-23 | E319 Json/null fix (`KRV-E345`) | rejected | None | [2026-12-23-e319-json-null.md](2026-12-23-e319-json-null.md) |
-| 2026-12-22 | while diagnostic (`KRV-E344`) | done | [active patch plan](../../progress/patch-plan.md) | [2026-12-22-while-diagnostic.md](2026-12-22-while-diagnostic.md) |
-| 2026-12-22 | E007 narrow fix (`KRV-E343`) | rejected | [active patch plan](../../progress/patch-plan.md) | [2026-12-22-e007-narrow-fix.md](2026-12-22-e007-narrow-fix.md) |
+| 2026-12-22 | while diagnostic (`KRV-E344`) | done | None | [2026-12-22-while-diagnostic.md](2026-12-22-while-diagnostic.md) |
+| 2026-12-22 | E007 narrow fix (`KRV-E343`) | rejected | None | [2026-12-22-e007-narrow-fix.md](2026-12-22-e007-narrow-fix.md) |

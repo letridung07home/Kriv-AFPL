@@ -1,5 +1,7 @@
 # M4 decisions (fix coverage)
 
+*Historical record. Current state and numbers: [docs/progress/README.md](progress/README.md) and [context.md](progress/context.md).*
+
 Status: M4 complete (2026-12-22). Scope: raise fix coverage for the error classes that cost the most rounds, give every `fix` class a repair test, make one patch span files as the spec says, and publish a short, visible list of the remaining no-fix classes with their reasons. The frozen reference ([kriv/spec/reference.md](../kriv/spec/reference.md)) did not change: 1,882 `cl100k_base` tokens.
 
 ## Error classes from M0 and real runs
@@ -42,7 +44,7 @@ Six new fix classes cover habitual errors from the TypeScript baseline and commo
 | `KRV-E341` | TypeScript base type names: `number`, `string`, `boolean` | `Int`, `String`, `Bool` | fixed one-to-one map; other unknown types stay `KRV-E110` |
 | `KRV-E342` | an import path that only misses `./` or `.kriv` and names an existing file | add the missing form | the corrected file is checked to exist next to the importer; other bad paths stay `KRV-E104` |
 
-The catalog is now 87 codes: 72 compile (17 `fix`, 55 `no-fix` with reasons), 9 runtime, 6 test. Fix share of compile classes: 11/66 = 16.7% at M1 → 17/72 = 23.6%.
+The catalog is now 88 codes: 73 compile (17 `fix`, 56 `no-fix` with reasons), 9 runtime, 6 test. Fix share of compile classes: 11/66 = 16.7% at M1 → 17/73 = 23.3%. (At M4 close, before `KRV-E344`, the catalog had 87 codes: 72 compile, 55 `no-fix`, and 17/72 = 23.6%.)
 
 ## One patch across files
 
@@ -52,20 +54,20 @@ The M1 rule for `KRV-E204` says one patch adds `needs { cap }` on every function
 
 - Every `fix` class in the catalog has at least one repair fixture: 17 classes, 19 fixtures in `kriv/spec/repairs/` (E204 has three: single file, chain in one file, chain across files). Fixtures 11-19 are new in M4: duplicate capability (E202), duplicate import (E109), the six new classes, and the cross-file chain (E204).
 - `kriv/compiler/tests/m2.rs` runs all 19 fixtures through `kriv check --json` (exact `error.json`), `kriv fix` (files equal `fixed/`) and a final check (`[]`).
-- `kriv/compiler/tests/m4.rs` adds 13 integration tests: every fix class has a fixture; a TypeScript-style draft (`.toUpperCase()`, `.len()`, `console.log`, `number`/`string`, an import without `.kriv`, String+Int, a missing `needs`) is cleared by one `kriv fix` run; TS member renames and unmapped members (with argument checks); `.len()` vs `.len(1)`; Int-to-String arguments; nullable vs non-nullable missing fields (trailing comma, a comment before `}`, a multi-line literal, and a broken literal that stays no-fix); TS type names; four import path forms (`./`, plain, `.kriv` only, `../` in a subfolder) plus two bad paths; cross-file E204 as one patch with two edits; `console.log` records the `console` need and checks its argument (alone and through a helper); `kriv spec` no-fix list matching the generated doc; zero-argument calls (`take()`, `console.print()`, `xs.push()`) report `KRV-E322` at the call site.
+- `kriv/compiler/tests/m4.rs` adds 13 integration tests (14 after `KRV-E344`): every fix class has a fixture; a TypeScript-style draft (`.toUpperCase()`, `.len()`, `console.log`, `number`/`string`, an import without `.kriv`, String+Int, a missing `needs`) is cleared by one `kriv fix` run; TS member renames and unmapped members (with argument checks); `.len()` vs `.len(1)`; Int-to-String arguments; nullable vs non-nullable missing fields (trailing comma, a comment before `}`, a multi-line literal, and a broken literal that stays no-fix); TS type names; four import path forms (`./`, plain, `.kriv` only, `../` in a subfolder) plus two bad paths; cross-file E204 as one patch with two edits; `console.log` records the `console` need and checks its argument (alone and through a helper); `kriv spec` no-fix list matching the generated doc; zero-argument calls (`take()`, `console.print()`, `xs.push()`) report `KRV-E322` at the call site.
 - `kriv/compiler/tests/m3.rs`, the sample and the world example are unchanged and still pass.
 
 ## Visible no-fix list
 
-- [kriv/spec/no-fix.md](../kriv/spec/no-fix.md) is generated from `errors.md` by `kriv/compiler/tools/gen_tables.mjs`: 55 rows, each with the code, the message template and the stored reason. `node kriv/spec/verify.mjs` fails if it drifts from the catalog.
-- `kriv spec` now prints a `# No-fix compile codes (generated from compiler tables)` section with the same 55 codes and reasons, after the catalog list.
+- [kriv/spec/no-fix.md](../kriv/spec/no-fix.md) is generated from `errors.md` by `kriv/compiler/tools/gen_tables.mjs`: 56 rows, each with the code, the message template and the stored reason. `node kriv/spec/verify.mjs` fails if it drifts from the catalog.
+- `kriv spec` now prints a `# No-fix compile codes (generated from compiler tables)` section with the same 56 codes and reasons, after the catalog list.
 - The remaining high-cost classes are all no-fix on purpose, roughly in expected cost order: `KRV-E324` and `KRV-E323` (nullable and mismatched values), `KRV-E301`, `KRV-E302` and `KRV-E325` (wrong value type), `KRV-E106` (import cycle), `KRV-E320` (index must be Int), `KRV-E101` and `KRV-E105` (unknown name), `KRV-E317` and `KRV-E319` (operator or comparison operand), `KRV-E307`, `KRV-E309`, `KRV-E312` and `KRV-E313` (members, fields, variants, match arms), `KRV-E305` (condition must be Bool), and test feedback `KRV-T001` plus runtime failures. None has a single exact, safe patch: each needs the author to choose a value, a branch, or a check. Guessing would break the "no guess" rule (plan decision 4). M4 keeps them visible with reasons instead of hiding them.
 - Test failures (`KRV-Txxx`) and runtime failures (`KRV-Rxxx`) carry no patch: they are feedback, and a wrong value or environment state needs a semantic edit.
 
 ## Checks
 
-- `node kriv/spec/verify.mjs`: 21 checks pass (19 at M1 plus `repairs: every fix class has at least one fixture` and `no-fix list: generated doc matches the catalog with reasons`; the fixture check now expects 19 numbered `01..19`; the `kriv spec` check also requires the no-fix lines).
-- `cargo test --workspace --manifest-path kriv/Cargo.toml`: m2 (13), m3 (13), m4 (13), runtime tests, and `kriv spec` table checks pass.
+- `node kriv/spec/verify.mjs`: all 22 checks pass (21 at M4 close; the fixture check expects 19 numbered `01..19`, and the `kriv spec` and no-fix list checks require the generated no-fix rows).
+- `cargo test --workspace --manifest-path kriv/Cargo.toml`: m2 (14), m3 (13), m4 (14), runtime tests, and `kriv spec` table checks pass (m2 and m4 each had 13 at M4 close; later tests added one in each).
 - `node kriv/compiler/tools/gen_tables.mjs` regenerates `catalog.rs`, `stdlib.rs` and `spec/no-fix.md`.
 
 ## Not done or limited

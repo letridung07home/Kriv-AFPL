@@ -1,5 +1,7 @@
 # M1 decisions: Kriv v0 spec
 
+*Historical record. Current state and numbers: [docs/progress/README.md](progress/README.md) and [context.md](progress/context.md).*
+
 Status: **M1 complete** (2026-12-21). The v0 spec is frozen. This page records the settled decisions and the M1 outputs; the language itself is [kriv/spec/reference.md](../kriv/spec/reference.md).
 
 ## M1 outputs
