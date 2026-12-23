@@ -2,6 +2,15 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-23 — Align living docs with current state and owners
+
+- **Goal:** make the living docs agree on the active stage, CI triggers, held-out sets, and naming rules.
+- **Done:** fixed the split Reference sync bullet and added the held-out v2 setting row in [context.md](context.md); pointed the fix keep rule at the M6 gates; aligned the CI trigger wording in [AGENTS.md](../../AGENTS.md), [README.md](../../README.md), [docs/progress/README.md](README.md), [docs/development/README.md](../development/README.md), [workflow.md](../development/workflow.md), [kriv/spec/README.md](../../kriv/spec/README.md), and the file map in [context.md](context.md); made the held-out and held-out v2 rules consistent in [GLOSSARY.md](../../GLOSSARY.md), [workflow.md](../development/workflow.md), [checklists.md](../development/checklists.md), [templates.md](../development/templates.md), [bench/README.md](../../bench/README.md), [bench/results/README.md](../../bench/results/README.md), and [dev-results.md](dev-results.md); clarified rejection and frozen-record wording in [workflow.md](../development/workflow.md) and [checklists.md](../development/checklists.md); added `--out` to the `collect` command summary in [bench/README.md](../../bench/README.md) and updated the benchmark naming examples in [templates.md](../development/templates.md). No code, compiler, spec, fixture, task, report, or current number changed.
+- **Checks:** `node check.mjs docs` passed (2 steps: `git diff HEAD --check` and `node kriv/spec/verify.mjs` 30/30); `node docs/development/routes.mjs --write` printed unchanged for both generated tables; `git diff --check` clean; working tree review shows only intended files.
+- **Decision:** docs-only; M6 Phase 1 is still next, and the fixed setting, gates, and results are unchanged.
+- **Audit follow-up:** removed the copied M6 keep rule from `context.md` and `workflow.md` (both link to `patch-plan.md#stage-goal-and-gates` instead) and added the two-run repeat step to `workflow.md` step 4 and checklist A; aligned rejection wording in `workflow.md`, `templates.md`, `AGENTS.md`, and `GLOSSARY.md`; trimmed held-out policy repetition in `GLOSSARY.md`, `dev-results.md`, `bench/README.md`, and the `templates.md` naming examples; fixed the ready-to-ship CI line in `checklists.md` and the CI sentence in `workflow.md`; corrected `dev-results.md` so `KRV-T001` is not listed as a compile target. Re-ran `node check.mjs docs` (30/30; 860 links and 132 anchors in 51 files) and `git diff --check` (clean).
+- **Next:** unchanged: scope and run Phase 1 experiment 1 (arrow functions and `as` casts) per [patch-plan.md](patch-plan.md), before any compiler edit.
+
 ## 2026-12-23 — Group benchmark results by stage and phase
 
 - **Goal:** make kept benchmark reports easy to browse by the stage and phase that produced them.

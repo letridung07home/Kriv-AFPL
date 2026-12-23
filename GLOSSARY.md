@@ -13,14 +13,14 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 - **Repair fixture:** a broken program, its fixed copy, and `error.json` with one error and one patch in [kriv/spec/repairs/](kriv/spec/repairs/README.md). Every `fix` class has at least one.
 - **Error class:** a code (`KRV-Exxx`, `KRV-Rxxx`, or `KRV-Txxx`) used to group rounds, failures, and costs. The catalog is [errors.md](kriv/spec/errors.md).
 - **Target class:** a no-fix compile class selected by the target rule in [context.md](docs/progress/context.md#rules-for-new-fixes).
-- **Experiment branch:** a pushed `experiment/<name>` branch that keeps a rejected change as the record. It is not merged.
+- **Experiment branch:** a pushed `experiment/<name>` branch that may keep a rejected change as the record. It is not merged.
 
 ## Benchmark
 
 - **Benchmark setting:** the fixed model and run settings used for kept runs. Owner: [context.md](docs/progress/context.md#benchmark-setting).
 - **Dev set:** the tasks in `bench/tasks/dev/`, used to find error classes and test changes.
-- **Held-out set:** the tasks in `bench/tasks/heldout/`, kept aside as history after M6 Phase 0. Run it once after dev improves to confirm a gain. Do not tune a fix to it.
-- **Held-out v2 set:** the harder tasks in `bench/tasks/heldout-v2/`, built in M6 Phase 0 where TypeScript does not hit the ceiling. Run it once per language after dev improves. Do not tune a fix to it.
+- **Held-out set:** the tasks in `bench/tasks/heldout/`, kept as history after M6 Phase 0. It is not the confirmation set. Do not tune a fix to it.
+- **Held-out v2 set:** the harder tasks in `bench/tasks/heldout-v2/`, built in M6 Phase 0 where TypeScript does not hit the ceiling; the confirmation set for M6. Run rules: [context.md](docs/progress/context.md#benchmark-setting). Do not tune a fix to it.
 - **Baseline:** the comparison run on the same tasks. The TypeScript baseline shows the result in a language we already have; the Kriv baseline shows Kriv v0 at the same setting.
 - **No-fix comparison:** a Kriv run with `--no-fix`, which removes the offered patch from compile feedback. The gap to full Kriv shows what the fixes themselves give.
 - **Reference:** the short language manual in the agent context: `kriv/spec/reference.md` with `kriv/spec/stdlib.md` (the bench prompt adds a short preamble). `kriv spec` prints the reference plus the generated stdlib and error lists. In a task, the hidden **reference solution** (`solution/`) is the known-good answer used by validation only.

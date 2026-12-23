@@ -5,7 +5,7 @@ This folder holds the measurement kit from `docs/core-plan.md`:
 - `harness/`: task runner, checker, cause classifier, round counter, metrics, report writer, OpenAI-compatible agent driver.
 - [reference/typescript.md](reference/typescript.md): the language reference given to the agent in context for the TypeScript baseline.
 - [reference/kriv.md](reference/kriv.md): the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline. `node kriv/spec/verify.mjs` checks that the body from `# Kriv v0 reference` equals `reference.md` plus `stdlib.md`.
-- `tasks/dev/`, `tasks/heldout/`, and `tasks/heldout-v2/`: the dev, held-out, and harder held-out v2 task sets. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The held-out set stays as history; the held-out v2 set is the harder M6 Phase 0 set. The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
+- `tasks/dev/`, `tasks/heldout/`, and `tasks/heldout-v2/`: the dev, held-out, and harder held-out v2 task sets. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The older held-out set stays as history; the held-out v2 set is the harder set built in M6 Phase 0 (run rules: [context.md](../docs/progress/context.md#benchmark-setting)). The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
 - `results/`: kept report pairs (`*.json` and `*.md`) in stage/phase folders; see [results/README.md](results/README.md).
 
 `bench/` needs Node.js 24 or newer. Install dependencies once with `npm ci` in this folder. The Kriv checks also need the compiler binary at `../kriv/target/release/kriv` (or `../kriv/target/debug/kriv`); build it with `cargo build --release --offline` in `kriv/`. Set `KRIV_BIN` to use another path.
@@ -45,7 +45,7 @@ node cli.ts validate --suite heldout --lang kriv  # Kriv held-out: all valid
 node cli.ts validate --suite heldout-v2        # TypeScript held-out v2: all valid
 node cli.ts validate --suite heldout-v2 --lang kriv  # Kriv held-out v2: all valid
 node cli.ts prepare --work-dir <dir> ...       # make isolated task workspaces for an external agent
-node cli.ts collect --work-dir <dir> ...       # verify final state, compute metrics, write report
+node cli.ts collect --work-dir <dir> --out results/m6/phase1/<name>  # verify final state, compute metrics, write report
 node cli.ts run --agent openai --suite dev --out results/m6/phase1/<name> --concurrency 4
 node cli.ts report --in results/m6/phase1/<name>.json
 npm test                                       # harness unit tests (rounds, classifier, metrics, base URL, Kriv parsing, manifest checks)

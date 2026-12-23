@@ -23,7 +23,7 @@ Paths in `reference.md` that start with `spec/` are relative to the `kriv/` fold
 node kriv/spec/verify.mjs
 ```
 
-No npm dependencies; it imports the local `spec_sources.mjs` and `docs/development/routes.mjs` modules. The script exits 0 when every check passes. CI runs it on pushes and pull requests ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)).
+No npm dependencies; it imports the local `spec_sources.mjs` and `docs/development/routes.mjs` modules. The script exits 0 when every check passes. CI runs it on pushes to `main` and pull requests ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)).
 
 ## Token budget
 

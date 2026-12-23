@@ -14,15 +14,15 @@ Record results with [templates.md](templates.md). Update files with [checklists.
 
 Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs it names. Open [patch-plan.md](../progress/patch-plan.md) before any fix or diagnostic work. Check the branch and working tree.
 
-Use the target rule in [Project context](../progress/context.md#rules-for-new-fixes): target no-fix classes with cost at least 2.0 on dev, plus classes with cost at least 0.9 on held-out. Reassess a low-cost class before spending work on it. Stop work on a class when it no longer appears at the top of round cost.
+Use the target rule in [Project context](../progress/context.md#rules-for-new-fixes). Reassess a low-cost class before spending work on it. Stop work on a class when it no longer appears at the top of round cost.
 
-Held-out cost can select a target. Held-out runs only confirm a gain after dev improves. Do not tune a fix to held-out or to a task by name.
+A historical held-out cost can select a target. The held-out v2 run only confirms a gain after dev improves. Do not tune a fix to held-out, held-out v2, or a task by name.
 
 Classify the change before you edit files:
 
 | Change | What it gives the agent | Fixture | Gate |
 | --- | --- | --- | --- |
-| Safe fix (`state: fix`) | One exact patch on the error | At least one repair fixture | Dev keep rule, then held-out after dev improves |
+| Safe fix (`state: fix`) | One exact patch on the error | At least one repair fixture | Dev keep rule, then held-out v2 after dev improves |
 | No-fix diagnostic (`state: no-fix`) | A clear error and recovery, with no patch | None | Target cascade and net dev result; fix keep rule does not apply |
 | Docs or progress update | Clearer plan, state, or results | None | Spec checks and diff review |
 | Benchmark harness or task change | A better measurement | None | Harness tests, task validation, and a fresh baseline if results change |
@@ -82,7 +82,9 @@ Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project
 
 If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
 
-Compare the new report with the current baseline before deciding:
+The M6 keep rule needs two independent dev runs at the fixed setting: repeat the run with a new report name, work directory, and run ID before keeping a change ([patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates)).
+
+Compare each new report with the current baseline before deciding:
 
 - Read numbers from the JSON report. Do not copy or edit report numbers by hand.
 - Compare one-try, final pass, first draft, mean fix rounds, fix success, top class costs, and task-by-task changes.
@@ -94,11 +96,11 @@ Compare the new report with the current baseline before deciding:
 
 | Change | Gate | If it fails |
 | --- | --- | --- |
-| Safe fix | Apply the keep rule in [Project context](../progress/context.md#rules-for-new-fixes): the class needs fewer rounds, one-try rises, and no new task fails. | Reject it. Keep the code, fixture, and report on a pushed `experiment/<name>` branch as the record. Do not merge it. |
+| Safe fix | Apply the keep rule and stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates). | Reject it. Revert it and record the run; the kept report pair and archived plan are the record. Rejected code may stay on a pushed `experiment/<name>` branch. Do not merge it, and do not retry it without a new plan. |
 | No-fix diagnostic | The error is clear, recovery stops the target cascade, and the error clears after one edit in the tasks that hit it. Record the net dev result and every caveat. | Fix the scope or recovery. If the net result is worse, do not keep it. |
-| Held-out or held-out v2 check | Run held-out v2 (or the older held-out set) once per language after dev improves to confirm the gain. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class if the gain does not hold. |
+| Held-out v2 check | Run held-out v2 once per language after dev improves to confirm the gain. The older held-out set stays as history. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class if the gain does not hold. |
 
-A diagnostic is not a fix class, so the fix keep rule does not apply. Do not run held-out for a diagnostic alone when it adds no fix class and the dev gain is small.
+A diagnostic is not a fix class, so the fix keep rule does not apply. Do not run held-out or held-out v2 for a diagnostic alone; confirm on held-out v2 only through the stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 
 After the decision, update the records:
 
@@ -118,7 +120,7 @@ Before commit:
 4. For a large or risky change, run one independent audit after the edits. Fix the gaps that matter, then rerun the checks. Do not loop on audits.
 5. Check that no secret, token, API key, or raw run directory is staged.
 
-After you push, CI runs the spec checks on every branch ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)) and the full `node check.mjs` set on code paths ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)). Fix any failure before merge.
+CI runs the spec checks on pull requests and pushes to `main` ([.github/workflows/spec.yml](../../.github/workflows/spec.yml)), and the full `node check.mjs` set on code paths ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)). Open a pull request and fix any failure before merge.
 
 ## 6. Commit, push, and open a PR
 
@@ -147,5 +149,5 @@ After merge:
 
 - Update [docs/progress/README.md](../progress/README.md), [patch-plan.md](../progress/patch-plan.md), and add a [progress-log.md](../progress/progress-log.md) entry if the merge changed the state.
 - When a plan is finished, replaced, or rejected, archive it with the steps in [docs/archive/plans/README.md](../archive/plans/README.md). Keep current plans in their active location.
-- Keep rejected work on its `experiment/` branch. Do not copy rejected code back to the working line.
-- Run held-out or held-out v2 only when the dev gate is met and a fix stage is ready to confirm. Held-out v2 uses the same one-run gate.
+- Keep rejected work out of the working line: the report pair and archived plan are the record, and rejected code may stay on a pushed `experiment/<name>` branch. Do not copy rejected code back to the working line.
+- Run held-out v2 once per language only when the dev gate is met and the stage is ready to confirm. Held-out v2 uses the same one-run gate; the older held-out set stays as history.

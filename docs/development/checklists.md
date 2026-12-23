@@ -21,7 +21,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 - [ ] Add positive and negative tests in `kriv/compiler/tests/m4.rs`.
 - [ ] Regenerate the generated files as in [Counts and generated files](#counts-and-generated-files); no test count edits are needed.
 - [ ] Run the checks in [When to run which check](#when-to-run-which-check).
-- [ ] Run the dev set at the fixed setting and apply the fix keep rule.
+- [ ] Run the dev set at the fixed setting, repeat the run, and apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 - [ ] Record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md).
 
 ## B. No-fix diagnostic (`state: no-fix`)
@@ -35,7 +35,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 - [ ] Regenerate the generated files as in [Counts and generated files](#counts-and-generated-files); no test count edits are needed.
 - [ ] Run the checks in [When to run which check](#when-to-run-which-check).
 - [ ] Run the dev set at the fixed setting. Compare the target cascade, clearing after one edit, new failures, and net result.
-- [ ] Record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md). Do not run held-out for a diagnostic alone.
+- [ ] Record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md). Do not run held-out or held-out v2 for a diagnostic alone.
 
 ## C. Docs-only change
 
@@ -97,7 +97,7 @@ Current counts live in [kriv/spec/counts.md](../../kriv/spec/counts.md): spec co
 4. When you add a fixture, add its row and code to `kriv/spec/repairs/README.md`; the shared `kriv/spec/spec_sources.mjs` reader checks that the table lists every fixture directory with the right code.
 5. Run `node kriv/spec/verify.mjs`. It reports the repair-fixture problems from `spec_sources.mjs` and checks the counts ledger, the no-fix summary, living-doc ledger links, every link, anchor, and reachable doc, and the generated route table and check matrix.
 
-Frozen records keep the counts recorded in them (as last updated at M5 close): `docs/m1-decisions.md` through `docs/m5-decisions.md`, `docs/m5-report.md`, `docs/archive/plans/`, `docs/progress/progress-log.md`, `docs/progress/dev-results.md`, benchmark report files under `bench/results/`, and the whole of `docs/plan-visual.md` and `docs/core-plan.md` (including their stage tables, Mermaid labels, and Done lines). Do not update them to match new counts.
+Frozen records keep the numbers they recorded: `docs/m1-decisions.md` through `docs/m5-decisions.md` and `docs/m5-report.md` (stage records, with later notes marked), `docs/archive/plans/`, past entries in `docs/progress/progress-log.md` and `docs/progress/dev-results.md`, benchmark report files under `bench/results/`, and the whole of `docs/plan-visual.md` and `docs/core-plan.md` (as last updated at M5 close, including their stage tables, Mermaid labels, and Done lines). Do not rewrite them to match new counts or facts; add a new dated entry or link to the counts ledger instead.
 
 ## When to run which check
 
@@ -122,7 +122,7 @@ Run the smallest focused test while editing. Run the route before the dev run or
 
 - [ ] The request is checked item by item: paths, names, formats, counts, and links.
 - [ ] All required checks pass (`node check.mjs` passes, or `node check.mjs <route>` for this change).
-- [ ] CI passes on the pushed branch: the spec checks, and for code paths the full `node check.mjs` set.
+- [ ] CI passes on the pull request (and on push to `main` after merge): the spec checks, and for code paths the full `node check.mjs` set.
 - [ ] Progress files are updated: `README.md`, `dev-results.md` (if a run happened), `patch-plan.md` (if the active plan changed), `progress-log.md`.
 - [ ] Report files and their entries in benchmark READMEs are added (if a run was kept).
 - [ ] `git diff --check` is clean and `git status --short` shows only intended files.
