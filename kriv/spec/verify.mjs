@@ -233,7 +233,7 @@ check("reference: bench/reference/kriv.md body matches reference.md + stdlib.md"
 // ---------------------------------------------------------------------------
 
 const M0_TEXT = readText(path.join(HERE, "m0-errors.md"));
-const BASELINE = JSON.parse(readText(path.join(ROOT, "bench", "results", "baseline-typescript-hy4-flash-nothinking.json")));
+const BASELINE = JSON.parse(readText(path.join(ROOT, "bench", "results", "m5", "baseline-typescript-hy4-flash-nothinking.json")));
 
 check("reference: bench preamble starts before the spec body", () => {
   const marker = "# Kriv v0 reference";

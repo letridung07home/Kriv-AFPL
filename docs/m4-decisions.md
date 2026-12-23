@@ -6,7 +6,7 @@ Status: M4 complete (2026-12-22). Scope: raise fix coverage for the error classe
 
 ## Error classes from M0 and real runs
 
-The M0 error table in [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md) now tracks the kept TypeScript baseline (`bench/results/baseline-typescript-hy4-flash-nothinking.json`: `test:assertion` 7.0 and `TS2554` 1.0). M1 was frozen against an earlier M0 run that exposed more classes; those reports were removed from `bench/results/` on 2026-12-22 and stay in git history. An earlier exploratory TypeScript run (also removed on 2026-12-22; it stays in git history) adds two more TypeScript-only classes:
+The M0 error table in [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md) now tracks the kept TypeScript baseline (`bench/results/m5/baseline-typescript-hy4-flash-nothinking.json`: `test:assertion` 7.0 and `TS2554` 1.0). M1 was frozen against an earlier M0 run that exposed more classes; those reports were removed from `bench/results/` on 2026-12-22 and stay in git history. An earlier exploratory TypeScript run (also removed on 2026-12-22; it stays in git history) adds two more TypeScript-only classes:
 
 | Real-run class | Runs | Kriv treatment | State |
 | --- | --- | --- | --- |

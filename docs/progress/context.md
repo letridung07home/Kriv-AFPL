@@ -98,10 +98,10 @@ Dev run (set the API key, base URL, and model in the environment; keep secrets o
 cd bench
 KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   node cli.ts run --agent openai --lang kriv --suite dev \
-  --out results/<name> --work-dir runs/<name> --run-id <id> --concurrency 4
+  --out results/m6/phase1/<name> --work-dir runs/<name> --run-id <id> --concurrency 4
 ```
 
-See [bench/README.md](../../bench/README.md) for all run, resume, collect, and report commands. Raw run data stays in `bench/runs/`; reports and JSON stay in `bench/results/`.
+The example uses the folder for M6 Phase 1. See [bench/README.md](../../bench/README.md) for all run, resume, collect, and report commands. Raw run data stays in `bench/runs/`; report pairs go in the folder for their stage and phase under `bench/results/` (see [results/README.md](../../bench/results/README.md#folder-layout)).
 
 ## File map
 
@@ -160,7 +160,7 @@ See [bench/README.md](../../bench/README.md) for all run, resume, collect, and r
 | [`bench/harness/harness.test.ts`](../../bench/harness/harness.test.ts) | Harness unit tests. |
 | [`bench/reference/typescript.md`](../../bench/reference/typescript.md), [`kriv.md`](../../bench/reference/kriv.md) | Language references given to the benchmarked agent. |
 | [`bench/tasks/dev/`](../../bench/tasks/dev/), [`bench/tasks/heldout/`](../../bench/tasks/heldout/), [`bench/tasks/heldout-v2/`](../../bench/tasks/heldout-v2/) | Dev, held-out, and held-out v2 task sets, TypeScript and Kriv versions. |
-| [`bench/results/`](../../bench/results/README.md) | Kept report pairs and the report catalogue. |
+| [`bench/results/`](../../bench/results/README.md) | Kept report pairs in stage/phase folders and the report catalogue. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |
 | [`docs/`](../) | Stage plans, M1-M5 decisions and report, progress, development guide, and archived plans. |
 | [`docs/development/`](../development/README.md) | Workflow, checklists, templates, and change routes (`routes.mjs`). |

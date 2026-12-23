@@ -68,17 +68,17 @@ Before the run:
 2. Run the spec checks and workspace tests. `node kriv/spec/verify.mjs` also checks that `bench/reference/kriv.md` matches `reference.md` plus `stdlib.md`.
 3. Use a new report name, work directory, and run ID. Do not reuse an old work directory.
 
-From `bench/`:
+From `bench/` (the example uses the folder for M6 Phase 1; use the folder for the current stage and phase):
 
 ```bash
 KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   node cli.ts run --agent openai --lang kriv --suite dev \
-  --out results/<name> --work-dir runs/<name> \
+  --out results/m6/phase1/<name> --work-dir runs/<name> \
   --run-id <id> --concurrency 4 \
   --title "<title>" --note "<scope and decision rule>"
 ```
 
-Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). Keep the report pair (`<name>.md` and `<name>.json`) in `bench/results/`.
+Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). Keep the report pair (`<name>.md` and `<name>.json`) in the folder for its stage and phase under `bench/results/` (folders and naming: [results/README.md](../../bench/results/README.md#folder-layout) and [templates.md](templates.md#benchmark-naming)).
 
 If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
 
@@ -106,7 +106,7 @@ After the decision, update the records:
 - Update [docs/progress/README.md](../progress/README.md) with the new state and next step.
 - Add a dated entry to [progress-log.md](../progress/progress-log.md).
 - Update [patch-plan.md](../progress/patch-plan.md).
-- If the report is kept, add it to [bench/results/README.md](../../bench/results/README.md).
+- If the report is kept, file its pair in the folder for its stage and phase and add it to [bench/results/README.md](../../bench/results/README.md).
 
 ## 5. Review and check
 
