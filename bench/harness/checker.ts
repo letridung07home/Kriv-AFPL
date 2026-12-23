@@ -552,6 +552,7 @@ export interface ExecuteCheckOptions {
   benchRoot?: string;
   checkNumber?: number;
   noFix?: boolean;
+  // Precomputed TypeScript compile result for this workspace; used by validation.
   compiled?: CompileResult;
 }
 

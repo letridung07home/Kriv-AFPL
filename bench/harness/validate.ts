@@ -1,10 +1,10 @@
 import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Task } from "./types.ts";
+import type { CheckResult, Task } from "./types.ts";
 import { benchRoot } from "./tasks.ts";
 import { prepareWorkspace, taskSourceRoot } from "./workspace.ts";
-import { executeCheck, precompileTypeScriptWorkspaces, type ExecutedCheck } from "./checker.ts";
+import { executeCheck, precompileTypeScriptWorkspaces } from "./checker.ts";
 
 export interface ValidationResult {
   id: string;
@@ -33,65 +33,84 @@ async function runConcurrent<T>(items: T[], run: (item: T) => Promise<void>): Pr
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 }
 
-export async function validateTask(task: Task): Promise<ValidationResult> {
-  const reasons: string[] = [];
-  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), `kriv-validate-${task.config.id}-`));
+interface ValidationState {
+  task: Task;
+  reasons: string[];
+  starterWs: string | null;
+  refWs: string | null;
+  starter: CheckResult | null;
+  first: CheckResult | null;
+  second: CheckResult | null;
+}
+
+function prepareValidationState(task: Task, starterWs: string, refWs: string): ValidationState {
+  const state: ValidationState = {
+    task,
+    reasons: [],
+    starterWs: null,
+    refWs: null,
+    starter: null,
+    first: null,
+    second: null,
+  };
+  const base = taskSourceRoot(task);
+  const specPath = task.language === "kriv" ? path.join(base, "spec.md") : path.join(task.dir, "spec.md");
+  if (!existsSync(specPath) || !task.spec.trim()) state.reasons.push("spec.md is empty or missing");
+  const starterDir = path.join(base, "starter");
+  const testsDir = path.join(base, "tests");
+  const solutionSrc = path.join(base, "solution", "src");
+  if (!existsSync(starterDir)) state.reasons.push("starter/ is missing");
+  if (!existsSync(testsDir)) state.reasons.push("tests/ is missing");
+  if (!existsSync(solutionSrc)) state.reasons.push("solution/src/ is missing");
+
+  if (existsSync(starterDir)) {
+    prepareWorkspace(task, starterWs, 4);
+    state.starterWs = starterWs;
+  }
+  if (existsSync(solutionSrc)) {
+    prepareWorkspace(task, refWs, 4);
+    rmSync(path.join(refWs, "src"), { recursive: true, force: true });
+    cpSync(solutionSrc, path.join(refWs, "src"), { recursive: true, force: true });
+    state.refWs = refWs;
+  }
+  return state;
+}
+
+function validationResult(state: ValidationState): ValidationResult {
+  const { task, reasons, starter, first, second } = state;
   let tests = 0;
   let starterCause: string | null = null;
   let referenceDurationMs = 0;
   let starterDurationMs = 0;
-  try {
-    const base = taskSourceRoot(task);
-    const specPath = task.language === "kriv" ? path.join(base, "spec.md") : path.join(task.dir, "spec.md");
-    if (!existsSync(specPath) || !task.spec.trim()) reasons.push("spec.md is empty or missing");
-    const starterDir = path.join(base, "starter");
-    if (!existsSync(starterDir)) reasons.push("starter/ is missing");
-    const testsDir = path.join(base, "tests");
-    if (!existsSync(testsDir)) reasons.push("tests/ is missing");
-    const solutionSrc = path.join(base, "solution", "src");
-    if (!existsSync(solutionSrc)) reasons.push("solution/src/ is missing");
 
-    if (existsSync(starterDir)) {
-      const starterWs = path.join(tmpRoot, "starter");
-      prepareWorkspace(task, starterWs, 4);
-      const starterExec = await executeCheck(task, starterWs, { benchRoot: benchRoot(), checkNumber: 1 });
-      starterDurationMs = starterExec.result.totalDurationMs;
-      starterCause = starterExec.result.cause;
-      if (!starterExec.result.compile.ok) {
-        const first = starterExec.result.compile.errors[0];
-        reasons.push(
-          `starter does not compile: ${first ? `${first.code} ${first.message}` : "unknown compile error"}`,
-        );
-      }
-      if (starterExec.result.pass) {
-        reasons.push("starter already passes all tests");
-      }
+  if (starter) {
+    starterDurationMs = starter.totalDurationMs;
+    starterCause = starter.cause;
+    if (!starter.compile.ok) {
+      const error = starter.compile.errors[0];
+      reasons.push(
+        `starter does not compile: ${error ? `${error.code} ${error.message}` : "unknown compile error"}`,
+      );
     }
-
-    if (existsSync(solutionSrc)) {
-      const refWs = path.join(tmpRoot, "reference");
-      prepareWorkspace(task, refWs, 4);
-      rmSync(path.join(refWs, "src"), { recursive: true, force: true });
-      cpSync(solutionSrc, path.join(refWs, "src"), { recursive: true, force: true });
-      const first = await executeCheck(task, refWs, { benchRoot: benchRoot(), checkNumber: 1 });
-      referenceDurationMs = first.result.totalDurationMs;
-      tests = first.result.tests.total;
-      if (!first.result.pass) {
-        const why = first.result.compile.ok
-          ? first.result.tests.failures[0]?.errorClass ?? "unknown test failure"
-          : first.result.compile.errors[0]?.code ?? "compile error";
-        reasons.push(`reference solution fails: ${why}`);
-      } else {
-        const second = await executeCheck(task, refWs, { benchRoot: benchRoot(), checkNumber: 1 });
-        if (!second.result.pass) {
-          reasons.push("reference solution is not deterministic: second run fails");
-        }
-      }
-      if (tests === 0) reasons.push("no tests ran on the reference solution");
+    if (starter.pass) {
+      reasons.push("starter already passes all tests");
     }
-  } finally {
-    rmSync(tmpRoot, { recursive: true, force: true });
   }
+
+  if (first) {
+    referenceDurationMs = first.totalDurationMs;
+    tests = first.tests.total;
+    if (!first.pass) {
+      const why = first.compile.ok
+        ? first.tests.failures[0]?.errorClass ?? "unknown test failure"
+        : first.compile.errors[0]?.code ?? "compile error";
+      reasons.push(`reference solution fails: ${why}`);
+    } else if (!second || !second.pass) {
+      reasons.push("reference solution is not deterministic: second run fails");
+    }
+    if (tests === 0) reasons.push("no tests ran on the reference solution");
+  }
+
   return {
     id: task.config.id,
     ok: reasons.length === 0,
@@ -103,146 +122,95 @@ export async function validateTask(task: Task): Promise<ValidationResult> {
   };
 }
 
-interface TypeScriptValidationState {
-  task: Task;
-  reasons: string[];
-  starterWs: string | null;
-  refWs: string | null;
-  starterExec: ExecutedCheck | null;
-  firstExec: ExecutedCheck | null;
-  secondExec: ExecutedCheck | null;
+export async function validateTask(task: Task): Promise<ValidationResult> {
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), `kriv-validate-${task.config.id}-`));
+  try {
+    const state = prepareValidationState(
+      task,
+      path.join(tmpRoot, "starter"),
+      path.join(tmpRoot, "reference"),
+    );
+    if (state.starterWs) {
+      state.starter = (
+        await executeCheck(task, state.starterWs, { benchRoot: benchRoot(), checkNumber: 1 })
+      ).result;
+    }
+    if (state.refWs) {
+      state.first = (
+        await executeCheck(task, state.refWs, { benchRoot: benchRoot(), checkNumber: 1 })
+      ).result;
+      if (state.first.pass) {
+        state.second = (
+          await executeCheck(task, state.refWs, { benchRoot: benchRoot(), checkNumber: 1 })
+        ).result;
+      }
+    }
+    return validationResult(state);
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
 }
 
 async function validateTypeScriptTasks(tasks: Task[]): Promise<ValidationResult[]> {
-  if (tasks.length === 0) return [];
   const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "kriv-validate-ts-"));
-  const states: TypeScriptValidationState[] = [];
   try {
-    for (const task of tasks) {
-      const state: TypeScriptValidationState = {
+    const states = tasks.map((task) =>
+      prepareValidationState(
         task,
-        reasons: [],
-        starterWs: null,
-        refWs: null,
-        starterExec: null,
-        firstExec: null,
-        secondExec: null,
-      };
-      states.push(state);
-      const base = taskSourceRoot(task);
-      const specPath = path.join(task.dir, "spec.md");
-      if (!existsSync(specPath) || !task.spec.trim()) state.reasons.push("spec.md is empty or missing");
-      const starterDir = path.join(base, "starter");
-      const testsDir = path.join(base, "tests");
-      const solutionSrc = path.join(base, "solution", "src");
-      if (!existsSync(starterDir)) state.reasons.push("starter/ is missing");
-      if (!existsSync(testsDir)) state.reasons.push("tests/ is missing");
-      if (!existsSync(solutionSrc)) state.reasons.push("solution/src/ is missing");
-
-      if (existsSync(starterDir)) {
-        const ws = path.join(tmpRoot, "starter", task.config.id);
-        prepareWorkspace(task, ws, 4);
-        state.starterWs = ws;
-      }
-      if (existsSync(solutionSrc)) {
-        const ws = path.join(tmpRoot, "reference", task.config.id);
-        prepareWorkspace(task, ws, 4);
-        rmSync(path.join(ws, "src"), { recursive: true, force: true });
-        cpSync(solutionSrc, path.join(ws, "src"), { recursive: true, force: true });
-        state.refWs = ws;
-      }
-    }
+        path.join(tmpRoot, "starter", task.config.id),
+        path.join(tmpRoot, "reference", task.config.id),
+      ),
+    );
 
     const runCompiledChecks = async (
-      targets: Array<{ state: TypeScriptValidationState; workspace: string }>,
-      store: (state: TypeScriptValidationState, exec: ExecutedCheck) => void,
+      candidates: ValidationState[],
+      workspaceOf: (state: ValidationState) => string | null,
+      assign: (state: ValidationState, result: CheckResult) => void,
     ): Promise<void> => {
+      const targets = candidates.flatMap((state) => {
+        const workspace = workspaceOf(state);
+        return workspace ? [{ state, workspace }] : [];
+      });
       if (targets.length === 0) return;
       const compiled = await precompileTypeScriptWorkspaces(
         targets.map((target) => target.workspace),
         benchRoot(),
       );
-      await runConcurrent(targets, async (target) => {
-        const exec = await executeCheck(target.state.task, target.workspace, {
+      await runConcurrent(targets, async ({ state, workspace }) => {
+        const exec = await executeCheck(state.task, workspace, {
           benchRoot: benchRoot(),
           checkNumber: 1,
-          compiled: compiled.get(target.workspace),
+          compiled: compiled.get(workspace),
         });
-        store(target.state, exec);
+        assign(state, exec.result);
       });
     };
 
     await runCompiledChecks(
-      states
-        .filter((state) => state.starterWs !== null)
-        .map((state) => ({ state, workspace: state.starterWs! })),
-      (state, exec) => {
-        state.starterExec = exec;
+      states,
+      (state) => state.starterWs,
+      (state, result) => {
+        state.starter = result;
       },
     );
 
-    const referenceStates = states.filter((state) => state.refWs !== null);
+    const references = states.filter((state) => state.refWs !== null);
     await runCompiledChecks(
-      referenceStates.map((state) => ({ state, workspace: state.refWs! })),
-      (state, exec) => {
-        state.firstExec = exec;
+      references,
+      (state) => state.refWs,
+      (state, result) => {
+        state.first = result;
       },
     );
-
     await runCompiledChecks(
-      referenceStates
-        .filter((state) => state.firstExec?.result.pass === true)
-        .map((state) => ({ state, workspace: state.refWs! })),
-      (state, exec) => {
-        state.secondExec = exec;
+      references.filter((state) => state.first?.pass === true),
+      (state) => state.refWs,
+      (state, result) => {
+        state.second = result;
       },
     );
 
-    return states.map((state) => {
-      const { task, reasons } = state;
-      let tests = 0;
-      let starterCause: string | null = null;
-      let referenceDurationMs = 0;
-      let starterDurationMs = 0;
-
-      if (state.starterExec) {
-        starterDurationMs = state.starterExec.result.totalDurationMs;
-        starterCause = state.starterExec.result.cause;
-        if (!state.starterExec.result.compile.ok) {
-          const first = state.starterExec.result.compile.errors[0];
-          reasons.push(
-            `starter does not compile: ${first ? `${first.code} ${first.message}` : "unknown compile error"}`,
-          );
-        }
-        if (state.starterExec.result.pass) {
-          reasons.push("starter already passes all tests");
-        }
-      }
-
-      if (state.firstExec) {
-        referenceDurationMs = state.firstExec.result.totalDurationMs;
-        tests = state.firstExec.result.tests.total;
-        if (!state.firstExec.result.pass) {
-          const why = state.firstExec.result.compile.ok
-            ? state.firstExec.result.tests.failures[0]?.errorClass ?? "unknown test failure"
-            : state.firstExec.result.compile.errors[0]?.code ?? "compile error";
-          reasons.push(`reference solution fails: ${why}`);
-        } else if (state.secondExec && !state.secondExec.result.pass) {
-          reasons.push("reference solution is not deterministic: second run fails");
-        }
-        if (tests === 0) reasons.push("no tests ran on the reference solution");
-      }
-
-      return {
-        id: task.config.id,
-        ok: reasons.length === 0,
-        reasons,
-        tests,
-        starterCause,
-        referenceDurationMs,
-        starterDurationMs,
-      };
-    });
+    return states.map(validationResult);
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });
   }
