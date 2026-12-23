@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-23 — Archive the E319 plan as rejected
+
+- **Goal:** reassess the E319 `Json`/`null` plan (`KRV-E345`) before any code, then archive it if it is not worth doing.
+- **Done:** checked every `KRV-E319` error in the Kriv dev and held-out reports; archived the plan with the reassessment evidence in [2026-12-23-e319-json-null.md](../archive/plans/2026-12-23-e319-json-null.md); added it to the [archive index](../archive/plans/README.md); replaced [patch-plan.md](patch-plan.md) with a no-active-plan status and next work; updated [docs/progress/README.md](README.md). No code, fixture, catalog, or count changes.
+- **Checks:** `node kriv/spec/verify.mjs` passed 22/22; `git diff --check` clean.
+- **Decision:** reject `KRV-E345`; no held-out run. The narrow scope (`Json` compared with literal `null`) has zero dev hits: the dev E319 rounds are `Int` vs `Null` and `String | Null` vs `String`, which stay no-fix. The only held-out hit is `http-list-items` round 2, one round in a task that still passes in 4 rounds. No safe narrow fix remains in the top dev classes; next work is non-fix (reference, examples, or error detail) or a repeat dev run for variance.
+- **Next:** pick a non-fix direction or a repeat dev run; add a new plan in [patch-plan.md](patch-plan.md) before any fix or diagnostic.
+
 ## 2026-12-23 — Parallelize Kriv task validation
 
 - **Goal:** cut Kriv validation time in `node check.mjs` without weakening checks, after measuring the baseline locally.
