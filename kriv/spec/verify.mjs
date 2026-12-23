@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // M1 spec checks. Run from anywhere: node kriv/spec/verify.mjs
 // No dependencies. Checks the reference budget, keyword list, error catalog,
-// stdlib list, M0 error-class coverage, the broken/repair fixtures, the
-// generated no-fix list, summary counts, and doc links and anchors.
+// stdlib list, M0 error-class coverage, the broken/repair fixtures and their
+// README table, the generated no-fix list, the generated counts ledger, doc
+// links and anchors, doc reachability, and the AGENTS.md route table.
 
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -75,11 +76,10 @@ const REFERENCE = readText(path.join(HERE, "reference.md"));
 
 // Deterministic, dependency-free approximation used as the CI gate. It is
 // slightly conservative on English + code prose: ceil(chars / 3.4) is about
-// 4% above the cl100k_base count on kriv/spec/reference.md. The exact cl100k_base
-// and o200k_base counts are recorded in docs/m1-decisions.md and checked below;
-// re-measure with a real tokenizer whenever reference.md changes.
-const MEASURED_CL100K = 1882;
-const MEASURED_O200K = 1886;
+// 4% above the cl100k_base count on kriv/spec/reference.md. The measured
+// cl100k_base and o200k_base counts are in reference-tokens.json; the counts
+// ledger check reads and validates them below. Re-measure with a real
+// tokenizer whenever reference.md changes.
 const TOKEN_BUDGET = 2000;
 const CHARS_PER_TOKEN = 3.4;
 const estimatedTokens = Math.ceil(REFERENCE.length / CHARS_PER_TOKEN);
@@ -291,7 +291,7 @@ check("m0-errors: table shape and summary counts match the rows", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 6. Repairs: 19 broken programs with exact patches
+// 6. Repairs: broken programs with exact patches
 // ---------------------------------------------------------------------------
 
 const REPAIRS_DIR = path.join(HERE, "repairs");
@@ -343,14 +343,14 @@ function applyEdit(files, edit, label) {
   files.set(edit.file, content.slice(0, start) + edit.new + content.slice(start + edit.old.length));
 }
 
-check("repairs: exactly 19 fixtures, numbered 01..19", () => {
+check("repairs: fixtures are numbered 01..N in order", () => {
   const dirs = fixtureDirs();
-  assert(dirs.length === 19, `found ${dirs.length} fixtures, expected 19`);
+  assert(dirs.length > 0, "no repair fixtures found");
   dirs.forEach((d, i) => {
     const prefix = String(i + 1).padStart(2, "0");
     assert(d.startsWith(`${prefix}-`), `fixture ${i + 1} should start with ${prefix}-, found ${d}`);
   });
-  return dirs.join(", ");
+  return `${dirs.length} fixtures numbered 01..${String(dirs.length).padStart(2, "0")}`;
 });
 
 check("repairs: each fixture has a valid error and patch that gives fixed/", () => {
@@ -438,6 +438,29 @@ check("repairs: every fix class has at least one fixture", () => {
   return `${fixCodes.length} fix classes all covered`;
 });
 
+check("repairs: README table lists every fixture with its code", () => {
+  const text = readText(path.join(REPAIRS_DIR, "README.md"));
+  const rows = new Map();
+  const problems = [];
+  for (const line of text.split("\n")) {
+    const m = line.match(/^\|\s*(\d{2}-[a-z0-9-]+)\s*\|\s*(KRV-[ERT]\d{3})\s*\|/);
+    if (!m) continue;
+    if (rows.has(m[1])) problems.push(`${m[1]} listed more than once`);
+    rows.set(m[1], m[2]);
+  }
+  const dirs = fixtureDirs();
+  for (const name of dirs) {
+    const code = JSON.parse(readText(path.join(REPAIRS_DIR, name, "error.json"))).code;
+    if (!rows.has(name)) problems.push(`${name} missing from the table`);
+    else if (rows.get(name) !== code) problems.push(`${name}: table code ${rows.get(name)} != error.json code ${code}`);
+  }
+  for (const name of rows.keys()) {
+    if (!dirs.includes(name)) problems.push(`${name} has a row but no fixture directory`);
+  }
+  assert(problems.length === 0, problems.join("; "));
+  return `${rows.size} rows match the fixture directories and codes`;
+});
+
 // ---------------------------------------------------------------------------
 // 6b. Visible no-fix list
 // ---------------------------------------------------------------------------
@@ -488,66 +511,154 @@ check("no-fix list: generated doc matches the catalog with reasons", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 7. Docs: numbers, links and table shapes
+// 7. Counts ledger and docs: links, reachability, and the agent route
 // ---------------------------------------------------------------------------
 
-const DECISIONS_TEXT = readText(path.join(ROOT, "docs", "m1-decisions.md"));
-const PLAN_TEXT = readText(path.join(ROOT, "docs", "plan-visual.md"));
-const CORE_PLAN_TEXT = readText(path.join(ROOT, "docs", "core-plan.md"));
+function taskCount(suite) {
+  const dir = path.join(ROOT, "bench", "tasks", suite);
+  return readdirSync(dir).filter((name) => statSync(path.join(dir, name)).isDirectory()).length;
+}
 
-check("docs: numbers match measured values and checks", () => {
-  const codes = [...catalog.values()];
-  const eCount = codes.filter((c) => c.code.startsWith("KRV-E")).length;
-  const rCount = codes.filter((c) => c.code.startsWith("KRV-R")).length;
-  const tCount = codes.filter((c) => c.code.startsWith("KRV-T")).length;
-  const fixCount = codes.filter((c) => c.code.startsWith("KRV-E") && c.state === "fix").length;
-  const noFixCount = codes.filter((c) => c.code.startsWith("KRV-E") && c.state === "no-fix").length;
-  const catalogLine = `${catalog.size} codes: ${eCount} compile (${fixCount} \`fix\`, ${noFixCount} \`no-fix\` with reasons), ${rCount} runtime, ${tCount} test`;
-  const measureLine = `${formatInt(MEASURED_CL100K)} \`cl100k_base\` tokens (${formatInt(MEASURED_O200K)} \`o200k_base\`), ${formatInt(REFERENCE.length)} characters, ${formatInt(REFERENCE_WORDS)} words`;
-  const gateLine = `\`ceil(chars / 3.4)\` = ${formatInt(estimatedTokens)} ≤ 2,000`;
-  const missing = [];
-  for (const [name, text, must] of [
-    ["docs/m1-decisions.md", DECISIONS_TEXT, [measureLine, gateLine, catalogLine, `${SIGNATURES.length} one-line signatures`]],
-    ["docs/plan-visual.md", PLAN_TEXT, [`reference ${formatInt(MEASURED_CL100K)} tokens`, measureLine, `${formatInt(estimatedTokens)} ≤ 2,000 budget`, catalogLine, `${SIGNATURES.length} one-line signatures`]],
-    ["docs/core-plan.md", CORE_PLAN_TEXT, [`(${formatInt(MEASURED_CL100K)} \`cl100k_base\` tokens, CI gate ${formatInt(estimatedTokens)} ≤ 2,000)`, `(${catalog.size} codes, ${fixCount} fix classes)`]],
-  ]) {
-    for (const s of must) if (!text.includes(s)) missing.push(`${name}: ${s}`);
+function ledgerRows() {
+  let measurements;
+  try {
+    measurements = JSON.parse(readText(path.join(HERE, "reference-tokens.json")));
+  } catch (err) {
+    throw new Error(`reference-tokens.json: ${err instanceof Error ? err.message : String(err)}`);
   }
-  assert(missing.length === 0, `stale or missing doc numbers: ${missing.join(" || ")}`);
-  return `reference ${formatInt(MEASURED_CL100K)} cl100k, gate ${formatInt(estimatedTokens)}, ${catalog.size} codes, ${SIGNATURES.length} signatures`;
+  const measuredCl = measurements.cl100k_base;
+  const measuredO = measurements.o200k_base;
+  assert(
+    Number.isInteger(measuredCl) && measuredCl > 0,
+    "reference-tokens.json: cl100k_base must be a positive integer",
+  );
+  assert(
+    Number.isInteger(measuredO) && measuredO > 0,
+    "reference-tokens.json: o200k_base must be a positive integer",
+  );
+  const codes = [...catalog.values()];
+  const compile = codes.filter((c) => c.code.startsWith("KRV-E"));
+  const fix = compile.filter((c) => c.state === "fix");
+  const noFix = compile.filter((c) => c.state === "no-fix");
+  const fixShare = ((fix.length / compile.length) * 100).toFixed(1);
+  return [
+    ["Error codes", String(codes.length)],
+    ["Compile codes", `${compile.length} (${fix.length} \`fix\`, ${noFix.length} \`no-fix\` with reasons)`],
+    ["Runtime codes", String(codes.filter((c) => c.code.startsWith("KRV-R")).length)],
+    ["Test codes", String(codes.filter((c) => c.code.startsWith("KRV-T")).length)],
+    ["Fix share of compile codes", `${fix.length} of ${compile.length} (${fixShare}%)`],
+    ["Repair fixtures", String(fixtureDirs().length)],
+    ["Stdlib signatures", String(SIGNATURES.length)],
+    ["Reference characters", formatInt(REFERENCE.length)],
+    ["Reference words", formatInt(REFERENCE_WORDS)],
+    ["CI token gate", `\`ceil(chars / 3.4)\` = ${formatInt(estimatedTokens)} ≤ ${formatInt(TOKEN_BUDGET)} budget`],
+    ["Measured \`cl100k_base\` tokens", formatInt(measuredCl)],
+    ["Measured \`o200k_base\` tokens", formatInt(measuredO)],
+    ["Dev tasks", String(taskCount("dev"))],
+    ["Held-out tasks", String(taskCount("heldout"))],
+  ];
+}
+
+check("counts ledger: generated counts.md matches the live sources", () => {
+  const countsText = readText(path.join(HERE, "counts.md"));
+  assert(
+    countsText.startsWith("# Kriv v0 counts (generated)"),
+    "counts.md must start with its generated title",
+  );
+  assert(countsText.includes("Do not edit by hand."), "counts.md must say do not edit by hand");
+  const rows = new Map();
+  const problems = [];
+  for (const line of countsText.split("\n")) {
+    if (!line.startsWith("|")) continue;
+    const cells = splitTableRow(line);
+    if (cells.length !== 2) {
+      problems.push(`expected 2 cells: ${line.slice(0, 60)}`);
+      continue;
+    }
+    if (cells[0] === "Count" || /^-+$/.test(cells[0])) continue;
+    if (rows.has(cells[0])) problems.push(`duplicate row: ${cells[0]}`);
+    rows.set(cells[0], cells[1]);
+  }
+  const expected = ledgerRows();
+  for (const [label, value] of expected) {
+    if (!rows.has(label)) problems.push(`${label} missing`);
+    else if (rows.get(label) !== value) problems.push(`${label}: ${JSON.stringify(rows.get(label))} != ${JSON.stringify(value)}`);
+  }
+  for (const label of rows.keys()) {
+    if (!expected.some(([l]) => l === label)) problems.push(`unexpected row: ${label}`);
+  }
+  assert(problems.length === 0, problems.join("; "));
+  return `${expected.length} counts match the catalog, fixtures, stdlib, reference, token measurements, and task sets`;
 });
 
-check("docs: summary counts match the catalog and fixtures", () => {
-  const codes = [...catalog.values()];
-  const eCount = codes.filter((c) => c.code.startsWith("KRV-E")).length;
-  const rCount = codes.filter((c) => c.code.startsWith("KRV-R")).length;
-  const tCount = codes.filter((c) => c.code.startsWith("KRV-T")).length;
-  const fixCount = codes.filter((c) => c.code.startsWith("KRV-E") && c.state === "fix").length;
-  const noFixCount = codes.filter((c) => c.code.startsWith("KRV-E") && c.state === "no-fix").length;
-  const fixtureCount = fixtureDirs().length;
-  const expect = [
-    [
-      "README.md",
-      [`${fixtureCount} broken programs with repairs`, `${noFixCount} compile error classes without a safe patch`],
-    ],
-    [
-      "kriv/spec/README.md",
-      [`${fixtureCount} broken programs with their exact error data`, `all ${fixtureCount} repairs`],
-    ],
-    [
-      "docs/progress/context.md",
-      [
-        `Current counts: ${catalog.size} codes (${eCount} compile: ${fixCount} \`fix\`, ${noFixCount} \`no-fix\` with reasons; ${rCount} runtime; ${tCount} test) and ${fixtureCount} repair fixtures.`,
-      ],
-    ],
+// Frozen records keep their counts; the rule and file list live in
+// docs/development/checklists.md#counts-and-generated-files.
+function isFrozenDoc(rel, text) {
+  if (rel === "docs/plan-visual.md" || rel === "docs/core-plan.md") return true;
+  if (rel.startsWith("docs/archive/")) return true;
+  if (rel === "docs/progress/progress-log.md" || rel === "docs/progress/dev-results.md") return true;
+  if (rel.startsWith("bench/results/") && rel !== "bench/results/README.md") return true;
+  return /^\*Historical\b/m.test(text);
+}
+
+function linksToDoc(text, rel, targetRel) {
+  const abs = path.join(ROOT, rel);
+  return markdownLinkTargets(text).some((target) => {
+    if (/^(https?:|mailto:)/.test(target)) return false;
+    const clean = target.split("#")[0];
+    if (clean.length === 0) return false;
+    const resolved = path.resolve(path.dirname(abs), clean);
+    return path.relative(ROOT, resolved).split(path.sep).join("/") === targetRel;
+  });
+}
+
+check("docs: living docs point to the counts ledger", () => {
+  const docs = [
+    "README.md",
+    "AGENTS.md",
+    "GLOSSARY.md",
+    "kriv/spec/README.md",
+    "kriv/spec/repairs/README.md",
+    "bench/README.md",
+    "docs/progress/README.md",
+    "docs/progress/context.md",
+    "docs/development/README.md",
+    "docs/development/checklists.md",
   ];
-  const missing = [];
-  for (const [rel, strings] of expect) {
+  const missing = docs.filter((rel) => !linksToDoc(readText(path.join(ROOT, rel)), rel, "kriv/spec/counts.md"));
+  assert(missing.length === 0, `living docs without a counts.md link: ${missing.join(", ")}`);
+  return `${docs.length} living docs link to the counts ledger`;
+});
+
+check("docs: kriv/spec/README.md states the token budget", () => {
+  const text = readText(path.join(ROOT, "kriv/spec/README.md"));
+  const budget = `${formatInt(TOKEN_BUDGET)}-token budget`;
+  assert(text.includes(budget), `kriv/spec/README.md must state the ${budget}`);
+  return budget;
+});
+
+check("docs: living docs do not restate spec counts", () => {
+  const patterns = [
+    /\b\d[\d,]*\s+(?:(?:total\s+)?(?:error\s+)?codes|(?:compile|runtime|test|fix|no-fix)\s+(?:error\s+)?(?:codes|classes)|(?:repair\s+)?fixtures|broken\s+programs|(?:one-line\s+|stdlib\s+)?signatures)\b/i,
+    /\b\d[\d,]*\s+(?:of|\/)\s+\d[\d,]*\s+compile\b/i,
+    /\b\d[\d,]*\s+(?:`?(?:cl100k_base|o200k_base)`?\s+tokens|(?:≤|<=)\s*\d[\d,]*\s+budget)\b/i,
+  ];
+  const hits = [];
+  let living = 0;
+  for (const rel of repoDocFiles()) {
+    if (rel === "kriv/spec/counts.md" || rel === "kriv/spec/no-fix.md") continue;
     const text = readText(path.join(ROOT, rel));
-    for (const s of strings) if (!text.includes(s)) missing.push(`${rel}: ${s}`);
+    if (isFrozenDoc(rel, text)) continue;
+    living += 1;
+    for (const [i, line] of text.split("\n").entries()) {
+      if (patterns.some((re) => re.test(line))) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 80)}`);
+    }
   }
-  assert(missing.length === 0, `stale or missing counts: ${missing.join(" || ")}`);
-  return `${catalog.size} codes and ${fixtureCount} fixtures match ${expect.length} docs`;
+  assert(
+    hits.length === 0,
+    `link to kriv/spec/counts.md instead of restating a spec count: ${hits.join(" || ")}`,
+  );
+  return `${living} living docs have no copied spec counts`;
 });
 
 // GitHub-style heading slug: lowercase, drop punctuation except `_` and `-`,
@@ -561,36 +672,33 @@ function slugifyHeading(text) {
     .replace(/\s+/g, "-");
 }
 
+// Every repo markdown doc except benchmark task inputs (task specs are not
+// repository docs, and their text can contain regex-like `](...)` pieces).
+function repoDocFiles() {
+  const skipDirs = new Set([".git", "node_modules", "target", "runs"]);
+  const out = [];
+  function walk(dir) {
+    for (const entry of readdirSync(dir).sort()) {
+      if (skipDirs.has(entry)) continue;
+      const abs = path.join(dir, entry);
+      const rel = path.relative(ROOT, abs).split(path.sep).join("/");
+      if (rel === "bench/tasks" || rel.startsWith("bench/tasks/")) continue;
+      if (statSync(abs).isDirectory()) walk(abs);
+      else if (entry.endsWith(".md")) out.push(rel);
+    }
+  }
+  walk(ROOT);
+  return out;
+}
+
+// Link targets outside fenced code blocks, as written in markdown.
+function markdownLinkTargets(text) {
+  const prose = text.replace(/^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)\s*$/gm, "");
+  return [...prose.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]);
+}
+
 check("docs: relative markdown links and anchors resolve", () => {
-  const files = [
-    "AGENTS.md",
-    "README.md",
-    "bench/README.md",
-    "bench/results/README.md",
-    "docs/m1-decisions.md",
-    "docs/m2-decisions.md",
-    "docs/m3-decisions.md",
-    "docs/m4-decisions.md",
-    "docs/m5-decisions.md",
-    "docs/m5-report.md",
-    "docs/progress/README.md",
-    "docs/progress/context.md",
-    "docs/progress/dev-results.md",
-    "docs/progress/patch-plan.md",
-    "docs/progress/progress-log.md",
-    "docs/development/README.md",
-    "docs/development/workflow.md",
-    "docs/development/checklists.md",
-    "docs/development/templates.md",
-    ...listFilesRel(path.join(ROOT, "docs", "archive", "plans"))
-      .filter((rel) => rel.endsWith(".md"))
-      .map((rel) => `docs/archive/plans/${rel}`),
-    "docs/core-plan.md",
-    "docs/plan-visual.md",
-    "kriv/spec/README.md",
-    "kriv/spec/no-fix.md",
-    "kriv/spec/repairs/README.md",
-  ];
+  const files = repoDocFiles();
   const broken = [];
   const headings = new Map();
   function headingsFor(abs) {
@@ -612,8 +720,7 @@ check("docs: relative markdown links and anchors resolve", () => {
   for (const rel of files) {
     const abs = path.join(ROOT, rel);
     const text = readText(abs);
-    for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
-      const target = m[1];
+    for (const target of markdownLinkTargets(text)) {
       if (/^(https?:|mailto:)/.test(target)) continue;
       const [clean, anchor] = target.split("#");
       if (clean.length === 0) {
@@ -636,6 +743,48 @@ check("docs: relative markdown links and anchors resolve", () => {
   }
   assert(broken.length === 0, `broken links: ${broken.join(", ")}`);
   return `${count} links and ${anchorCount} anchors in ${files.length} files`;
+});
+
+check("docs: every doc is reachable from README.md or AGENTS.md", () => {
+  const files = repoDocFiles();
+  const known = new Set(files);
+  const seen = new Set();
+  const queue = ["README.md", "AGENTS.md"];
+  while (queue.length > 0) {
+    const rel = queue.shift();
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    const abs = path.join(ROOT, rel);
+    if (!existsSync(abs)) continue;
+    for (const target of markdownLinkTargets(readText(abs))) {
+      if (/^(https?:|mailto:)/.test(target)) continue;
+      const clean = target.split("#")[0];
+      if (!clean.endsWith(".md")) continue;
+      const resolved = path.resolve(path.dirname(abs), clean);
+      const next = path.relative(ROOT, resolved).split(path.sep).join("/");
+      if (known.has(next)) queue.push(next);
+    }
+  }
+  const orphans = files.filter((rel) => !seen.has(rel));
+  assert(orphans.length === 0, `docs not linked from README.md or AGENTS.md: ${orphans.join(", ")}`);
+  return `${files.length} docs reachable from README.md and AGENTS.md`;
+});
+
+check("docs: AGENTS.md routes every checklist section", () => {
+  const agents = readText(path.join(ROOT, "AGENTS.md"));
+  const checklist = readText(path.join(ROOT, "docs", "development", "checklists.md"));
+  const sections = [...checklist.matchAll(/^## ([A-Z])\. (.+)$/gm)].map((m) => ({
+    letter: m[1],
+    anchor: slugifyHeading(`${m[1]}. ${m[2]}`),
+  }));
+  assert(sections.length > 0, "no checklist sections (## A. ...) found");
+  const routeRows = agents.split("\n").filter((line) => line.startsWith("|")).join("\n");
+  const missing = sections.filter((s) => !routeRows.includes(`docs/development/checklists.md#${s.anchor}`));
+  assert(
+    missing.length === 0,
+    `AGENTS.md has no route for checklist ${missing.map((s) => `${s.letter} (${s.anchor})`).join(", ")}`,
+  );
+  return `checklist sections ${sections.map((s) => s.letter).join(", ")} routed`;
 });
 
 // ---------------------------------------------------------------------------

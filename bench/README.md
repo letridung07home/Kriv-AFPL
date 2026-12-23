@@ -3,9 +3,9 @@
 This folder holds the measurement kit from `docs/core-plan.md`:
 
 - `harness/`: task runner, checker, cause classifier, round counter, metrics, report writer, OpenAI-compatible agent driver.
-- `reference/typescript.md`: the language reference given to the agent in context for the TypeScript baseline.
-- `reference/kriv.md`: the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline.
-- `tasks/dev/` and `tasks/heldout/`: the 25-task dev set and the 25-task held-out set. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
+- [reference/typescript.md](reference/typescript.md): the language reference given to the agent in context for the TypeScript baseline.
+- [reference/kriv.md](reference/kriv.md): the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline.
+- `tasks/dev/` and `tasks/heldout/`: the dev and held-out task sets. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
 - `results/`: kept report pairs (`*.json` and `*.md`).
 
 `bench/` needs Node.js 24 or newer. Install dependencies once with `npm ci` in this folder. The Kriv checks also need the compiler binary at `../kriv/target/release/kriv` (or `../kriv/target/debug/kriv`); build it with `cargo build --release --offline` in `kriv/`. Set `KRIV_BIN` to use another path.
@@ -30,7 +30,7 @@ tasks/<suite>/<task-id>/
     solution/src/solution.kriv   hidden Kriv reference solution; used by validate only
 ```
 
-`<suite>` is `dev` or `heldout` (25 tasks each). Each task is self-contained in one file, `src/solution.ts` (TypeScript) or `src/solution.kriv` (Kriv). In TypeScript, side effects are explicit interfaces passed as arguments: `Clock`, `Rng`, `Http`, `FileSystem`. In Kriv, the same effects use capabilities and fake providers (`needs { time }`, `fake.http`, `fake.random`, `fake.file`, `fake.missing_file`, `fs.*`), as recorded in `docs/m1-decisions.md` section 7 and each task's Kriv `spec.md`. Starter code always compiles and always fails at least one test in both languages. Select the language with `--lang typescript` (default) or `--lang kriv`.
+`<suite>` is `dev` or `heldout`; the current task counts are in [kriv/spec/counts.md](../kriv/spec/counts.md). Each task is self-contained in one file, `src/solution.ts` (TypeScript) or `src/solution.kriv` (Kriv). In TypeScript, side effects are explicit interfaces passed as arguments: `Clock`, `Rng`, `Http`, `FileSystem`. In Kriv, the same effects use capabilities and fake providers (`needs { time }`, `fake.http`, `fake.random`, `fake.file`, `fake.missing_file`, `fs.*`), as recorded in `docs/m1-decisions.md` section 7 and each task's Kriv `spec.md`. Starter code always compiles and always fails at least one test in both languages. Select the language with `--lang typescript` (default) or `--lang kriv`.
 
 ## Commands
 
@@ -40,8 +40,8 @@ Run all commands from the `bench/` folder (or prefix paths with `bench/`).
 node cli.ts list
 node cli.ts validate --suite dev               # TypeScript: reference passes twice, starter compiles and fails
 node cli.ts validate --suite dev --lang kriv   # Kriv: reference passes twice, starter compiles and fails
-node cli.ts validate --suite heldout           # TypeScript held-out: 25/25 valid
-node cli.ts validate --suite heldout --lang kriv  # Kriv held-out: 25/25 valid
+node cli.ts validate --suite heldout           # TypeScript held-out: all valid
+node cli.ts validate --suite heldout --lang kriv  # Kriv held-out: all valid
 node cli.ts prepare --work-dir <dir> ...       # make isolated task workspaces for an external agent
 node cli.ts collect --work-dir <dir> ...       # verify final state, compute metrics, write report
 node cli.ts run --agent openai --suite dev --out results/<name> --concurrency 4
@@ -104,11 +104,11 @@ Check limits: a run allows `maxFixRounds + 1` checks (default 5). Further checks
 
 ## Rounds and metrics
 
-- A **fix round** is one edit to solution code after failing feedback. The first check of a new solution hash after a failed one adds one round. Round 0 is the first draft. Repeated checks on the same solution do not add rounds.
+Terms are defined in [GLOSSARY.md](../GLOSSARY.md): fix round, first draft, one-try rate, final pass rate, fix success rate, round cause, and class round cost. Harness rules:
+
+- The first check of a new solution hash after a failed one adds one round. Repeated checks on the same solution do not add rounds.
 - Each round is labeled by the cause of the failing check that triggered the edit. Its error classes come from that feedback.
 - The final verification check (marked `verify: true`) decides final pass. The report counts versions of the solution, not raw check calls.
-- **One-try rate**: tasks that pass with 0 or 1 fix rounds.
-- **Fix success rate**: share of applied rounds where the primary error class from the feedback is gone in the next check and no new error class appears.
-- Error class cost: each round's cost is split evenly over the error classes in its triggering feedback; primary cost counts only the first error class. Failed-check occurrences count every logged failing check containing the class; the final verification check is not counted.
+- Failed-check occurrences count every logged failing check containing the class; the final verification check is not counted.
 
 See [results/README.md](results/README.md) for the report pairs and their headline results.

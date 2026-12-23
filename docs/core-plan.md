@@ -2,6 +2,8 @@
 
 Status: M5 complete (2026-12-22). The five core decisions are settled and the v0 spec is frozen: [kriv/spec/](../kriv/spec/README.md). The Rust compiler and runtime build pure programs and world programs end to end. Every fix class has a repair test, and the remaining no-fix compile classes are listed with reasons. The 25 dev tasks now have Kriv v0 files, and the dev-set TypeScript and Kriv baselines are published at one fixed model and setting (`hy4-flash`, thinking off): one-try rates 96.0% and 56.0%, mean fix rounds 0.32 and 1.36. The Kriv no-fix comparison is also done: one-try rate 56.0% (14/25), final pass 88.0% (22/25), mean fix rounds 1.60. The 25 held-out tasks are built with TypeScript and Kriv v0 files; three tests were added (two in `http-list-items`, one in `notes-index`) and the final revised set was run once per language at the same setting: TypeScript one-try 100.0% (25/25), final pass 100.0% (25/25), mean fix rounds 0.12; Kriv one-try 88.0% (22/25), final pass 96.0% (24/25), mean fix rounds 0.56. Decisions and outputs: [m1-decisions.md](m1-decisions.md), [m2-decisions.md](m2-decisions.md), [m3-decisions.md](m3-decisions.md), [m4-decisions.md](m4-decisions.md), [m5-decisions.md](m5-decisions.md), [m5-report.md](m5-report.md).
 
+Stage outputs and counts below are historical records as last updated at M5 close; current counts are in [kriv/spec/counts.md](../kriv/spec/counts.md).
+
 ## 1. Decisions so far
 
 1. **Main number: one-try rate.** A task succeeds when it passes all tests with at most 1 fix round.

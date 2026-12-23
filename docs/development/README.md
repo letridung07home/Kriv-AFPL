@@ -2,15 +2,14 @@
 
 This folder holds the stable workflow for work on Kriv-AFPL. Start here for "how do we do a work block?". Current state, numbers, and the next step stay in [docs/progress/README.md](../progress/README.md).
 
-AI agents: start with [AGENTS.md](../../AGENTS.md). It gives the short entry point and reading order, then points to the owners for rules, settings, commands, and the full loop.
+AI agents: start with [AGENTS.md](../../AGENTS.md). It routes by change type, lists the owner docs for each route, and points to the owners for rules, settings, commands, and the full loop.
 
 ## Start here
 
-1. Read [Current state](../progress/README.md) and [Project context](../progress/context.md).
-2. Open the active plan in [patch-plan.md](../progress/patch-plan.md).
-3. Check the branch and working tree (`git branch --show-current`, `git status --short`).
-4. Pick one target or change. Use [workflow.md](workflow.md) and the matching checklist in [checklists.md](checklists.md).
-5. Record the work in [progress-log.md](../progress/progress-log.md) and update the state files that changed.
+1. Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs in that row.
+2. Check the branch and working tree (`git branch --show-current`, `git status --short`).
+3. Follow [workflow.md](workflow.md) for the loop and the matching checklist in [checklists.md](checklists.md).
+4. Record the work with [templates.md](templates.md), then update the state files that changed.
 
 ## Workflow map
 
@@ -29,36 +28,37 @@ Each fact has one owner. Link to the owner instead of copying it.
 
 | Area | Owner |
 | --- | --- |
-| Agent entry point and reading order | [AGENTS.md](../../AGENTS.md) |
+| Agent entry point, change routes, and reading order | [AGENTS.md](../../AGENTS.md) |
+| Domain terms | [GLOSSARY.md](../../GLOSSARY.md) |
 | Spec checks CI (every push and PR) | [.github/workflows/spec.yml](../../.github/workflows/spec.yml) |
 | Rust and harness CI (code paths) | [.github/workflows/ci.yml](../../.github/workflows/ci.yml) |
 | How to do a work block | This folder: [workflow.md](workflow.md), [checklists.md](checklists.md), [templates.md](templates.md) |
 | Current state and next step | [docs/progress/README.md](../progress/README.md) |
 | Active plan and experiment history | [docs/progress/patch-plan.md](../progress/patch-plan.md), [docs/progress/dev-results.md](../progress/dev-results.md) |
-| Goal, settings, rules, terms, commands, file map | [docs/progress/context.md](../progress/context.md) |
+| Goal, settings, rules, commands, file map | [docs/progress/context.md](../progress/context.md) |
 | Stage plan, decisions, and M5 report | [docs/plan-visual.md](../plan-visual.md), [docs/core-plan.md](../core-plan.md), [docs/m5-report.md](../m5-report.md), and the M1-M5 decision records |
 | Archived plans | [docs/archive/plans/README.md](../archive/plans/README.md): finished, replaced, or rejected plans and their index |
-| Spec, catalog, fixtures, and spec checks | [kriv/spec/README.md](../../kriv/spec/README.md), [repairs/README.md](../../kriv/spec/repairs/README.md) |
+| Spec, catalog, counts, fixtures, and spec checks | [kriv/spec/README.md](../../kriv/spec/README.md), [counts.md](../../kriv/spec/counts.md), [repairs/README.md](../../kriv/spec/repairs/README.md) |
 | Benchmark harness, task format, and reports | [bench/README.md](../../bench/README.md), [bench/results/README.md](../../bench/results/README.md) |
 
 ## Agent development needs
 
 What the repo setup gives an AI agent:
 
-- **Entry point:** [AGENTS.md](../../AGENTS.md) routes an agent by change type and links the owner docs.
-- **Automatic enforcement:** [spec.yml](../../.github/workflows/spec.yml) runs the spec, count, link, and anchor checks on every push and PR. [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on changes to `kriv/`, `bench/`, `check.mjs`, and workflows, so CI exercises the same full command an agent runs.
-- **Drift feedback:** `verify.mjs` checks summary counts, links, and anchors, so stale docs fail early.
+- **Entry point:** [AGENTS.md](../../AGENTS.md) routes an agent by change type, links the owner docs for each route, and points to the [glossary](../../GLOSSARY.md) and the code map.
+- **Automatic enforcement:** [spec.yml](../../.github/workflows/spec.yml) runs [kriv/spec/verify.mjs](../../kriv/spec/verify.mjs) on every push and PR. [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on changes to `kriv/`, `bench/`, `check.mjs`, and workflows, so CI exercises the same full command an agent runs.
+- **Drift feedback:** `verify.mjs` checks the generated counts ledger against the spec sources, fixtures, and task sets; that living docs link to the ledger and do not copy spec counts; the repairs README table against the fixtures; every repo doc link and anchor; that every doc is reachable from README or AGENTS; and that every checklist section has a route in AGENTS, so stale or orphaned docs fail early.
 - **One local check command:** `node check.mjs` checks the required tools, then runs every required repo check in order and stops at the first failure. It installs benchmark dependencies in `bench/` when they are missing. Prerequisites and the step list are in [context.md](../progress/context.md#commands).
 - **Blocked handoff:** when a tool, an API key, or another prerequisite is missing, the agent runs the checks it can (or sees `node check.mjs` stop at the missing tool), records what could not run, and gives the exact command. See [workflow.md](workflow.md#4-run-and-judge-the-dev-set).
 
 Open gaps:
 
 - A dev-set run needs hosted model secrets (`KRIV_BENCH_API_KEY`, `KRIV_BENCH_BASE_URL`). An agent cannot finish the keep or reject gate alone; the environment or a person must provide the secrets.
-- `verify.mjs` checks that `AGENTS.md` links resolve, but it does not check that its routing stays in sync with the owner docs. Reviewers must keep `AGENTS.md` short and link-based.
+- `verify.mjs` checks that `AGENTS.md` links resolve and that every checklist section has a route, but it cannot check that the row text or owner facts stay true. Reviewers must keep `AGENTS.md` short and link-based.
 - Neither CI nor `node check.mjs` runs the hosted-model dev or held-out benchmarks. Those stay manual and need a new report name and work directory.
 
 ## Guides
 
 - [workflow.md](workflow.md): the full change loop and decision gates.
-- [checklists.md](checklists.md): file-by-file checklists for fixes, diagnostics, docs, and benchmarks.
+- [checklists.md](checklists.md): file-by-file checklists for fixes, diagnostics, docs, benchmarks, and archives, plus the check matrix.
 - [templates.md](templates.md): copy-ready rows, log entries, and PR text.

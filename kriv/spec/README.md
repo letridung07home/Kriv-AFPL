@@ -1,18 +1,20 @@
 # Kriv v0 spec
 
-This folder holds the frozen v0 language spec from milestone M1 of [docs/core-plan.md](../../docs/core-plan.md), plus the M4 fix coverage outputs. Decisions and rationale are in [docs/m1-decisions.md](../../docs/m1-decisions.md) and [docs/m4-decisions.md](../../docs/m4-decisions.md).
+This folder holds the frozen v0 language spec from milestone M1 of [docs/core-plan.md](../../docs/core-plan.md), plus the M4 fix coverage outputs. Decisions and rationale are in [docs/m1-decisions.md](../../docs/m1-decisions.md) and [docs/m4-decisions.md](../../docs/m4-decisions.md). Current counts are in [counts.md](counts.md).
 
 Paths in `reference.md` that start with `spec/` are relative to the `kriv/` folder. For example, `spec/stdlib.md` is `kriv/spec/stdlib.md` from the repository root.
 
 | File | What it is |
 | --- | --- |
-| [reference.md](reference.md) | The language reference given to the agent in context. Within the 2,000-token budget. |
+| [reference.md](reference.md) | The language reference given to the agent in context. Within the token budget. |
 | [stdlib.md](stdlib.md) | One-line stdlib signatures and rules (M2 generates this list from compiler tables; `kriv spec` prints it after the reference). |
 | [errors.md](errors.md) | The error catalog: compile errors (`KRV-Exxx`), runtime failures (`KRV-Rxxx`) and test failures (`KRV-Txxx`), each with a `fix` or `no-fix` state and a reason. M4 added `KRV-E337`..`KRV-E342`; `KRV-E344` adds the `while` no-fix diagnostic. |
-| [no-fix.md](no-fix.md) | The visible no-fix list, generated from `errors.md`: every compile class without a safe patch and its stored reason (55 at M4; 56 after `KRV-E344`). `kriv spec` prints the same list. |
+| [no-fix.md](no-fix.md) | The visible no-fix list, generated from `errors.md`: every compile class without a safe patch and its stored reason. `kriv spec` prints the same list. |
+| [counts.md](counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. Never edit by hand. |
+| [reference-tokens.json](reference-tokens.json) | Measured tokenizer counts for `reference.md` (`cl100k_base`, `o200k_base`); re-measure when the reference changes. |
 | [m0-errors.md](m0-errors.md) | The error list for the error classes from the kept TypeScript baseline (`hy4-flash`, no thinking), in cost order, and how Kriv answers each. |
-| [repairs/](repairs/README.md) | 19 broken programs with their exact error data and one-patch repairs; every `fix` class has at least one fixture. |
-| [verify.mjs](verify.mjs) | Checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, all 19 repairs (patches, messages, fix-class coverage), docs numbers, summary counts, links, and anchors. |
+| [repairs/](repairs/README.md) | Broken programs with their exact error data and one-patch repairs; every `fix` class has at least one fixture. |
+| [verify.mjs](verify.mjs) | Checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, every repair fixture (patches, messages, fix-class coverage, README table), the counts ledger, every repo doc link and anchor, doc reachability from README or AGENTS, and the AGENTS route table. |
 
 ## Run the checks
 
@@ -24,4 +26,4 @@ No dependencies. The script exits 0 when every check passes. CI runs it on pushe
 
 ## Token budget
 
-The core plan says the full grammar fits in 2,000 tokens and targets the whole reference (types, effects, test rules) at or below 2,000 tokens. `reference.md` holds all of those. The CI check in `verify.mjs` uses a deterministic conservative estimate, `ceil(chars / 3.4)`. Measured tokenizer counts for the frozen file are recorded in [docs/m1-decisions.md](../../docs/m1-decisions.md). `kriv spec` prints the reference plus the generated stdlib, error and no-fix tables, and `verify.mjs` remains the regression gate.
+The core plan sets a 2,000-token budget for the whole reference (types, effects, test rules). `reference.md` holds all of those. The CI check in `verify.mjs` uses a deterministic conservative estimate, `ceil(chars / 3.4)`. Measured tokenizer counts are in [reference-tokens.json](reference-tokens.json); [counts.md](counts.md) gives the current gate, size, and measured counts. `kriv spec` prints the reference plus the generated stdlib, error and no-fix tables, and `verify.mjs` remains the regression gate.

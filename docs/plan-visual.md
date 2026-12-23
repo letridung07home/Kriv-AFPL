@@ -1,8 +1,8 @@
 # Kriv stage plan — visual guide
 
-Kriv is a new language for AI agents. Its main goal is a high **one-try rate**: the agent writes code that passes the tests with 0 or 1 fix rounds.
+Kriv is a new language for AI agents. Its main goal is a high **one-try rate** (terms: [GLOSSARY.md](../GLOSSARY.md)).
 
-This page shows the six stages from measuring the problem to the first real number. The full plan is in [core-plan.md](core-plan.md).
+This page shows the six stages from measuring the problem to the first real number. The full plan is in [core-plan.md](core-plan.md). Stage numbers are historical records as last updated at M5 close; current counts are in [kriv/spec/counts.md](../kriv/spec/counts.md).
 
 ## The road: M0 to M5
 
@@ -38,19 +38,12 @@ flowchart LR
     OT --> N["Main number:<br/>one-try rate"]
 ```
 
-- A **fix round** is one edit to solution code after a failed check. The first draft is round 0. A `kriv fix` run that applies a patch counts as the edit it makes; a check with no new edit adds no round.
+- Terms: [GLOSSARY.md](../GLOSSARY.md) defines fix round, first draft, one-try, and final pass.
 - One task allows at most **4 fix rounds** (5 checks in total).
-- **One-try** means the task passes with 0 or 1 fix rounds.
-- **Final pass** means the task passes at all, even after 2 to 4 fix rounds.
 
 ## Words used on this page
 
-- **Baseline:** the same tasks in TypeScript, a language we already have. It is the number that Kriv will be compared with.
-- **Dev set:** about 25 tasks used to find error classes and design fixes.
-- **Held-out set:** about 25 other tasks, kept aside and run once for the final claim.
-- **Reference:** the short manual of the language that the agent gets in its context.
-- **Tokens:** small pieces of text that a language model reads. A 2,000-token budget is about 1,500 words.
-- **No-fix comparison:** a Kriv run with the offered fix removed from every error. The gap to full Kriv shows what the fixes themselves give.
+Plain words for baseline, dev set, held-out set, reference, tokens, and no-fix comparison are in [GLOSSARY.md](../GLOSSARY.md).
 
 ## The stages at a glance
 
@@ -173,6 +166,7 @@ The held-out set has 25 new tasks in `bench/tasks/heldout/` (TypeScript and Kriv
 
 - Development workflow, checklists, and templates: [docs/development/README.md](development/README.md)
 - Archived plans: [docs/archive/plans/README.md](archive/plans/README.md)
+- Domain terms: [GLOSSARY.md](../GLOSSARY.md)
 - Kriv v0 spec: [kriv/spec/README.md](../kriv/spec/README.md)
 - M1 decisions: [m1-decisions.md](m1-decisions.md)
 - M2 decisions: [m2-decisions.md](m2-decisions.md)

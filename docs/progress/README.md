@@ -6,9 +6,9 @@ Working start page for project state. The change loop, checklists, and templates
 
 - **Stage:** M5 complete (2026-12-22), merged in `main` at `d2f6fa0` (PR #14).
 - **Plan:** no active plan; see [patch-plan.md](patch-plan.md).
-- **Language:** current counts, frozen v0 rules, and `fix`/`no-fix` facts: [context.md](context.md).
+- **Language:** frozen v0 rules and `fix`/`no-fix` facts: [context.md](context.md); current counts: [kriv/spec/counts.md](../../kriv/spec/counts.md).
 - **After M5:** one diagnostic is kept (`KRV-E344`, `while`); the E007 narrow fix (`KRV-E343`) and the E319 `Json`/`null` fix (`KRV-E345`) are rejected; the error-detail feedback change is rejected and reverted. Results: [dev-results.md](dev-results.md); plans: [archive index](../archive/plans/README.md).
-- **Agent setup:** AI agents start at [AGENTS.md](../../AGENTS.md) and run every required local check with `node check.mjs`. CI ([spec.yml](../../.github/workflows/spec.yml)) runs spec checks on every push and PR; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. Agent needs and open gaps: [development guide](../development/README.md#agent-development-needs).
+- **Agent setup:** AI agents start at [AGENTS.md](../../AGENTS.md), which routes by change type; domain terms are in [GLOSSARY.md](../../GLOSSARY.md). Run every required local check with `node check.mjs`. CI ([spec.yml](../../.github/workflows/spec.yml)) runs [the spec and doc checks](../../kriv/spec/verify.mjs) on every push and PR; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. Agent needs and open gaps: [development guide](../development/README.md#agent-development-needs).
 
 ## Files in this folder
 
@@ -29,6 +29,7 @@ Working start page for project state. The change loop, checklists, and templates
 ## Key links
 
 - [Agent guide](../../AGENTS.md)
+- [Glossary](../../GLOSSARY.md)
 - [Development workflow](../development/README.md)
 - [Archived plans](../archive/plans/README.md)
 - [M5 final short report](../m5-report.md)

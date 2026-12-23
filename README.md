@@ -1,14 +1,15 @@
 # Kriv-AFPL
 Agent-first Programming Language
 
-- [Agent guide](AGENTS.md): the entry point for AI agents — reading order by change type, guardrails, and links to the owner docs.
+- [Agent guide](AGENTS.md): the entry point for AI agents — route by change type, guardrails, and links to the owner docs.
+- [Glossary](GLOSSARY.md): the domain terms — fix round, one-try rate, dev set, held-out set, and more.
 - [Development workflow](docs/development/README.md): the step-by-step work loop, checklists, and templates for fixes, diagnostics, docs, and benchmark runs.
 - [Archived plans](docs/archive/plans/README.md): the folder and index for finished, replaced, or rejected plans.
 - [Visual stage plan](docs/plan-visual.md): a picture of stages M0 to M5.
 - [Full core plan](docs/core-plan.md): the complete plan and rules.
 - [Project progress](docs/progress/README.md): current state, dev results table, dated work log, and the patch plan (no open plan) with links to archived plans.
 - [Benchmark harness](bench/README.md): how the dev and held-out tasks, checks, and run commands work; [benchmark reports](bench/results/README.md) lists the report pairs and results.
-- [Kriv v0 spec](kriv/spec/README.md): the frozen M1 language reference, error catalog, TypeScript baseline error list, 19 broken programs with repairs, and the visible no-fix list.
+- [Kriv v0 spec](kriv/spec/README.md): the frozen M1 language reference, error catalog, TypeScript baseline error list, broken programs with repairs, the visible no-fix list, and the generated [counts ledger](kriv/spec/counts.md).
 - [M1 decisions](docs/m1-decisions.md): the settled v0 questions (syntax, types, memory, errors, modules, needs, stdlib) and the M1 results.
 - [M2 decisions](docs/m2-decisions.md): the Rust compiler and runtime, C output, driver commands, and the M2 sample.
 - [M2 sample](kriv/examples/sample/app.kriv): a pure program that compiles to a native binary and passes its tests; [broken copy](kriv/examples/sample-broken/app.kriv) repaired by one `kriv fix`.
@@ -22,6 +23,6 @@ Agent-first Programming Language
 - [TypeScript baseline report](bench/results/baseline-typescript-hy4-flash-nothinking.md): TypeScript run on the 25 dev tasks with the same `hy4-flash` model and setting (one-try rate 96.0%, final pass 96.0%).
 - [Held-out TypeScript report](bench/results/baseline-typescript-heldout-hy4-flash-nothinking.md): TypeScript run on the 25 held-out tasks with the same model and setting (final revised tests; one-try rate 100.0%, final pass 100.0%; 25/25 one-try).
 - [Held-out Kriv report](bench/results/baseline-kriv-heldout-hy4-flash-nothinking.md): Kriv v0 run on the same 25 held-out tasks (final revised tests; one-try rate 88.0%, final pass 96.0%).
-- [No-fix list](kriv/spec/no-fix.md): the 56 compile error classes without a safe patch, each with its stored reason.
+- [No-fix list](kriv/spec/no-fix.md): the compile error classes without a safe patch, each with its stored reason.
 
-The language is in `kriv/` (`compiler`, `runtime`, `spec`, and `examples`). `bench/` holds the benchmark harness, and `docs/` holds the plans, decisions, the M5 final short report, progress notes, the development workflow, and archived plans. Run every required local repo check with `node check.mjs` (prerequisites and steps are in [docs/progress/context.md](docs/progress/context.md#commands)). Run commands with `--manifest-path kriv/Cargo.toml`, for example `cargo test --workspace --manifest-path kriv/Cargo.toml`, or run Cargo from inside `kriv/`. Run the spec checks alone with `node kriv/spec/verify.mjs`. CI runs the spec checks on every push to `main` and pull request ([spec.yml](.github/workflows/spec.yml)). The full command runs on changes to `kriv/`, `bench/`, `check.mjs`, and workflows ([ci.yml](.github/workflows/ci.yml)).
+The language is in `kriv/` (`compiler`, `runtime`, `spec`, and `examples`). `bench/` holds the benchmark harness, and `docs/` holds the plans, decisions, the M5 final short report, progress notes, the development workflow, and archived plans. The module map is in [Project context](docs/progress/context.md#file-map). Run every required local repo check with `node check.mjs` (prerequisites and steps are in [docs/progress/context.md](docs/progress/context.md#commands)). Run commands with `--manifest-path kriv/Cargo.toml`, for example `cargo test --workspace --manifest-path kriv/Cargo.toml`, or run Cargo from inside `kriv/`. Run the spec checks alone with `node kriv/spec/verify.mjs`. CI runs the spec checks on every push to `main` and pull request ([spec.yml](.github/workflows/spec.yml)). The full command runs on changes to `kriv/`, `bench/`, `check.mjs`, and workflows ([ci.yml](.github/workflows/ci.yml)).

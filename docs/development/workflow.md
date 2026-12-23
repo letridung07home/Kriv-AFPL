@@ -2,7 +2,8 @@
 
 This page gives the order of one work block and its decision gates. Rules, settings, commands, and terms have one owner:
 
-- [Project context](../progress/context.md) owns the goal, frozen v0 rules, benchmark setting, rules for new fixes, terms, commands, and file map.
+- [GLOSSARY.md](../../GLOSSARY.md) owns the domain terms.
+- [Project context](../progress/context.md) owns the goal, frozen v0 rules, benchmark setting, rules for new fixes, commands, and file map.
 - [Bench README](../../bench/README.md) owns harness commands, task format, classification, and metric definitions.
 - [Bench results README](../../bench/results/README.md) owns the report catalogue, shared run conventions, and headline results.
 - [Spec README](../../kriv/spec/README.md) and [repairs README](../../kriv/spec/repairs/README.md) own catalog, fixture, and spec-check rules.
@@ -11,7 +12,7 @@ Record results with [templates.md](templates.md). Update files with [checklists.
 
 ## 1. Pick one target
 
-Read [Current state](../progress/README.md), [Project context](../progress/context.md), and [patch-plan.md](../progress/patch-plan.md). Check the branch and working tree.
+Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs it names. Open [patch-plan.md](../progress/patch-plan.md) before any fix or diagnostic work. Check the branch and working tree.
 
 Use the target rule in [Project context](../progress/context.md#rules-for-new-fixes): target no-fix classes with cost at least 2.0 on dev, plus classes with cost at least 0.9 on held-out. Reassess a low-cost class before spending work on it. Stop work on a class when it no longer appears at the top of round cost.
 
@@ -51,15 +52,15 @@ For docs or benchmark work, name the reader, the files to add or change, and the
 
 Use this order so generated files and counts stay correct:
 
-1. **Spec first.** Add or change the row in [errors.md](../../kriv/spec/errors.md). Run `node kriv/compiler/tools/gen_tables.mjs` to update the generated tables and `no-fix.md`. Never edit generated files by hand.
+1. **Spec first.** Add or change the row in [errors.md](../../kriv/spec/errors.md). Run `node kriv/compiler/tools/gen_tables.mjs` to update the generated tables, `no-fix.md`, and `counts.md`. Never edit generated files by hand.
 2. **Fix fixture (safe fix only).** Add a fixture `kriv/spec/repairs/NN-name/` with `broken/`, `fixed/`, and `error.json`; update [repairs/README.md](../../kriv/spec/repairs/README.md). `error.json` has one error and one patch that gives a clean check. A `no-fix` class gets no fixture.
 3. **Compiler and tests.** Add the parser, checker, or fixer code. Add focused tests in `kriv/compiler/tests/m4.rs` for error data, scope limits, and recovery. Check the exact error set so one unrelated error cannot slip in.
-4. **Counts and docs.** Run `node kriv/spec/verify.mjs`. Fix every stale number it reports. Use [checklists.md](checklists.md#counts-and-generated-files) for the full file list; some docs and tests are not checked by `verify.mjs`.
+4. **Counts and docs.** After a fixture or spec change, rerun `node kriv/compiler/tools/gen_tables.mjs` so [counts.md](../../kriv/spec/counts.md) and the generated tables stay current. Then run `node kriv/spec/verify.mjs`; fix every stale count, link, or anchor it reports. Use [checklists.md](checklists.md#counts-and-generated-files) for the fixture-table and test-count rules.
 5. **Local checks.** Run the smallest focused test while working. Before the dev run or PR, run `node check.mjs` from the repository root; it checks the required tools and runs every required repo check in order. The rows in [checklists.md](checklists.md#when-to-run-which-check) list the checks for each change type.
 
 ## 4. Run and judge the dev set
 
-Use the M5 setting from [Project context](../progress/context.md#benchmark-setting) and [bench/README.md](../../bench/README.md): 25 dev tasks, hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, fresh chat per task, 4 fix rounds, and `fix` patches offered (except a `--no-fix` comparison).
+Use the M5 setting from [Project context](../progress/context.md#benchmark-setting) and [bench/README.md](../../bench/README.md): the dev set, hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, fresh chat per task, 4 fix rounds, and `fix` patches offered (except a `--no-fix` comparison).
 
 Before the run:
 
@@ -86,7 +87,7 @@ Compare the new report with the current baseline before deciding:
 - Read numbers from the JSON report. Do not copy or edit report numbers by hand.
 - Compare one-try, final pass, first draft, mean fix rounds, fix success, top class costs, and task-by-task changes.
 - Audit every new failure and every recovered task.
-- Check the reference and test-set version. A report built with a different reference (for example, 53 vs 54 signatures) has a stated caveat.
+- Check the reference and test-set version. A report built with a different reference (for example, one before or after `fake.missing_file`) has a stated caveat.
 - Treat a one-task change with care when first-draft passes differ. Run variance can be as large as the gap.
 
 ### Decision gates
