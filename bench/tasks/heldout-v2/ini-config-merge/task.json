@@ -1,0 +1,6 @@
+{
+  "id": "ini-config-merge",
+  "title": "Parse and merge INI configuration files",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

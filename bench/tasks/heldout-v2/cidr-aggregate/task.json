@@ -1,0 +1,6 @@
+{
+  "id": "cidr-aggregate",
+  "title": "Aggregate IPv4 CIDR ranges",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

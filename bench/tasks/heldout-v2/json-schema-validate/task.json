@@ -1,0 +1,6 @@
+{
+  "id": "json-schema-validate",
+  "title": "Validate JSON values against a mini schema",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

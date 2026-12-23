@@ -1,0 +1,309 @@
+type PatchLine = { kind: String, text: String, marked: Bool, old_marked: Bool, new_marked: Bool }
+
+type Hunk = { old_start: Int, old_count: Int, new_start: Int, new_count: Int, lines: [PatchLine] }
+
+type ParseResult = { value: Int, pos: Int }
+
+type OutLine = { text: String, no_newline: Bool }
+
+fn split_lines(text: String) -> [String] {
+  if text.len == 0 {
+    return []
+  }
+  let parts = text.split("\n")
+  if parts[parts.len - 1].len == 0 {
+    let out: [String] = []
+    for i in 0..parts.len - 1 {
+      out.push(parts[i])
+    }
+    return out
+  }
+  return parts
+}
+
+fn has_trailing_newline(text: String) -> Bool {
+  if text.len == 0 {
+    return false
+  }
+  return text[text.len - 1] == "\n"
+}
+
+fn is_digit(ch: String) -> Bool {
+  return "0123456789".contains(ch)
+}
+
+fn char_at(s: String, i: Int) -> String {
+  if i < 0 or i >= s.len {
+    return ""
+  }
+  return s[i]
+}
+
+fn parse_number_at(s: String, start: Int) -> ParseResult {
+  if start >= s.len {
+    return ParseResult { value: 0 - 1, pos: start }
+  }
+  if not is_digit(char_at(s, start)) {
+    return ParseResult { value: 0 - 1, pos: start }
+  }
+  let end = start
+  for i in start..s.len {
+    if is_digit(s[i]) {
+      end = i + 1
+    } else {
+      break
+    }
+  }
+  let text = s.slice(start, end)
+  if text.len > 1 and text[0] == "0" {
+    return ParseResult { value: 0 - 1, pos: start }
+  }
+  let value = 0
+  for i in start..end {
+    value = value * 10 + "0123456789".index_of(s[i])
+  }
+  return ParseResult { value: value, pos: end }
+}
+
+fn parse_hunk_header(line: String) -> Hunk {
+  if not line.starts_with("@@ -") {
+    fail "invalid patch"
+  }
+  let p = 4
+  let r1 = parse_number_at(line, p)
+  if r1.value < 0 {
+    fail "invalid patch"
+  }
+  let old_start = r1.value
+  p = r1.pos
+  let old_count = 1
+  if char_at(line, p) == "," {
+    p = p + 1
+    let r2 = parse_number_at(line, p)
+    if r2.value < 0 {
+      fail "invalid patch"
+    }
+    old_count = r2.value
+    p = r2.pos
+  }
+  if p + 2 > line.len or line.slice(p, p + 2) != " +" {
+    fail "invalid patch"
+  }
+  p = p + 2
+  let r3 = parse_number_at(line, p)
+  if r3.value < 0 {
+    fail "invalid patch"
+  }
+  let new_start = r3.value
+  p = r3.pos
+  let new_count = 1
+  if char_at(line, p) == "," {
+    p = p + 1
+    let r4 = parse_number_at(line, p)
+    if r4.value < 0 {
+      fail "invalid patch"
+    }
+    new_count = r4.value
+    p = r4.pos
+  }
+  if p + 3 > line.len or line.slice(p, p + 3) != " @@" {
+    fail "invalid patch"
+  }
+  p = p + 3
+  if p < line.len and char_at(line, p) != " " {
+    fail "invalid patch"
+  }
+  return Hunk { old_start: old_start, old_count: old_count, new_start: new_start, new_count: new_count, lines: [] }
+}
+
+fn parse_patch(patch: String) -> [Hunk] {
+  let hunks: [Hunk] = []
+  if patch.len == 0 {
+    return hunks
+  }
+  let lines = split_lines(patch)
+  let header_seen = false
+  let i = 0
+  for _ in 0..lines.len {
+    if i >= lines.len {
+      break
+    }
+    let line = lines[i]
+    if line.len == 0 {
+      i = i + 1
+      continue
+    }
+    if line.starts_with("--- ") {
+      if header_seen or hunks.len > 0 {
+        fail "invalid patch"
+      }
+      if i + 1 >= lines.len or not lines[i + 1].starts_with("+++ ") {
+        fail "invalid patch"
+      }
+      header_seen = true
+      i = i + 2
+      continue
+    }
+    if line.starts_with("+++ ") {
+      fail "invalid patch"
+    }
+    if char_at(line, 0) == "@" {
+      let head = parse_hunk_header(line)
+      i = i + 1
+      let body: [PatchLine] = []
+      for _ in 0..lines.len {
+        if i >= lines.len {
+          break
+        }
+        let bl = lines[i]
+        if bl.len == 0 {
+          i = i + 1
+          continue
+        }
+        if char_at(bl, 0) == "@" {
+          break
+        }
+        if bl == "\\ No newline at end of file" {
+          if body.len == 0 {
+            fail "invalid patch"
+          }
+          let last = body[body.len - 1]
+          if last.marked {
+            fail "invalid patch"
+          }
+          last.marked = true
+          if last.kind == "context" or last.kind == "delete" {
+            last.old_marked = true
+          }
+          if last.kind == "context" or last.kind == "add" {
+            last.new_marked = true
+          }
+          i = i + 1
+          continue
+        }
+        let ch = char_at(bl, 0)
+        let kind = ""
+        if ch == " " {
+          kind = "context"
+        } else if ch == "-" {
+          kind = "delete"
+        } else if ch == "+" {
+          kind = "add"
+        } else {
+          fail "invalid patch"
+        }
+        body.push(PatchLine { kind: kind, text: bl.slice(1, bl.len), marked: false, old_marked: false, new_marked: false })
+        i = i + 1
+      }
+      let old_lines = 0
+      let new_lines = 0
+      let last_old = 0 - 1
+      let last_new = 0 - 1
+      for j in 0..body.len {
+        if body[j].kind != "add" {
+          old_lines = old_lines + 1
+          last_old = j
+        }
+        if body[j].kind != "delete" {
+          new_lines = new_lines + 1
+          last_new = j
+        }
+      }
+      if old_lines != head.old_count or new_lines != head.new_count {
+        fail "invalid patch"
+      }
+      for j in 0..body.len {
+        if body[j].old_marked and j != last_old {
+          fail "invalid patch"
+        }
+        if body[j].new_marked and j != last_new {
+          fail "invalid patch"
+        }
+      }
+      head.lines = body
+      hunks.push(head)
+      continue
+    }
+    fail "invalid patch"
+  }
+  return hunks
+}
+
+fn apply_unified_diff(original: String, patch: String) -> String {
+  let hunks = parse_patch(patch)
+  let orig = split_lines(original)
+  let orig_trailing = has_trailing_newline(original)
+  let out: [OutLine] = []
+  let cursor = 0
+  let prev_end = 0
+  for hunk in hunks {
+    let old_count = hunk.old_count
+    let base = 0
+    if old_count == 0 {
+      base = hunk.old_start
+    } else {
+      base = hunk.old_start - 1
+    }
+    if base < 0 or base + old_count > orig.len {
+      fail "hunk out of range"
+    }
+    if base < prev_end {
+      fail "overlapping hunks"
+    }
+    let old_lines: [String] = []
+    let old_marks: [Bool] = []
+    for b in hunk.lines {
+      if b.kind == "context" or b.kind == "delete" {
+        old_lines.push(b.text)
+        old_marks.push(b.old_marked)
+      }
+    }
+    for k in 0..old_lines.len {
+      let idx = base + k
+      let expected_no_nl = idx == orig.len - 1 and not orig_trailing
+      if old_lines[k] != orig[idx] {
+        fail "context mismatch at line " + str.from_int(idx + 1)
+      }
+      if old_marks[k] != expected_no_nl {
+        if old_marks[k] and idx != orig.len - 1 {
+          fail "invalid patch"
+        }
+        fail "context mismatch at line " + str.from_int(idx + 1)
+      }
+    }
+    for j in cursor..base {
+      let no_nl = j == orig.len - 1 and not orig_trailing
+      out.push(OutLine { text: orig[j], no_newline: no_nl })
+    }
+    for b in hunk.lines {
+      if b.kind == "context" or b.kind == "add" {
+        out.push(OutLine { text: b.text, no_newline: b.new_marked })
+      }
+    }
+    cursor = base + old_count
+    prev_end = base + old_count
+  }
+  for j in cursor..orig.len {
+    let no_nl = j == orig.len - 1 and not orig_trailing
+    out.push(OutLine { text: orig[j], no_newline: no_nl })
+  }
+  for j in 0..out.len {
+    if j + 1 < out.len {
+      if out[j].no_newline {
+        fail "invalid patch"
+      }
+    }
+  }
+  if out.len == 0 {
+    return ""
+  }
+  let texts: [String] = []
+  for line in out {
+    texts.push(line.text)
+  }
+  let joined = texts.join("\n")
+  if out[out.len - 1].no_newline {
+    return joined
+  }
+  return joined + "\n"
+}

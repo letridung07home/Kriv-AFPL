@@ -1,0 +1,3 @@
+fn validate_schema(schema: Json, value: Json) -> [String] {
+  return []
+}

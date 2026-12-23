@@ -12,7 +12,7 @@ Add a new entry at the top of [progress-log.md](../progress/progress-log.md), un
 - **Goal:** <one sentence>
 - **Done:** <files, code, tests, docs, and reports added or changed>
 - **Checks:** <commands and results>
-- **Dev run at the M5 setting:** <one-try, final pass, first draft, mean rounds, target class result, new failures and recoveries; if blocked, say why and give the exact command> (omit if no run)
+- **Dev run at the fixed setting:** <one-try, final pass, first draft, mean rounds, target class result, new failures and recoveries; if blocked, say why and give the exact command> (omit if no run)
 - **Decision:** <keep, reject, or docs-only; held-out status; caveats>
 - **Next:** <the next target or action>
 ```
@@ -65,13 +65,14 @@ After the table, add a short analysis:
 
 ## Benchmark naming
 
-Use a name that says what changed. Use the same name for the report and work directory, and put `dev` or `heldout` in the run ID.
+Use a name that says what changed. Use the same name for the report and work directory, and put `dev`, `heldout`, or `heldout-v2` in the run ID.
 
 - Report and work directory: `<class-or-change>-hy4-flash-nothinking` (for example, `while-diagnostic-hy4-flash-nothinking`).
-- Dev run ID: `kriv-dev-<name>`.
-- Held-out run ID: `kriv-heldout-<name>`.
+- Dev run ID: `kriv-dev-<name>` or `typescript-dev-<name>`.
+- Held-out run ID: `kriv-heldout-<name>` or `typescript-heldout-<name>`.
+- Held-out v2 run ID: `kriv-heldout-v2-<name>` or `typescript-heldout-v2-<name>`.
 
-Run held-out once after dev improves.
+Run held-out or held-out v2 once per language after dev improves.
 
 ## Patch-plan entry
 

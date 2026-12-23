@@ -1,0 +1,113 @@
+import { evaluate_roman } from "../src/solution.kriv"
+
+test "adds canonical Roman numerals" {
+  expect evaluate_roman("I + I") == "II"
+  expect evaluate_roman("IV + VI") == "X"
+  expect evaluate_roman("XLV + LV") == "C"
+  expect evaluate_roman("CMXCIX + I") == "M"
+  expect evaluate_roman("M + M") == "MM"
+  expect evaluate_roman("DCCC + C") == "CM"
+}
+
+test "subtracts and multiplies canonical Roman numerals" {
+  expect evaluate_roman("X - I") == "IX"
+  expect evaluate_roman("C - XL") == "LX"
+  expect evaluate_roman("MM - DCCC") == "MCC"
+  expect evaluate_roman("MCMXCIV - I") == "MCMXCIII"
+  expect evaluate_roman("VI * VII") == "XLII"
+  expect evaluate_roman("XL * L") == "MM"
+  expect evaluate_roman("I * MMMCMXCIX") == "MMMCMXCIX"
+}
+
+test "divides with truncation toward zero" {
+  expect evaluate_roman("X / III") == "III"
+  expect evaluate_roman("V / II") == "II"
+  expect evaluate_roman("C / X") == "X"
+  expect evaluate_roman("MMM / II") == "MD"
+  expect evaluate_roman("IV / II") == "II"
+  expect evaluate_roman("I / I") == "I"
+}
+
+test "ignores spaces and tabs between tokens" {
+  expect evaluate_roman("IV+VI") == "X"
+  expect evaluate_roman("  XLV   *  II  ") == "XC"
+  expect evaluate_roman("\tC-\tI") == "XCIX"
+  expect evaluate_roman("M/I") == "M"
+  expect evaluate_roman(" XL\t+\tXL ") == "LXXX"
+}
+
+test "handles boundary results from 1 to 3999" {
+  expect evaluate_roman("I + I") == "II"
+  expect evaluate_roman("MMMCMXCIX - MMMCMXCVIII") == "I"
+  expect evaluate_roman("I + MMMCMXCVIII") == "MMMCMXCIX"
+  expect evaluate_roman("MMMCMXCIX / I") == "MMMCMXCIX"
+  expect evaluate_roman("I * I") == "I"
+}
+
+test "rejects non-canonical and malformed numerals" {
+  expect_fail evaluate_roman("IIII + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + IIII"), "invalid numeral"
+  expect_fail evaluate_roman("VX + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + VX"), "invalid numeral"
+  expect_fail evaluate_roman("IC + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + IC"), "invalid numeral"
+  expect_fail evaluate_roman("XXXX + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + XXXX"), "invalid numeral"
+  expect_fail evaluate_roman("LL + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + LL"), "invalid numeral"
+  expect_fail evaluate_roman("VV + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + VV"), "invalid numeral"
+  expect_fail evaluate_roman("DD + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + DD"), "invalid numeral"
+  expect_fail evaluate_roman("MCMC + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + MCMC"), "invalid numeral"
+  expect_fail evaluate_roman("MMMM + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + MMMM"), "invalid numeral"
+  expect_fail evaluate_roman("iv + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + iv"), "invalid numeral"
+  expect_fail evaluate_roman("ABC + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + ABC"), "invalid numeral"
+  expect_fail evaluate_roman("I! + I"), "invalid numeral"
+  expect_fail evaluate_roman("I + I!"), "invalid numeral"
+  expect_fail evaluate_roman("IIII + VX"), "invalid numeral"
+  expect_fail evaluate_roman("abc + IIII"), "invalid numeral"
+}
+
+test "rejects results outside 1 to 3999" {
+  expect_fail evaluate_roman("MMMCMXCIX + I"), "out of range"
+  expect_fail evaluate_roman("I - I"), "out of range"
+  expect_fail evaluate_roman("I - II"), "out of range"
+  expect_fail evaluate_roman("I / V"), "out of range"
+  expect_fail evaluate_roman("II / V"), "out of range"
+  expect_fail evaluate_roman("MMMCMXCIX * II"), "out of range"
+  expect_fail evaluate_roman("M * M"), "out of range"
+  expect_fail evaluate_roman("N + N"), "out of range"
+  expect_fail evaluate_roman("N * V"), "out of range"
+}
+
+test "handles zero input and rejects division by zero" {
+  expect evaluate_roman("N + I") == "I"
+  expect evaluate_roman("I + N") == "I"
+  expect evaluate_roman("V - N") == "V"
+  expect evaluate_roman("N + V") == "V"
+  expect_fail evaluate_roman("V / N"), "division by zero"
+  expect_fail evaluate_roman("N / N"), "division by zero"
+  expect_fail evaluate_roman("N / V"), "out of range"
+  expect_fail evaluate_roman("N - I"), "out of range"
+}
+
+test "checks token shape before numeral validity" {
+  expect_fail evaluate_roman(""), "invalid expression"
+  expect_fail evaluate_roman("   "), "invalid expression"
+  expect_fail evaluate_roman("X"), "invalid expression"
+  expect_fail evaluate_roman("X +"), "invalid expression"
+  expect_fail evaluate_roman("+ X"), "invalid expression"
+  expect_fail evaluate_roman("X + I + V"), "invalid expression"
+  expect_fail evaluate_roman("X ++ I"), "invalid expression"
+  expect_fail evaluate_roman("V + -"), "invalid expression"
+  expect_fail evaluate_roman("X Y + I"), "invalid expression"
+  expect_fail evaluate_roman("abc +"), "invalid expression"
+  expect_fail evaluate_roman("X + I!"), "invalid numeral"
+  expect_fail evaluate_roman("V\n+ I"), "invalid numeral"
+  expect_fail evaluate_roman("abc + IIII"), "invalid numeral"
+}

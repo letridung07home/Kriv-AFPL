@@ -1,0 +1,6 @@
+{
+  "id": "shuffle-bag",
+  "title": "Seven-bag random piece generator",
+  "difficulty": "medium",
+  "needs": ["random"]
+}

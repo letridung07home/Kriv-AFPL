@@ -1,0 +1,77 @@
+import { Interval, schedule_intervals } from "../src/solution.kriv"
+
+fn interval(id: String, start: Int, end: Int, weight: Int) -> Interval {
+  return Interval { id: id, start: start, end: end, weight: weight }
+}
+
+fn no_intervals() -> [Interval] {
+  return []
+}
+
+fn no_ids() -> [String] {
+  return []
+}
+
+test "follows the documented example" {
+  let intervals: [Interval] = [interval("a", 1, 4, 3), interval("b", 0, 2, 2), interval("c", 3, 6, 4), interval("d", 4, 7, 5)]
+  expect schedule_intervals(intervals) == ["a", "d"]
+}
+
+test "prefers the best combination over greedy picks" {
+  let intervals: [Interval] = [interval("a", 0, 10, 10), interval("b", 0, 4, 5), interval("c", 4, 8, 5), interval("d", 8, 12, 5)]
+  expect schedule_intervals(intervals) == ["b", "c", "d"]
+  let tie: [Interval] = [interval("a", 0, 10, 10), interval("b", 0, 4, 5), interval("c", 4, 8, 5)]
+  expect schedule_intervals(tie) == ["a"]
+}
+
+test "allows touching intervals and rejects overlapping ones" {
+  let chain: [Interval] = [interval("a", 0, 2, 1), interval("b", 2, 4, 1), interval("c", 4, 6, 1)]
+  expect schedule_intervals(chain) == ["a", "b", "c"]
+  let middle: [Interval] = [interval("a", 0, 2, 1), interval("b", 2, 4, 1), interval("d", 1, 3, 10)]
+  expect schedule_intervals(middle) == ["d"]
+  let overlap: [Interval] = [interval("b", 0, 3, 5), interval("a", 2, 5, 5)]
+  expect schedule_intervals(overlap) == ["a"]
+}
+
+test "breaks weight ties by fewer intervals" {
+  let first: [Interval] = [interval("a", 0, 6, 5), interval("b", 0, 2, 2), interval("c", 2, 4, 3)]
+  expect schedule_intervals(first) == ["a"]
+  let second: [Interval] = [interval("x", 0, 10, 10), interval("y", 0, 3, 4), interval("z", 3, 6, 4), interval("w", 6, 10, 2)]
+  expect schedule_intervals(second) == ["x"]
+}
+
+test "breaks equal weight and count ties by smaller ids" {
+  let first: [Interval] = [interval("b1", 0, 3, 5), interval("b2", 3, 6, 5), interval("a1", 0, 2, 5), interval("a2", 2, 4, 5)]
+  expect schedule_intervals(first) == ["a1", "a2"]
+  let second: [Interval] = [interval("z1", 0, 3, 4), interval("z2", 3, 6, 4), interval("a1", 0, 2, 4), interval("a2", 2, 6, 4)]
+  expect schedule_intervals(second) == ["a1", "a2"]
+}
+
+test "handles negative coordinates and chain ties" {
+  let intervals: [Interval] = [interval("a", 0 - 10, 0 - 5, 3), interval("b", 0 - 5, 0, 4), interval("c", 0, 5, 2), interval("d", 0 - 3, 2, 6)]
+  expect schedule_intervals(intervals) == ["a", "d"]
+  let below: [Interval] = [interval("b", 0 - 2, 1, 7), interval("a", 0 - 5, 0 - 2, 7)]
+  expect schedule_intervals(below) == ["a", "b"]
+}
+
+test "rejects invalid intervals" {
+  expect_fail schedule_intervals([interval("", 0, 1, 1)]), "invalid interval"
+  expect_fail schedule_intervals([interval("a", 1, 1, 1)]), "invalid interval"
+  expect_fail schedule_intervals([interval("a", 2, 1, 1)]), "invalid interval"
+  expect_fail schedule_intervals([interval("a", 0, 2, 0)]), "invalid interval"
+  expect_fail schedule_intervals([interval("a", 0, 2, 0 - 3)]), "invalid interval"
+  expect_fail schedule_intervals([interval("ok", 0, 1, 10), interval("bad", 2, 1, 1)]), "invalid interval"
+  expect_fail schedule_intervals([interval("a", 0, 1, 1), interval("a", 5, 5, 1)]), "invalid interval"
+}
+
+test "rejects duplicate ids" {
+  expect_fail schedule_intervals([interval("a", 0, 1, 1), interval("a", 2, 3, 2)]), "duplicate id"
+  expect_fail schedule_intervals([interval("x", 0, 5, 3), interval("y", 0, 2, 1), interval("x", 0, 2, 1)]), "duplicate id"
+}
+
+test "handles empty, single, and unsorted inputs" {
+  expect schedule_intervals(no_intervals()) == no_ids()
+  expect schedule_intervals([interval("only", 4, 9, 3)]) == ["only"]
+  let unsorted: [Interval] = [interval("x", 0, 2, 1), interval("a", 2, 4, 1), interval("m", 4, 6, 1)]
+  expect schedule_intervals(unsorted) == ["a", "m", "x"]
+}

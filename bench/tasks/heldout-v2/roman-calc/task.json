@@ -1,0 +1,6 @@
+{
+  "id": "roman-calc",
+  "title": "Evaluate Roman numeral arithmetic",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

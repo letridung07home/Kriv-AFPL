@@ -1,0 +1,5 @@
+type ResourceResult = { changed: Bool, etag: String, payload: String }
+
+fn revalidate_resource(url: String, cached_etag: String | Null) -> ResourceResult {
+  return ResourceResult { changed: false, etag: "", payload: "" }
+}

@@ -1,0 +1,3 @@
+fn next_pieces(count: Int) -> [String] {
+  return []
+}

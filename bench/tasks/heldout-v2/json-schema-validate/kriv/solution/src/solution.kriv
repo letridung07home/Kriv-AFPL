@@ -1,0 +1,508 @@
+fn is_valid_type_name(name: String) -> Bool {
+  if name == "object" or name == "array" or name == "string" or name == "integer" or name == "number" or name == "boolean" or name == "null" {
+    return true
+  }
+  return false
+}
+
+fn schema_get(obj: Map<Json>, key: String) -> Json {
+  let v = obj.get(key)
+  if v == null {
+    fail "invalid schema"
+  }
+  return v
+}
+
+fn value_get(obj: Map<Json>, key: String) -> Json {
+  let v = obj.get(key)
+  if v == null {
+    fail "invalid value"
+  }
+  return v
+}
+
+fn has_string(items: [String], name: String) -> Bool {
+  for item in items {
+    if item == name {
+      return true
+    }
+  }
+  return false
+}
+
+fn check_count_key(obj: Map<Json>, key: String) {
+  if not obj.has(key) {
+    return
+  }
+  let v = schema_get(obj, key)
+  let ok = match v {
+    Json.Int(n) => n >= 0,
+    _ => false,
+  }
+  if not ok {
+    fail "invalid schema"
+  }
+}
+
+fn check_int_key(obj: Map<Json>, key: String) {
+  if not obj.has(key) {
+    return
+  }
+  let v = schema_get(obj, key)
+  let ok = match v {
+    Json.Int(_) => true,
+    _ => false,
+  }
+  if not ok {
+    fail "invalid schema"
+  }
+}
+
+fn check_schema_obj(obj: Map<Json>) {
+  if obj.has("type") {
+    let tv = schema_get(obj, "type")
+    match tv {
+      Json.Str(name) => {
+        if not is_valid_type_name(name) {
+          fail "invalid schema"
+        }
+      },
+      Json.Arr(items) => {
+        if items.len == 0 {
+          fail "invalid schema"
+        }
+        let seen: [String] = []
+        for item in items {
+          match item {
+            Json.Str(name) => {
+              if not is_valid_type_name(name) {
+                fail "invalid schema"
+              }
+              if has_string(seen, name) {
+                fail "invalid schema"
+              }
+              seen.push(name)
+            },
+            _ => {
+              fail "invalid schema"
+            },
+          }
+        }
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+  if obj.has("enum") {
+    let ev = schema_get(obj, "enum")
+    let ok = match ev {
+      Json.Arr(_) => true,
+      _ => false,
+    }
+    if not ok {
+      fail "invalid schema"
+    }
+  }
+  if obj.has("required") {
+    let rv = schema_get(obj, "required")
+    match rv {
+      Json.Arr(items) => {
+        let seen: [String] = []
+        for item in items {
+          match item {
+            Json.Str(name) => {
+              if has_string(seen, name) {
+                fail "invalid schema"
+              }
+              seen.push(name)
+            },
+            _ => {
+              fail "invalid schema"
+            },
+          }
+        }
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+  if obj.has("properties") {
+    let pv = schema_get(obj, "properties")
+    match pv {
+      Json.Obj(props) => {
+        let keys = props.keys()
+        for key in keys {
+          let child = props.get(key)
+          if child == null {
+            fail "invalid schema"
+          }
+          check_schema(child)
+        }
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+  if obj.has("additionalProperties") {
+    let av = schema_get(obj, "additionalProperties")
+    match av {
+      Json.Bool(_) => {},
+      Json.Obj(ap) => {
+        check_schema_obj(ap)
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+  if obj.has("items") {
+    let iv = schema_get(obj, "items")
+    match iv {
+      Json.Obj(item_schema) => {
+        check_schema_obj(item_schema)
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+  check_count_key(obj, "minItems")
+  check_count_key(obj, "maxItems")
+  check_count_key(obj, "minLength")
+  check_count_key(obj, "maxLength")
+  check_count_key(obj, "minProperties")
+  check_count_key(obj, "maxProperties")
+  check_int_key(obj, "minimum")
+  check_int_key(obj, "maximum")
+  if obj.has("uniqueItems") {
+    let uv = schema_get(obj, "uniqueItems")
+    let ok = match uv {
+      Json.Bool(_) => true,
+      _ => false,
+    }
+    if not ok {
+      fail "invalid schema"
+    }
+  }
+}
+
+fn check_schema(schema: Json) {
+  match schema {
+    Json.Obj(obj) => {
+      check_schema_obj(obj)
+    },
+    _ => {
+      fail "invalid schema"
+    },
+  }
+}
+
+fn matches_type(value: Json, name: String) -> Bool {
+  return match value {
+    Json.Null => name == "null",
+    Json.Bool(_) => name == "boolean",
+    Json.Int(_) => name == "integer" or name == "number",
+    Json.Str(_) => name == "string",
+    Json.Arr(_) => name == "array",
+    Json.Obj(_) => name == "object",
+  }
+}
+
+fn child_pointer(pointer: String, segment: String) -> String {
+  if pointer.len == 0 {
+    return "/" + segment
+  }
+  return pointer + "/" + segment
+}
+
+fn push_node_error(errs: [String], pointer: String, message: String) {
+  if pointer.len == 0 {
+    errs.push(message)
+  } else {
+    errs.push(pointer + ": " + message)
+  }
+}
+
+fn opt_int(schema: Map<Json>, key: String) -> Int | Null {
+  if not schema.has(key) {
+    return null
+  }
+  let v = schema_get(schema, key)
+  match v {
+    Json.Int(n) => {
+      return n
+    },
+    _ => {
+      fail "invalid schema"
+    },
+  }
+}
+
+fn check_type_keyword(schema: Map<Json>, value: Json, pointer: String, errs: [String]) {
+  if not schema.has("type") {
+    return
+  }
+  let tv = schema_get(schema, "type")
+  match tv {
+    Json.Str(name) => {
+      if not matches_type(value, name) {
+        push_node_error(errs, pointer, "expected " + name)
+      }
+    },
+    Json.Arr(items) => {
+      let ok = false
+      let names = ""
+      for item in items {
+        match item {
+          Json.Str(name) => {
+            if names.len > 0 {
+              names = names + " or "
+            }
+            names = names + name
+            if matches_type(value, name) {
+              ok = true
+            }
+          },
+          _ => {
+            fail "invalid schema"
+          },
+        }
+      }
+      if not ok {
+        push_node_error(errs, pointer, "expected " + names)
+      }
+    },
+    _ => {
+      fail "invalid schema"
+    },
+  }
+}
+
+fn check_enum_keyword(schema: Map<Json>, value: Json, pointer: String, errs: [String]) {
+  if not schema.has("enum") {
+    return
+  }
+  let ev = schema_get(schema, "enum")
+  match ev {
+    Json.Arr(options) => {
+      let found = false
+      for option in options {
+        if option == value {
+          found = true
+        }
+      }
+      if not found {
+        push_node_error(errs, pointer, "enum mismatch")
+      }
+    },
+    _ => {
+      fail "invalid schema"
+    },
+  }
+}
+
+fn validate_object(schema: Map<Json>, obj: Map<Json>, pointer: String, errs: [String]) {
+  if schema.has("required") {
+    let rv = schema_get(schema, "required")
+    match rv {
+      Json.Arr(names) => {
+        for item in names {
+          match item {
+            Json.Str(name) => {
+              if not obj.has(name) {
+                push_node_error(errs, pointer, "missing required property \"" + name + "\"")
+              }
+            },
+            _ => {
+              fail "invalid schema"
+            },
+          }
+        }
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+  let min_p = opt_int(schema, "minProperties")
+  if min_p != null {
+    if obj.len < min_p {
+      push_node_error(errs, pointer, "too few properties")
+    }
+  }
+  let max_p = opt_int(schema, "maxProperties")
+  if max_p != null {
+    if obj.len > max_p {
+      push_node_error(errs, pointer, "too many properties")
+    }
+  }
+  let keys = obj.keys()
+  keys.sort()
+  for key in keys {
+    let value = value_get(obj, key)
+    let child_ptr = child_pointer(pointer, key)
+    let handled = false
+    if schema.has("properties") {
+      let pv = schema_get(schema, "properties")
+      match pv {
+        Json.Obj(props) => {
+          if props.has(key) {
+            let child_schema = schema_get(props, key)
+            match child_schema {
+              Json.Obj(child_obj) => {
+                validate_node(child_obj, value, child_ptr, errs)
+                handled = true
+              },
+              _ => {
+                fail "invalid schema"
+              },
+            }
+          }
+        },
+        _ => {
+          fail "invalid schema"
+        },
+      }
+    }
+    if not handled {
+      if schema.has("additionalProperties") {
+        let av = schema_get(schema, "additionalProperties")
+        match av {
+          Json.Bool(allowed) => {
+            if not allowed {
+              errs.push(child_ptr + ": additional property \"" + key + "\"")
+            }
+          },
+          Json.Obj(ap) => {
+            validate_node(ap, value, child_ptr, errs)
+          },
+          _ => {
+            fail "invalid schema"
+          },
+        }
+      }
+    }
+  }
+}
+
+fn validate_array(schema: Map<Json>, items: [Json], pointer: String, errs: [String]) {
+  let min_i = opt_int(schema, "minItems")
+  if min_i != null {
+    if items.len < min_i {
+      push_node_error(errs, pointer, "too few items")
+    }
+  }
+  let max_i = opt_int(schema, "maxItems")
+  if max_i != null {
+    if items.len > max_i {
+      push_node_error(errs, pointer, "too many items")
+    }
+  }
+  if schema.has("uniqueItems") {
+    let uv = schema_get(schema, "uniqueItems")
+    match uv {
+      Json.Bool(unique) => {
+        if unique {
+          let dup = false
+          for i in 0..items.len {
+            if not dup {
+              for j in (i + 1)..items.len {
+                if items[i] == items[j] {
+                  dup = true
+                  break
+                }
+              }
+            }
+          }
+          if dup {
+            push_node_error(errs, pointer, "items not unique")
+          }
+        }
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+  if schema.has("items") {
+    let iv = schema_get(schema, "items")
+    match iv {
+      Json.Obj(item_schema) => {
+        for i in 0..items.len {
+          validate_node(item_schema, items[i], child_pointer(pointer, str.from_int(i)), errs)
+        }
+      },
+      _ => {
+        fail "invalid schema"
+      },
+    }
+  }
+}
+
+fn validate_string(schema: Map<Json>, text: String, pointer: String, errs: [String]) {
+  let min_l = opt_int(schema, "minLength")
+  if min_l != null {
+    if text.len < min_l {
+      push_node_error(errs, pointer, "string too short")
+    }
+  }
+  let max_l = opt_int(schema, "maxLength")
+  if max_l != null {
+    if text.len > max_l {
+      push_node_error(errs, pointer, "string too long")
+    }
+  }
+}
+
+fn validate_int(schema: Map<Json>, n: Int, pointer: String, errs: [String]) {
+  let min_v = opt_int(schema, "minimum")
+  if min_v != null {
+    if n < min_v {
+      push_node_error(errs, pointer, "below minimum")
+    }
+  }
+  let max_v = opt_int(schema, "maximum")
+  if max_v != null {
+    if n > max_v {
+      push_node_error(errs, pointer, "above maximum")
+    }
+  }
+}
+
+fn validate_node(schema: Map<Json>, value: Json, pointer: String, errs: [String]) {
+  check_type_keyword(schema, value, pointer, errs)
+  check_enum_keyword(schema, value, pointer, errs)
+  match value {
+    Json.Obj(obj) => {
+      validate_object(schema, obj, pointer, errs)
+    },
+    Json.Arr(items) => {
+      validate_array(schema, items, pointer, errs)
+    },
+    Json.Str(text) => {
+      validate_string(schema, text, pointer, errs)
+    },
+    Json.Int(n) => {
+      validate_int(schema, n, pointer, errs)
+    },
+    Json.Null => {},
+    Json.Bool(_) => {},
+  }
+}
+
+fn validate_schema(schema: Json, value: Json) -> [String] {
+  check_schema(schema)
+  let errs: [String] = []
+  match schema {
+    Json.Obj(obj) => {
+      validate_node(obj, value, "", errs)
+    },
+    _ => {
+      fail "invalid schema"
+    },
+  }
+  return errs
+}

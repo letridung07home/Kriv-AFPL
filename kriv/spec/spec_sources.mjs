@@ -329,6 +329,7 @@ export function loadSpecSources(langDir, { allowMissingDirs = false } = {}) {
     tasks: {
       dev: listDirs(path.join(root, "bench", "tasks", "dev"), allowMissingDirs).length,
       heldout: listDirs(path.join(root, "bench", "tasks", "heldout"), allowMissingDirs).length,
+      heldoutV2: listDirs(path.join(root, "bench", "tasks", "heldout-v2"), allowMissingDirs).length,
     },
     counts: catalogCounts(catalog),
   };
@@ -373,5 +374,6 @@ export function buildLedger(sources) {
     ["Measured \`o200k_base\` tokens", formatInt(measuredO)],
     ["Dev tasks", String(tasks.dev)],
     ["Held-out tasks", String(tasks.heldout)],
+    ["Held-out v2 tasks", String(tasks.heldoutV2)],
   ];
 }

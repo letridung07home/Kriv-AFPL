@@ -88,6 +88,20 @@ export const CHECK_STEPS = [
     args: ["cli.ts", "validate", "--suite", "heldout", "--lang", "kriv"],
     cwd: "bench",
   },
+  {
+    id: "validate-heldout-v2-typescript",
+    label: "Validate held-out v2 tasks (TypeScript)",
+    cmd: "node",
+    args: ["cli.ts", "validate", "--suite", "heldout-v2"],
+    cwd: "bench",
+  },
+  {
+    id: "validate-heldout-v2-kriv",
+    label: "Validate held-out v2 tasks (Kriv)",
+    cmd: "node",
+    args: ["cli.ts", "validate", "--suite", "heldout-v2", "--lang", "kriv"],
+    cwd: "bench",
+  },
 ];
 
 const ALL_CHECKS = CHECK_STEPS.map((step) => step.id);

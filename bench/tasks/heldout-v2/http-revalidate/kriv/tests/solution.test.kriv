@@ -1,0 +1,176 @@
+import { ResourceResult, revalidate_resource } from "../src/solution.kriv"
+
+fn url_a() -> String {
+  return "https://api.example.test/items/42"
+}
+
+fn accept_only() -> Map<String> {
+  return { "accept": "application/json" }
+}
+
+fn with_etag(etag: String) -> Map<String> {
+  return { "accept": "application/json", "if-none-match": etag }
+}
+
+fn ok_result(changed: Bool, etag: String, payload: String) -> ResourceResult {
+  return ResourceResult { changed: changed, etag: etag, payload: payload }
+}
+
+test "fetches a resource without a cached etag" {
+  let u = url_a()
+  fake.http("GET", u, 200, "{\"etag\":\"v1\",\"payload\":\"hello\"}")
+  let result = revalidate_resource(u, null)
+  expect result == ok_result(true, "v1", "hello")
+  let requests = fake.requests()
+  expect requests.len == 1
+  expect requests[0].method == "GET"
+  expect requests[0].url == u
+  expect requests[0].headers == accept_only()
+  expect requests[0].body == null
+}
+
+test "revalidates with the cached etag and handles 304" {
+  let u = url_a()
+  fake.http("GET", u, 304, "not-json {")
+  let result = revalidate_resource(u, "v1")
+  expect result == ok_result(false, "v1", "")
+  let requests = fake.requests()
+  expect requests.len == 1
+  expect requests[0].method == "GET"
+  expect requests[0].url == u
+  expect requests[0].headers == with_etag("v1")
+  expect requests[0].body == null
+}
+
+test "returns updated content when the etag changes" {
+  let u = url_a()
+  fake.http("GET", u, 200, "{\"etag\":\"v2\",\"payload\":\"new body\"}")
+  let result = revalidate_resource(u, "v1")
+  expect result == ok_result(true, "v2", "new body")
+  let requests = fake.requests()
+  expect requests.len == 1
+  expect requests[0].headers == with_etag("v1")
+  expect requests[0].body == null
+}
+
+test "accepts an empty payload and ignores extra fields" {
+  let u = url_a()
+  fake.http("GET", u, 200, "{\"etag\":\"v1\",\"payload\":\"\",\"extra\":{\"nested\":true},\"count\":3}")
+  fake.http("GET", u, 200, "{\"payload\":\"p\",\"etag\":\"e\"}")
+  let first = revalidate_resource(u, null)
+  expect first == ok_result(true, "v1", "")
+  let second = revalidate_resource(u, "old")
+  expect second == ok_result(true, "e", "p")
+  let requests = fake.requests()
+  expect requests.len == 2
+  expect requests[0].headers == accept_only()
+  expect requests[1].headers == with_etag("old")
+}
+
+test "treats an empty cached etag as a real header value" {
+  let u = url_a()
+  fake.http("GET", u, 304, "")
+  fake.http("GET", u, 200, "{\"etag\":\"v9\",\"payload\":\"p\"}")
+  let not_modified = revalidate_resource(u, "")
+  expect not_modified == ok_result(false, "", "")
+  let updated = revalidate_resource(u, "")
+  expect updated == ok_result(true, "v9", "p")
+  let requests = fake.requests()
+  expect requests.len == 2
+  expect requests[0].headers == with_etag("")
+  expect requests[1].headers == with_etag("")
+}
+
+test "rejects 304 without a cached etag" {
+  let u = url_a()
+  fake.http("GET", u, 304, "{\"etag\":\"v1\",\"payload\":\"x\"}")
+  fake.http("GET", u, 304, "")
+  expect_fail revalidate_resource(u, null), "unexpected 304"
+  expect_fail revalidate_resource(u, null), "unexpected 304"
+  expect fake.requests().len == 2
+}
+
+test "reports 404 and other statuses before parsing the body" {
+  let u = url_a()
+  fake.http("GET", u, 404, "not json")
+  fake.http("GET", u, 404, "")
+  fake.http("GET", u, 500, "boom")
+  fake.http("GET", u, 201, "{\"etag\":\"v1\",\"payload\":\"x\"}")
+  fake.http("GET", u, 503, "")
+  expect_fail revalidate_resource(u, null), "not found"
+  expect_fail revalidate_resource(u, "v1"), "not found"
+  expect_fail revalidate_resource(u, null), "unexpected status: 500"
+  expect_fail revalidate_resource(u, null), "unexpected status: 201"
+  expect_fail revalidate_resource(u, "v1"), "unexpected status: 503"
+  let requests = fake.requests()
+  expect requests.len == 5
+  expect requests[0].headers == accept_only()
+  expect requests[1].headers == with_etag("v1")
+  expect requests[2].headers == accept_only()
+  expect requests[3].headers == accept_only()
+  expect requests[4].headers == with_etag("v1")
+  expect requests[0].method == "GET"
+  expect requests[0].body == null
+  expect requests[1].method == "GET"
+  expect requests[1].body == null
+  expect requests[2].method == "GET"
+  expect requests[2].body == null
+  expect requests[3].method == "GET"
+  expect requests[3].body == null
+  expect requests[4].method == "GET"
+  expect requests[4].body == null
+}
+
+test "rejects malformed JSON and invalid resource objects" {
+  let u = url_a()
+  fake.http("GET", u, 200, "")
+  fake.http("GET", u, 200, "not json")
+  fake.http("GET", u, 200, "[1,2]")
+  fake.http("GET", u, 200, "null")
+  fake.http("GET", u, 200, "\"text\"")
+  fake.http("GET", u, 200, "42")
+  fake.http("GET", u, 200, "{\"etag\":1,\"payload\":\"x\"}")
+  fake.http("GET", u, 200, "{\"etag\":\"v1\",\"payload\":null}")
+  fake.http("GET", u, 200, "{\"etag\":\"v1\",\"payload\":5}")
+  fake.http("GET", u, 200, "{\"etag\":\"v1\",\"payload\":true}")
+  fake.http("GET", u, 200, "{\"etag\":\"v1\"}")
+  fake.http("GET", u, 200, "{\"payload\":\"x\"}")
+  fake.http("GET", u, 200, "{\"etag\":\"\",\"payload\":\"x\"}")
+  fake.http("GET", u, 200, "{\"etag\":null,\"payload\":\"x\"}")
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect_fail revalidate_resource(u, null), "invalid response"
+  expect fake.requests().len == 14
+}
+
+test "decodes escaped strings in etag and payload" {
+  let u = url_a()
+  fake.http("GET", u, 200, "{\"etag\":\"W/\\\"abc\\\"\",\"payload\":\"line1\\nline2\\t\\\"q\\\" \\\\ end café\"}")
+  let result = revalidate_resource(u, null)
+  expect result == ok_result(true, "W/\"abc\"", "line1\nline2\t\"q\" \\ end café")
+}
+
+test "sends exactly one request per call" {
+  let u = url_a()
+  fake.http("GET", u, 200, "{\"etag\":\"v1\",\"payload\":\"a\"}")
+  fake.http("GET", u, 304, "")
+  let first = revalidate_resource(u, null)
+  let second = revalidate_resource(u, "v1")
+  expect first == ok_result(true, "v1", "a")
+  expect second == ok_result(false, "v1", "")
+  let requests = fake.requests()
+  expect requests.len == 2
+  expect requests[0].headers == accept_only()
+  expect requests[1].headers == with_etag("v1")
+}

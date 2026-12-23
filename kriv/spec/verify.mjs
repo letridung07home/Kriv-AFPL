@@ -3,10 +3,10 @@
 // No npm dependencies; spec parsing, repair fixture rules, and the counts
 // ledger come from spec_sources.mjs, and the change routes come from
 // docs/development/routes.mjs. Checks the reference budget, keyword list, error
-// catalog, stdlib list, M0 error-class coverage, the broken/repair fixtures
-// and their README table, the generated no-fix list, the generated counts
-// ledger, doc links and anchors, doc reachability, and the generated route
-// and check tables.
+// catalog, stdlib list, the bench reference copy, M0 error-class coverage, the
+// broken/repair fixtures and their README table, the generated no-fix list,
+// the generated counts ledger, doc links and anchors, doc reachability, and
+// the generated route and check tables.
 
 import { readdirSync, statSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -213,12 +213,38 @@ check("stdlib: error codes cited in stdlib exist", () => {
   return `${cited.length} codes cited`;
 });
 
+const BENCH_REFERENCE = readText(path.join(ROOT, "bench", "reference", "kriv.md"));
+
+check("reference: bench/reference/kriv.md body matches reference.md + stdlib.md", () => {
+  const marker = "# Kriv v0 reference";
+  const index = BENCH_REFERENCE.indexOf(marker);
+  assert(index >= 0, `bench/reference/kriv.md is missing the '${marker}' heading`);
+  const body = BENCH_REFERENCE.slice(index);
+  const expected = `${REFERENCE.trimEnd()}\n\n${STDLIB.trimEnd()}\n`;
+  assert(
+    body === expected,
+    "bench/reference/kriv.md body differs from kriv/spec/reference.md plus kriv/spec/stdlib.md (one blank line between them, final newline)",
+  );
+  return `${body.length} chars match reference.md + stdlib.md`;
+});
+
 // ---------------------------------------------------------------------------
 // 5. M0 error classes
 // ---------------------------------------------------------------------------
 
 const M0_TEXT = readText(path.join(HERE, "m0-errors.md"));
 const BASELINE = JSON.parse(readText(path.join(ROOT, "bench", "results", "baseline-typescript-hy4-flash-nothinking.json")));
+
+check("reference: bench preamble starts before the spec body", () => {
+  const marker = "# Kriv v0 reference";
+  const index = BENCH_REFERENCE.indexOf(marker);
+  assert(index >= 0, `bench/reference/kriv.md is missing the '${marker}' heading`);
+  const preamble = BENCH_REFERENCE.slice(0, index);
+  assert(preamble.startsWith("# Kriv reference (benchmark baseline)\n"), "bench/reference/kriv.md preamble heading changed");
+  assert(preamble.includes("src/solution.kriv"), "bench/reference/kriv.md preamble must name src/solution.kriv");
+  assert(preamble.trimEnd().length > 0, "bench/reference/kriv.md preamble is empty");
+  return `${preamble.length} chars before the spec body`;
+});
 
 check("m0-errors: every baseline error class is listed with its cost", () => {
   const rows = new Map();

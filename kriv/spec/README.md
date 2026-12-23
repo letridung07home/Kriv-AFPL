@@ -10,12 +10,12 @@ Paths in `reference.md` that start with `spec/` are relative to the `kriv/` fold
 | [stdlib.md](stdlib.md) | One-line stdlib signatures and rules (M2 generates this list from compiler tables; `kriv spec` prints it after the reference). |
 | [errors.md](errors.md) | The error catalog: compile errors (`KRV-Exxx`), runtime failures (`KRV-Rxxx`) and test failures (`KRV-Txxx`), each with a `fix` or `no-fix` state and a reason. M4 added `KRV-E337`..`KRV-E342`; `KRV-E344` adds the `while` no-fix diagnostic. |
 | [no-fix.md](no-fix.md) | The visible no-fix list, generated from `errors.md`: every compile class without a safe patch and its stored reason. `kriv spec` prints the same list. |
-| [counts.md](counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and dev/held-out task counts. Never edit by hand. |
+| [counts.md](counts.md) | Generated counts: error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and task-set counts. Never edit by hand. |
 | [reference-tokens.json](reference-tokens.json) | Measured tokenizer counts for `reference.md` (`cl100k_base`, `o200k_base`); re-measure when the reference changes. |
 | [m0-errors.md](m0-errors.md) | The error list for the error classes from the kept TypeScript baseline (`hy4-flash`, no thinking), in cost order, and how Kriv answers each. |
 | [repairs/](repairs/README.md) | Broken programs with their exact error data and one-patch repairs; every `fix` class has at least one fixture. |
 | [spec_sources.mjs](spec_sources.mjs) | Shared spec-source reader: parses `errors.md` and `stdlib.md`, measures `reference.md`, parses and validates the repair fixtures (numbering, shape, message templates, patches that give `fixed/`, fix-class coverage, README table), lists the task sets, and computes the counts ledger. Used by `gen_tables.mjs` (writes) and `verify.mjs` (checks). |
-| [verify.mjs](verify.mjs) | Spec checks built on [spec_sources.mjs](spec_sources.mjs) and [docs/development/routes.mjs](../../docs/development/routes.mjs): checks the budget, keyword list, catalog, no-fix list, stdlib list, M0 coverage, reports the repair-fixture problems from `spec_sources.mjs`, checks the counts ledger, every repo doc link and anchor, doc reachability from README or AGENTS, and the generated route/check tables and checklist sections. |
+| [verify.mjs](verify.mjs) | Spec checks built on [spec_sources.mjs](spec_sources.mjs) and [docs/development/routes.mjs](../../docs/development/routes.mjs): checks the budget, keyword list, catalog, no-fix list, stdlib list, that `bench/reference/kriv.md` matches the reference and stdlib, M0 coverage, reports the repair-fixture problems from `spec_sources.mjs`, checks the counts ledger, every repo doc link and anchor, doc reachability from README or AGENTS, and the generated route/check tables and checklist sections. |
 
 ## Run the checks
 

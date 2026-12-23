@@ -1,0 +1,95 @@
+import { aggregate_cidrs } from "../src/solution.kriv"
+
+fn no_cidrs() -> [String] {
+  return []
+}
+
+test "merges adjacent blocks into a larger block" {
+  expect aggregate_cidrs(["10.0.0.0/25", "10.0.0.128/25"]) == ["10.0.0.0/24"]
+  expect aggregate_cidrs(["192.168.1.0/24", "192.168.0.0/24"]) == ["192.168.0.0/23"]
+  expect aggregate_cidrs(["172.16.2.0/24", "172.16.0.0/24", "172.16.1.0/24", "172.16.3.0/24"]) == ["172.16.0.0/22"]
+  expect aggregate_cidrs(["192.168.0.0/25", "192.168.0.128/26", "192.168.0.192/26"]) == ["192.168.0.0/24"]
+}
+
+test "merges overlapping and contained ranges" {
+  expect aggregate_cidrs(["10.1.2.0/24", "10.0.0.0/8", "10.0.0.1/32"]) == ["10.0.0.0/8"]
+  expect aggregate_cidrs(["192.168.1.0/24", "192.168.1.0/25", "192.168.1.128/25"]) == ["192.168.1.0/24"]
+  expect aggregate_cidrs(["172.16.5.0/24", "172.16.4.0/23"]) == ["172.16.4.0/23"]
+  expect aggregate_cidrs(["10.0.0.130/25", "10.0.0.0/24", "10.0.0.255/32"]) == ["10.0.0.0/24"]
+}
+
+test "merges duplicates and sorts output" {
+  expect aggregate_cidrs(["10.0.2.0/24", "10.0.0.0/24", "10.0.2.0/24", "10.0.1.0/24"]) == ["10.0.0.0/23", "10.0.2.0/24"]
+  expect aggregate_cidrs(["10.0.9.0/24", "10.0.8.0/24", "10.0.9.5/32"]) == ["10.0.8.0/23"]
+  expect aggregate_cidrs(["192.168.1.0/24", "192.168.1.0/24"]) == ["192.168.1.0/24"]
+  expect aggregate_cidrs(["192.168.1.128/25", "192.168.0.0/24", "192.168.1.128/25"]) == ["192.168.0.0/24", "192.168.1.128/25"]
+}
+
+test "keeps separate ranges with a gap" {
+  expect aggregate_cidrs(["10.0.0.0/25", "10.0.0.192/26"]) == ["10.0.0.0/25", "10.0.0.192/26"]
+  expect aggregate_cidrs(["10.0.0.0/24", "10.0.2.0/24", "10.0.3.0/24"]) == ["10.0.0.0/24", "10.0.2.0/23"]
+  expect aggregate_cidrs(["192.168.1.0/25", "192.168.1.192/26"]) == ["192.168.1.0/25", "192.168.1.192/26"]
+  expect aggregate_cidrs(["10.0.0.0/25", "10.0.0.128/26"]) == ["10.0.0.0/25", "10.0.0.128/26"]
+}
+
+test "splits unaligned coverage into minimal blocks" {
+  expect aggregate_cidrs(["10.0.0.0/26", "10.0.0.64/27", "10.0.0.96/27"]) == ["10.0.0.0/25"]
+  expect aggregate_cidrs(["10.0.0.0/25", "10.0.0.128/26", "10.0.0.192/27", "10.0.0.224/28", "10.0.0.240/29", "10.0.0.248/30", "10.0.0.252/31", "10.0.0.254/32", "10.0.0.255/32"]) == ["10.0.0.0/24"]
+  expect aggregate_cidrs(["10.0.0.0/23", "10.0.2.0/24"]) == ["10.0.0.0/23", "10.0.2.0/24"]
+  expect aggregate_cidrs(["10.0.0.4/30", "10.0.0.8/30"]) == ["10.0.0.4/30", "10.0.0.8/30"]
+  expect aggregate_cidrs(["192.168.0.64/26", "192.168.0.128/26"]) == ["192.168.0.64/26", "192.168.0.128/26"]
+}
+
+test "handles /0 and /32 boundaries" {
+  expect aggregate_cidrs(["0.0.0.0/0", "10.0.0.1/32"]) == ["0.0.0.0/0"]
+  expect aggregate_cidrs(["255.255.255.255/32"]) == ["255.255.255.255/32"]
+  expect aggregate_cidrs(["0.0.0.0/32"]) == ["0.0.0.0/32"]
+  expect aggregate_cidrs(["0.0.0.0/1", "128.0.0.0/1"]) == ["0.0.0.0/0"]
+  expect aggregate_cidrs(["10.0.0.1/32", "10.0.0.2/32"]) == ["10.0.0.1/32", "10.0.0.2/32"]
+  expect aggregate_cidrs(["255.255.255.254/32", "255.255.255.255/32"]) == ["255.255.255.254/31"]
+  expect aggregate_cidrs(["0.0.0.0/0"]) == ["0.0.0.0/0"]
+}
+
+test "clears host bits before merging" {
+  expect aggregate_cidrs(["10.0.0.5/24"]) == ["10.0.0.0/24"]
+  expect aggregate_cidrs(["192.168.1.130/25"]) == ["192.168.1.128/25"]
+  expect aggregate_cidrs(["10.0.0.7/29", "10.0.0.9/29"]) == ["10.0.0.0/28"]
+  expect aggregate_cidrs(["172.16.255.255/12"]) == ["172.16.0.0/12"]
+  expect aggregate_cidrs(["10.255.255.255/8"]) == ["10.0.0.0/8"]
+}
+
+test "returns an empty list for empty input" {
+  expect aggregate_cidrs([]) == no_cidrs()
+}
+
+test "rejects malformed CIDR strings" {
+  expect_fail aggregate_cidrs([""]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/33"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/-1"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/01"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/00"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["256.0.0.0/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.01/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.00/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/24/1"]), "invalid cidr"
+  expect_fail aggregate_cidrs([" 10.0.0.0/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/24 "]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0 /24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/ 24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0..0.0/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["1.2.3/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["1.2.3.4.5/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["a.b.c.d/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["+1.2.3.4/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/2a"]), "invalid cidr"
+}
+
+test "rejects any invalid entry in a non-empty list" {
+  expect_fail aggregate_cidrs(["10.0.0.0/24", "bad", "10.0.1.0/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["bad", "10.0.0.0/24"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/24", "10.0.0.0/33"]), "invalid cidr"
+  expect_fail aggregate_cidrs(["10.0.0.0/24", ""]), "invalid cidr"
+}

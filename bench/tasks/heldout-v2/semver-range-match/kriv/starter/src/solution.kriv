@@ -1,0 +1,3 @@
+fn satisfies_range(version: String, range: String) -> Bool {
+  return false
+}

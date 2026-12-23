@@ -1,0 +1,6 @@
+type Job = { id: String, duration: Int, deps: [String] }
+type CriticalPath = { duration: Int, path: [String] }
+
+fn critical_path(jobs: [Job]) -> CriticalPath {
+  return CriticalPath { duration: 0, path: [] }
+}

@@ -15,7 +15,12 @@ import {
   stripKrivFixes,
 } from "./classify.ts";
 import { computeMetrics, renderMarkdown, type TaskReport } from "./metrics.ts";
-import { manifestMismatches, normalizeBaseUrl } from "./agent-openai.ts";
+import {
+  assertFixedSetting,
+  loadOpenAiConfig,
+  manifestMismatches,
+  normalizeBaseUrl,
+} from "./agent-openai.ts";
 import { executeCheck } from "./checker.ts";
 import { benchRoot, loadTask } from "./tasks.ts";
 import { prepareWorkspace } from "./workspace.ts";
@@ -302,6 +307,54 @@ test("normalizeBaseUrl accepts API roots and strips endpoint suffixes", () => {
   assert.equal(normalizeBaseUrl("https://api.openai.com/v1/chat/completions/"), "https://api.openai.com/v1");
   assert.equal(normalizeBaseUrl("https://inference.baseten.co/v1/"), "https://inference.baseten.co/v1");
   assert.equal(normalizeBaseUrl("https://example.test/v1"), "https://example.test/v1");
+});
+
+test("loadOpenAiConfig enforces the fixed model and thinking setting", () => {
+  const base = { KRIV_BENCH_API_KEY: "test-key" };
+  const defaults = loadOpenAiConfig(base);
+  assert.equal(defaults.model, "hy4-flash");
+  assert.equal(defaults.reasoningEffort, "none");
+  assert.equal(defaults.baseUrl, "https://api.openai.com/v1");
+  const explicit = loadOpenAiConfig({
+    ...base,
+    KRIV_BENCH_MODEL: "hy4-flash",
+    KRIV_BENCH_REASONING_EFFORT: "none",
+  });
+  assert.equal(explicit.model, "hy4-flash");
+  assert.equal(explicit.reasoningEffort, "none");
+  const openAiModelIgnored = loadOpenAiConfig({ ...base, OPENAI_MODEL: "claude-haiku-5-5" });
+  assert.equal(openAiModelIgnored.model, "hy4-flash");
+  const trimmed = loadOpenAiConfig({
+    ...base,
+    KRIV_BENCH_MODEL: " hy4-flash ",
+    KRIV_BENCH_REASONING_EFFORT: " none ",
+  });
+  assert.equal(trimmed.model, "hy4-flash");
+  assert.equal(trimmed.reasoningEffort, "none");
+  const blank = loadOpenAiConfig({ ...base, KRIV_BENCH_MODEL: "  ", KRIV_BENCH_REASONING_EFFORT: "" });
+  assert.equal(blank.model, "hy4-flash");
+  assert.equal(blank.reasoningEffort, "none");
+  assert.throws(
+    () => loadOpenAiConfig({ ...base, KRIV_BENCH_MODEL: "claude-haiku-5-5" }),
+    /KRIV_BENCH_MODEL is "claude-haiku-5-5"\. This benchmark allows only "hy4-flash"/,
+  );
+  assert.throws(
+    () => loadOpenAiConfig({ ...base, KRIV_BENCH_MODEL: "hy4" }),
+    /allows only "hy4-flash"/,
+  );
+  assert.throws(
+    () => loadOpenAiConfig({ ...base, KRIV_BENCH_REASONING_EFFORT: "high" }),
+    /KRIV_BENCH_REASONING_EFFORT is "high"\. This benchmark allows only "none"/,
+  );
+  assertFixedSetting(defaults);
+  assert.throws(
+    () => assertFixedSetting({ model: "claude-haiku-5-5", reasoningEffort: "none" }),
+    /Model "claude-haiku-5-5" is not allowed\. This benchmark allows only "hy4-flash"/,
+  );
+  assert.throws(
+    () => assertFixedSetting({ model: "hy4-flash", reasoningEffort: "high" }),
+    /Reasoning effort "high" is not allowed\. This benchmark allows only "none"/,
+  );
 });
 
 test("computeMetrics excludes verification checks from failed-check occurrences", () => {

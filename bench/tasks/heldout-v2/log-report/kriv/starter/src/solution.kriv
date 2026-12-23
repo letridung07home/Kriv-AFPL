@@ -1,0 +1,5 @@
+type LogSummary = { files: Int, entries: Int, skipped: Int, debug: Int, info: Int, warn: Int, error: Int }
+
+fn summarize_logs(dir: String, output_path: String) -> LogSummary {
+  return LogSummary { files: 0, entries: 0, skipped: 0, debug: 0, info: 0, warn: 0, error: 0 }
+}

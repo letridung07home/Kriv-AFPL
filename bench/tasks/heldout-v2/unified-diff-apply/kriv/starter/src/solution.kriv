@@ -1,0 +1,3 @@
+fn apply_unified_diff(original: String, patch: String) -> String {
+  return original
+}

@@ -1,0 +1,5 @@
+type Interval = { id: String, start: Int, end: Int, weight: Int }
+
+fn schedule_intervals(intervals: [Interval]) -> [String] {
+  return []
+}

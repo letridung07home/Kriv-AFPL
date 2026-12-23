@@ -1,0 +1,244 @@
+import { validate_schema } from "../src/solution.kriv"
+
+fn jstr(v: String) -> Json {
+  return Json.Str(v)
+}
+
+fn jint(v: Int) -> Json {
+  return Json.Int(v)
+}
+
+fn jbool(v: Bool) -> Json {
+  return Json.Bool(v)
+}
+
+fn jarr(v: [Json]) -> Json {
+  return Json.Arr(v)
+}
+
+fn jobj(v: Map<Json>) -> Json {
+  return Json.Obj(v)
+}
+
+fn no_errors() -> [String] {
+  return []
+}
+
+fn errs(v: [String]) -> [String] {
+  return v
+}
+
+test "accepts values that match simple object schemas" {
+  let schema = jobj({
+    "type": jstr("object"),
+    "required": jarr([jstr("name")]),
+    "properties": jobj({
+      "name": jobj({ "type": jstr("string"), "minLength": jint(1) }),
+      "age": jobj({ "type": jstr("integer"), "minimum": jint(0) }),
+    }),
+  })
+  expect validate_schema(schema, jobj({ "name": jstr("Ada"), "age": jint(36) })) == no_errors()
+  expect validate_schema(schema, jobj({ "name": jstr("Ada") })) == no_errors()
+  expect validate_schema(schema, jobj({ "name": jstr("Ada"), "extra": jbool(true) })) == no_errors()
+}
+
+test "reports root type, enum, and bound errors" {
+  let color_schema = jobj({ "type": jstr("string"), "enum": jarr([jstr("red"), jstr("green")]) })
+  expect validate_schema(color_schema, jint(5)) == errs(["expected string", "enum mismatch"])
+  expect validate_schema(color_schema, jstr("blue")) == errs(["enum mismatch"])
+  expect validate_schema(color_schema, jstr("red")) == no_errors()
+
+  let size_schema = jobj({
+    "type": jarr([jstr("integer"), jstr("null")]),
+    "minimum": jint(10),
+    "maximum": jint(20),
+  })
+  expect validate_schema(size_schema, Json.Null) == no_errors()
+  expect validate_schema(size_schema, jint(15)) == no_errors()
+  expect validate_schema(size_schema, jint(5)) == errs(["below minimum"])
+  expect validate_schema(size_schema, jint(25)) == errs(["above maximum"])
+  expect validate_schema(size_schema, jstr("15")) == errs(["expected integer or null"])
+  expect validate_schema(size_schema, jbool(true)) == errs(["expected integer or null"])
+}
+
+test "checks required, property bounds, and sorted additional properties" {
+  let schema = jobj({
+    "type": jstr("object"),
+    "required": jarr([jstr("b"), jstr("a")]),
+    "minProperties": jint(2),
+    "maxProperties": jint(3),
+    "properties": jobj({
+      "a": jobj({ "type": jstr("string") }),
+      "b": jobj({ "type": jstr("integer") }),
+    }),
+    "additionalProperties": jbool(false),
+  })
+  expect validate_schema(schema, jobj({})) == errs([
+    "missing required property \"b\"",
+    "missing required property \"a\"",
+    "too few properties",
+  ])
+  expect validate_schema(schema, jobj({ "a": jstr("x"), "b": jint(1), "c": jint(2), "d": jint(3) })) == errs([
+    "too many properties",
+    "/c: additional property \"c\"",
+    "/d: additional property \"d\"",
+  ])
+  expect validate_schema(schema, jobj({ "a": jint(1), "b": jstr("x") })) == errs([
+    "/a: expected string",
+    "/b: expected integer",
+  ])
+  expect validate_schema(schema, jobj({ "a": jstr("x"), "b": jint(1) })) == no_errors()
+}
+
+test "applies additionalProperties schemas to unknown keys" {
+  let schema = jobj({
+    "type": jstr("object"),
+    "properties": jobj({ "id": jobj({ "type": jstr("string") }) }),
+    "additionalProperties": jobj({ "type": jstr("integer"), "minimum": jint(0) }),
+  })
+  expect validate_schema(schema, jobj({ "id": jstr("a"), "x": jint(1), "y": jint(-1), "z": jstr("no") })) == errs([
+    "/y: below minimum",
+    "/z: expected integer",
+  ])
+  expect validate_schema(schema, jobj({ "id": jstr("a"), "extra": jbool(true) })) == errs([
+    "/extra: expected integer",
+  ])
+  let open = jobj({ "type": jstr("object"), "additionalProperties": jbool(true) })
+  expect validate_schema(open, jobj({ "a": jarr([jint(1), jint(2)]) })) == no_errors()
+}
+
+test "validates array bounds, uniqueness, and item schemas in index order" {
+  let schema = jobj({
+    "type": jstr("array"),
+    "minItems": jint(2),
+    "maxItems": jint(3),
+    "uniqueItems": jbool(true),
+    "items": jobj({ "type": jstr("integer"), "minimum": jint(1) }),
+  })
+  expect validate_schema(schema, jarr([])) == errs(["too few items"])
+  expect validate_schema(schema, jarr([jint(1), jint(1)])) == errs(["items not unique"])
+  expect validate_schema(schema, jarr([jint(1), jint(2), jint(3), jint(4)])) == errs(["too many items"])
+  expect validate_schema(schema, jarr([jint(1), jint(0), jstr("x")])) == errs([
+    "/1: below minimum",
+    "/2: expected integer",
+  ])
+  expect validate_schema(schema, jarr([jint(1), jint(2)])) == no_errors()
+
+  let unique = jobj({ "type": jstr("array"), "uniqueItems": jbool(true) })
+  expect validate_schema(unique, jarr([
+    jobj({ "a": jint(1), "b": jint(2) }),
+    jobj({ "b": jint(2), "a": jint(1) }),
+  ])) == errs(["items not unique"])
+  expect validate_schema(unique, jarr([jarr([jint(1), jint(2)]), jarr([jint(2), jint(1)])])) == no_errors()
+  expect validate_schema(unique, jarr([jint(1), jstr("1")])) == no_errors()
+  expect validate_schema(unique, jarr([Json.Null, Json.Null])) == errs(["items not unique"])
+}
+
+test "checks string lengths by Unicode scalar and integer bounds" {
+  let text = jobj({ "type": jstr("string"), "minLength": jint(2), "maxLength": jint(4) })
+  expect validate_schema(text, jstr("a")) == errs(["string too short"])
+  expect validate_schema(text, jstr("abcde")) == errs(["string too long"])
+  expect validate_schema(text, jstr("😀")) == errs(["string too short"])
+  expect validate_schema(text, jstr("😀😀")) == no_errors()
+  expect validate_schema(text, jstr("abcd")) == no_errors()
+
+  let number = jobj({ "type": jstr("integer"), "minimum": jint(-2), "maximum": jint(2) })
+  expect validate_schema(number, jint(-3)) == errs(["below minimum"])
+  expect validate_schema(number, jint(-2)) == no_errors()
+  expect validate_schema(number, jint(2)) == no_errors()
+}
+
+test "validates every property schema and aggregates nested errors" {
+  let schema = jobj({
+    "type": jstr("object"),
+    "properties": jobj({
+      "user": jobj({
+        "type": jstr("object"),
+        "required": jarr([jstr("email")]),
+        "properties": jobj({
+          "email": jobj({ "type": jstr("string"), "minLength": jint(3) }),
+          "tags": jobj({
+            "type": jstr("array"),
+            "items": jobj({ "type": jstr("string"), "minLength": jint(2) }),
+            "maxItems": jint(1),
+          }),
+        }),
+      }),
+      "list": jobj({
+        "type": jstr("array"),
+        "items": jobj({
+          "type": jstr("object"),
+          "required": jarr([jstr("id")]),
+          "properties": jobj({ "id": jobj({ "type": jstr("integer") }) }),
+        }),
+      }),
+    }),
+  })
+  let value = jobj({
+    "user": jobj({ "email": jstr("a"), "tags": jarr([jstr("ok"), jstr("x")]) }),
+    "list": jarr([jobj({ "id": jint(1) }), jobj({}), jobj({ "id": jstr("bad") })]),
+  })
+  expect validate_schema(schema, value) == errs([
+    "/list/1: missing required property \"id\"",
+    "/list/2/id: expected integer",
+    "/user/email: string too short",
+    "/user/tags: too many items",
+    "/user/tags/1: string too short",
+  ])
+}
+
+test "reports minProperties and maxProperties with other object errors" {
+  let schema = jobj({
+    "type": jstr("object"),
+    "minProperties": jint(1),
+    "maxProperties": jint(1),
+    "required": jarr([jstr("k")]),
+  })
+  expect validate_schema(schema, jobj({})) == errs([
+    "missing required property \"k\"",
+    "too few properties",
+  ])
+  expect validate_schema(schema, jobj({ "k": jint(1), "m": jint(2) })) == errs(["too many properties"])
+  let min_two = jobj({ "type": jstr("object"), "minProperties": jint(2) })
+  expect validate_schema(min_two, jobj({ "a": jint(1) })) == errs(["too few properties"])
+}
+
+test "ignores unknown keywords" {
+  let schema = jobj({
+    "type": jstr("string"),
+    "format": jstr("email"),
+    "title": jstr("Name"),
+    "pattern": jstr("["),
+    "nullable": jbool(true),
+    "custom": jobj({ "anything": jarr([jint(1), jint(2)]) }),
+  })
+  expect validate_schema(schema, jstr("hello")) == no_errors()
+  expect validate_schema(schema, jint(5)) == errs(["expected string"])
+}
+
+test "rejects malformed schemas before validating the value" {
+  let value = jstr("ok")
+  expect_fail validate_schema(Json.Null, value), "invalid schema"
+  expect_fail validate_schema(jarr([]), value), "invalid schema"
+  expect_fail validate_schema(jbool(true), value), "invalid schema"
+  expect_fail validate_schema(jstr("string"), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "type": jstr("float") }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "type": jarr([]) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "type": jarr([jstr("string"), jstr("string")]) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "type": jarr([jstr("string"), jint(1)]) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "properties": jarr([]) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "properties": jobj({ "a": jarr([]) }) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "required": jstr("a") }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "required": jarr([jint(1)]) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "required": jarr([jstr("a"), jstr("a")]) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "additionalProperties": jstr("yes") }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "additionalProperties": Json.Null }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "items": jbool(true) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "uniqueItems": jstr("true") }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "minItems": jint(-1) }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "maxItems": jstr("3") }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "minimum": jstr("1") }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "enum": jstr("a") }), value), "invalid schema"
+  expect_fail validate_schema(jobj({ "properties": jobj({ "a": jobj({ "items": jobj({ "type": jstr("bogus") }) }) }) }), value), "invalid schema"
+  expect validate_schema(jobj({ "type": jstr("integer"), "minimum": jint(0) }), jint(5)) == no_errors()
+}

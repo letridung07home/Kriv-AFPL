@@ -1,0 +1,68 @@
+import { next_pieces } from "../src/solution.kriv"
+
+fn no_pieces() -> [String] {
+  return []
+}
+
+fn no_calls() -> [Int] {
+  return []
+}
+
+test "follows the documented example" {
+  fake.random([0, 0, 0, 0, 0, 0])
+  let result = next_pieces(7)
+  expect result == ["J", "L", "O", "S", "T", "Z", "I"]
+  expect fake.random_calls() == [7, 6, 5, 4, 3, 2]
+}
+
+test "keeps the fixed order when every swap picks its own position" {
+  fake.random([6, 5, 4, 3, 2, 1])
+  let result = next_pieces(7)
+  expect result == ["I", "J", "L", "O", "S", "T", "Z"]
+  expect fake.random_calls() == [7, 6, 5, 4, 3, 2]
+}
+
+test "returns no pieces and makes no calls for zero count" {
+  fake.random([])
+  expect next_pieces(0) == no_pieces()
+  expect fake.random_calls() == no_calls()
+}
+
+test "draws fewer than seven pieces from one bag" {
+  fake.random([0, 0, 0, 0, 0, 0])
+  expect next_pieces(3) == ["J", "L", "O"]
+  expect fake.random_calls() == [7, 6, 5, 4, 3, 2]
+  fake.random([0, 0, 0, 0, 0, 0])
+  expect next_pieces(1) == ["J"]
+  expect fake.random_calls() == [7, 6, 5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+}
+
+test "starts a new bag after seven pieces" {
+  fake.random([0, 0, 0, 0, 0, 0, 6, 5, 4, 3, 2, 1])
+  let result = next_pieces(8)
+  expect result == ["J", "L", "O", "S", "T", "Z", "I", "I"]
+  expect fake.random_calls() == [7, 6, 5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+}
+
+test "draws two full bags from scripted calls" {
+  fake.random([0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 1, 0])
+  let result = next_pieces(14)
+  expect result == ["J", "L", "O", "S", "T", "Z", "I", "T", "S", "Z", "I", "O", "L", "J"]
+  expect fake.random_calls() == [7, 6, 5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+}
+
+test "rejects a negative count before calling rng" {
+  fake.random([])
+  expect_fail next_pieces(-1), "invalid count"
+  expect fake.random_calls() == no_calls()
+}
+
+test "matches a deterministic seeded sequence" {
+  fake.seed(42)
+  let result = next_pieces(14)
+  expect result == ["L", "S", "Z", "I", "O", "J", "T", "J", "S", "O", "T", "I", "Z", "L"]
+  expect fake.random_calls() == [7, 6, 5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+  fake.seed(42)
+  let first = next_pieces(7)
+  expect first == ["L", "S", "Z", "I", "O", "J", "T"]
+}

@@ -4,8 +4,9 @@ Working start page for project state. The change loop, checklists, and templates
 
 ## Current state
 
-- **Stage:** M5 complete (2026-12-22), merged in `main` at `d2f6fa0` (PR #14). M6 is active (2026-12-23): measure first, then cut translation errors. No compiler behavior has changed yet.
-- **Plan:** active M6 plan in [patch-plan.md](patch-plan.md). Phase 0 (repeat baseline and harder held-out set) is next.
+- **Stage:** M5 complete (2026-12-22), merged in `main` at `d2f6fa0` (PR #14). M6 is active (2026-12-23): measure first, then cut translation errors. Phase 0 is complete and Phase 1 is next. No compiler behavior has changed yet.
+- **Plan:** active M6 plan in [patch-plan.md](patch-plan.md). Phase 0 (repeat baseline, reference sync, held-out v2) is done; Phase 1 (arrow/`as` diagnostic) is next.
+- **M6 Phase 0 baseline:** three Kriv dev repeats: one-try 61.3% mean (range 60.0–64.0%), final pass 90.7% (88.0–92.0%). Three TypeScript repeats: one-try 90.7% (88.0–96.0%), final pass 97.3% (96.0–100.0%). Held-out v2 is locked: TypeScript got 11/12 one-try and 11/12 final pass, below both ceilings. Final gates: dev mean one-try at least 76.0% and mean final pass at least 96.0% across three repeats, no run below 92.0%, no stable-pass task failure; held-out v2 Kriv at least 11/12 on one-try and final pass; keep rule needs two independent dev runs above the baseline mean. The harness allows only `hy4-flash` with thinking off; any other model or thinking value stops the run. Variance, class costs, and gate details: [dev-results.md](dev-results.md#m6-phase-0-repeat-baseline-2026-12-23) and [patch-plan.md](patch-plan.md#stage-goal-and-gates).
 - **Language:** frozen v0 rules and `fix`/`no-fix` facts: [context.md](context.md); current counts: [kriv/spec/counts.md](../../kriv/spec/counts.md).
 - **After M5:** one diagnostic is kept (`KRV-E344`, `while`); the E007 narrow fix (`KRV-E343`) and the E319 `Json`/`null` fix (`KRV-E345`) are rejected; the error-detail feedback change is rejected and reverted. Results: [dev-results.md](dev-results.md); plans: [archive index](../archive/plans/README.md).
 - **Agent setup:** AI agents start at [AGENTS.md](../../AGENTS.md), which routes by change type; domain terms are in [GLOSSARY.md](../../GLOSSARY.md). Run every required local check with `node check.mjs`, or one change route with `node check.mjs <route>`; the route, step, and table source is [routes.mjs](../development/routes.mjs). CI ([spec.yml](../../.github/workflows/spec.yml)) runs [the spec and doc checks](../../kriv/spec/verify.mjs) on every push and PR; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. Agent needs and open gaps: [development guide](../development/README.md#agent-development-needs).
@@ -21,10 +22,9 @@ Working start page for project state. The change loop, checklists, and templates
 
 ## Next steps
 
-1. **Phase 0:** run the repeat baseline at the fixed setting, add one second model or setting, and lock a harder held-out set where TypeScript does not hit the ceiling. Record the exact settings in [context.md](context.md#benchmark-setting) before the runs.
-2. **Phase 1:** after Phase 0, scope the first TypeScript-form diagnostic experiment (arrow functions and `as` casts) in [patch-plan.md](patch-plan.md), then test it on dev.
-3. Follow the keep rule in [context.md](context.md#rules-for-new-fixes); log every dev run in [dev-results.md](dev-results.md). Do not add new safe-fix classes or retry rejected work without a new plan.
-4. Run held-out v2 once after dev improves, then decide whether v0 is ready or v1 work is needed.
+1. **Phase 1:** scope the first TypeScript-form diagnostic experiment (arrow functions and `as` casts) in [patch-plan.md](patch-plan.md) before any compiler edit, then test it on dev at the fixed setting and compare with the Phase 0 repeat baseline.
+2. Follow the keep rule and final gates in [patch-plan.md](patch-plan.md#stage-goal-and-gates): two independent dev runs must each beat the repeat baseline mean without failing a stable-pass task. Log every dev run in [dev-results.md](dev-results.md). Do not add new safe-fix classes or retry rejected work without a new plan.
+3. After dev improves, run held-out v2 once per language, then decide whether v0 is ready or v1 work is needed. Keep held-out v2 locked; do not tune to it.
 
 ## Key links
 

@@ -1,0 +1,70 @@
+import { merge_ini } from "../src/solution.kriv"
+
+test "parses sections and keys with trimming and comments" {
+  let base = "# top\n; another\n [Server] \n Port = 8080 \n host\t=\tlocalhost\n\n[Log]\nlevel=INFO\n"
+  expect merge_ini(base, "") == "[Log]\nlevel=INFO\n[Server]\nhost=localhost\nport=8080\n"
+  expect merge_ini("[a]\n  key = value  \n", "") == "[a]\nkey=value\n"
+}
+
+test "overlay replaces keys and adds sections" {
+  let base = "[server]\nport = 8080\nhost = localhost\n"
+  let overlay = "[server]\nport=9090\n[log]\nlevel = info\n"
+  expect merge_ini(base, overlay) == "[log]\nlevel=info\n[server]\nhost=localhost\nport=9090\n"
+  expect merge_ini("[b]\na=1\n", "[b]\na=2\nb=3\n[a]\nx=9\n") == "[a]\nx=9\n[b]\na=2\nb=3\n"
+}
+
+test "quotes and escapes values in canonical output" {
+  let text = "[a]\npath=a;b\nhash=x#y\nsp=\"  padded  \"\nquote=\"say \\\"hi\\\"\"\nslash=\"a\\\\b\"\nnl=\"a\\nb\"\ntab=\"a\\tb\"\nempty=\nplain=hello world\neq=a=b\nsemi=\"x;y\"\nhash2=\"x#y\"\ninner=say\"hi\"\n"
+  let expected = "[a]\nempty=\"\"\neq=a=b\nhash=\"x#y\"\nhash2=\"x#y\"\ninner=\"say\\\"hi\\\"\"\nnl=\"a\\nb\"\npath=\"a;b\"\nplain=hello world\nquote=\"say \\\"hi\\\"\"\nsemi=\"x;y\"\nslash=\"a\\\\b\"\nsp=\"  padded  \"\ntab=\"a\\tb\"\n"
+  expect merge_ini(text, "") == expected
+}
+
+test "accepts CRLF, tabs and empty files" {
+  expect merge_ini("", "") == ""
+  expect merge_ini("[a]\r\nk=v\r\n", "") == "[a]\nk=v\n"
+  expect merge_ini("\t[a]\t\n\tk\t=\tv\t\n", "") == "[a]\nk=v\n"
+  expect merge_ini("[a]\n", "[b]\n") == "[a]\n[b]\n"
+  expect merge_ini("", "[b]\n") == "[b]\n"
+}
+
+test "reports line errors in base before overlay" {
+  expect_fail merge_ini("[a]\nnovalue\n", ""), "invalid line: 2"
+  expect_fail merge_ini("[a]\n=1\n", ""), "invalid line: 2"
+  expect_fail merge_ini("k=v\n", ""), "key outside section: 1"
+  expect_fail merge_ini("[bad name]\nk=v\n", ""), "invalid section: 1"
+  expect_fail merge_ini("[a\nk=v", ""), "invalid section: 1"
+  expect_fail merge_ini("[]\nk=v\n", ""), "invalid section: 1"
+  expect_fail merge_ini("[a]\nk=v\n", "[a]\nk=v\nbad"), "invalid line: 3"
+  expect_fail merge_ini("[a]\nk=v\n", "\n\nk=v\n"), "key outside section: 3"
+  expect_fail merge_ini("[a]\nbad key=1\n", "[a]\nx=\n"), "invalid line: 2"
+}
+
+test "rejects duplicate keys within one file" {
+  expect_fail merge_ini("[a]\nX=1\nx=2\n", ""), "duplicate key: a.x"
+  expect merge_ini("[a]\nk=1\n[b]\nk=2\n", "") == "[a]\nk=1\n[b]\nk=2\n"
+  expect_fail merge_ini("[a]\nk=0\n", "[a]\nk=1\nK=2\n"), "duplicate key: a.k"
+  expect merge_ini("[A]\nk=1\n[a]\nk=2\n", "") == "[A]\nk=1\n[a]\nk=2\n"
+}
+
+test "rejects malformed quoted values" {
+  expect_fail merge_ini("[a]\nk=\"unclosed\n", ""), "unclosed quote: 2"
+  expect_fail merge_ini("[a]\nk=\"bad\\q\"\n", ""), "invalid escape: 2"
+  expect_fail merge_ini("[a]\nk=\"ok\" trailing\n", ""), "invalid line: 2"
+  expect_fail merge_ini("[a]\nk=\"a\\\"\n", ""), "unclosed quote: 2"
+  expect_fail merge_ini("[a]\nk=\"\n", ""), "unclosed quote: 2"
+  expect merge_ini("[a]\nk=\"ok\"\n", "") == "[a]\nk=ok\n"
+  expect merge_ini("[a]\nk=\"line\\nbreak\"\n", "") == "[a]\nk=\"line\\nbreak\"\n"
+}
+
+test "checks duplicate keys before value parsing" {
+  expect_fail merge_ini("[a]\nk=1\nk=\"bad\n", ""), "duplicate key: a.k"
+  expect_fail merge_ini("[a]\nk=\"bad\\q\"\n", ""), "invalid escape: 2"
+  expect_fail merge_ini("[a]\n=1\n", ""), "invalid line: 2"
+  expect_fail merge_ini("bad key=v\n", ""), "invalid line: 1"
+}
+
+test "sorts sections and keys and preserves empty sections" {
+  let base = "[zeta]\nb=2\na=1\n[alpha]\n[beta]\nz=26\n"
+  let overlay = "[middle]\nk=v\n[alpha]\nx=\n[zeta]\na=0\n"
+  expect merge_ini(base, overlay) == "[alpha]\nx=\"\"\n[beta]\nz=26\n[middle]\nk=v\n[zeta]\na=0\nb=2\n"
+}

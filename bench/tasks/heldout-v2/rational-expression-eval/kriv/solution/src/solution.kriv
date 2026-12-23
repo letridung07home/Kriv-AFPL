@@ -1,0 +1,272 @@
+type Tok = Num(Int) | Sym(String)
+
+type Expr = Num { value: Int } | Neg { inner: Expr } | Bin { op: String, left: Expr, right: Expr }
+
+type Parser = { tokens: [Tok], pos: Int }
+
+type Rat = { num: Int, den: Int }
+
+fn is_digit(ch: String) -> Bool {
+  return "0123456789".contains(ch)
+}
+
+fn tokenize(input: String) -> [Tok] {
+  let tokens: [Tok] = []
+  let i = 0
+  let n = input.len
+  for _ in 0..n {
+    if i >= n {
+      break
+    }
+    let ch = input[i]
+    if ch == " " or ch == "\t" {
+      i = i + 1
+      continue
+    }
+    if is_digit(ch) {
+      let start = i
+      for _ in 0..n {
+        if i >= n {
+          break
+        }
+        if not is_digit(input[i]) {
+          break
+        }
+        i = i + 1
+      }
+      let value = str.parse_int(input.slice(start, i))
+      if value == null {
+        fail "invalid expression"
+      }
+      tokens.push(Tok.Num(value))
+      continue
+    }
+    if ch == "+" or ch == "-" or ch == "*" or ch == "/" or ch == "(" or ch == ")" {
+      tokens.push(Tok.Sym(ch))
+      i = i + 1
+      continue
+    }
+    fail "invalid expression"
+  }
+  return tokens
+}
+
+fn peek(p: Parser) -> Tok | Null {
+  if p.pos >= p.tokens.len {
+    return null
+  }
+  return p.tokens[p.pos]
+}
+
+fn tok_num(t: Tok) -> Int {
+  return match t {
+    Tok.Num(value) => value,
+    Tok.Sym(_) => -1,
+  }
+}
+
+fn tok_sym(t: Tok) -> String {
+  return match t {
+    Tok.Num(_) => "",
+    Tok.Sym(sym) => sym,
+  }
+}
+
+fn parse_expr(p: Parser) -> Expr | Null {
+  let left = parse_term(p)
+  if left == null {
+    return null
+  }
+  let node = left
+  for _ in 0..p.tokens.len + 1 {
+    let token = peek(p)
+    if token == null {
+      break
+    }
+    let sym = tok_sym(token)
+    if sym != "+" and sym != "-" {
+      break
+    }
+    p.pos = p.pos + 1
+    let right = parse_term(p)
+    if right == null {
+      return null
+    }
+    node = Expr.Bin { op: sym, left: node, right: right }
+  }
+  return node
+}
+
+fn parse_term(p: Parser) -> Expr | Null {
+  let left = parse_unary(p)
+  if left == null {
+    return null
+  }
+  let node = left
+  for _ in 0..p.tokens.len + 1 {
+    let token = peek(p)
+    if token == null {
+      break
+    }
+    let sym = tok_sym(token)
+    if sym != "*" and sym != "/" {
+      break
+    }
+    p.pos = p.pos + 1
+    let right = parse_unary(p)
+    if right == null {
+      return null
+    }
+    node = Expr.Bin { op: sym, left: node, right: right }
+  }
+  return node
+}
+
+fn parse_unary(p: Parser) -> Expr | Null {
+  let token = peek(p)
+  if token == null {
+    return null
+  }
+  if tok_sym(token) == "-" {
+    p.pos = p.pos + 1
+    let inner = parse_unary(p)
+    if inner == null {
+      return null
+    }
+    return Expr.Neg { inner: inner }
+  }
+  return parse_primary(p)
+}
+
+fn parse_primary(p: Parser) -> Expr | Null {
+  let token = peek(p)
+  if token == null {
+    return null
+  }
+  let value = tok_num(token)
+  if value >= 0 {
+    p.pos = p.pos + 1
+    return Expr.Num { value: value }
+  }
+  if tok_sym(token) == "(" {
+    p.pos = p.pos + 1
+    let inner = parse_expr(p)
+    if inner == null {
+      return null
+    }
+    let closing = peek(p)
+    if closing == null {
+      return null
+    }
+    if tok_sym(closing) != ")" {
+      return null
+    }
+    p.pos = p.pos + 1
+    return inner
+  }
+  return null
+}
+
+fn gcd(a: Int, b: Int) -> Int {
+  let x = a
+  let y = b
+  if x < 0 {
+    x = -x
+  }
+  if y < 0 {
+    y = -y
+  }
+  for _ in 0..200 {
+    if y == 0 {
+      break
+    }
+    let r = x % y
+    x = y
+    y = r
+  }
+  return x
+}
+
+fn make_rat(num: Int, den: Int) -> Rat {
+  if den == 0 {
+    fail "division by zero"
+  }
+  let n = num
+  let d = den
+  if d < 0 {
+    n = -n
+    d = -d
+  }
+  if n == 0 {
+    return Rat { num: 0, den: 1 }
+  }
+  let g = gcd(n, d)
+  return Rat { num: n / g, den: d / g }
+}
+
+fn rat_add(a: Rat, b: Rat) -> Rat {
+  return make_rat(a.num * b.den + b.num * a.den, a.den * b.den)
+}
+
+fn rat_sub(a: Rat, b: Rat) -> Rat {
+  return make_rat(a.num * b.den - b.num * a.den, a.den * b.den)
+}
+
+fn rat_mul(a: Rat, b: Rat) -> Rat {
+  return make_rat(a.num * b.num, a.den * b.den)
+}
+
+fn rat_div(a: Rat, b: Rat) -> Rat {
+  if b.num == 0 {
+    fail "division by zero"
+  }
+  return make_rat(a.num * b.den, a.den * b.num)
+}
+
+fn eval_neg(inner: Expr) -> Rat {
+  let r = eval_node(inner)
+  return Rat { num: -r.num, den: r.den }
+}
+
+fn eval_bin(op: String, left: Expr, right: Expr) -> Rat {
+  let a = eval_node(left)
+  let b = eval_node(right)
+  if op == "+" {
+    return rat_add(a, b)
+  }
+  if op == "-" {
+    return rat_sub(a, b)
+  }
+  if op == "*" {
+    return rat_mul(a, b)
+  }
+  return rat_div(a, b)
+}
+
+fn eval_node(node: Expr) -> Rat {
+  return match node {
+    Expr.Num { value } => Rat { num: value, den: 1 },
+    Expr.Neg { inner } => eval_neg(inner),
+    Expr.Bin { op, left, right } => eval_bin(op, left, right),
+  }
+}
+
+fn evaluate_rational(expression: String) -> String {
+  let tokens = tokenize(expression)
+  if tokens.len == 0 {
+    fail "invalid expression"
+  }
+  let parser = Parser { tokens: tokens, pos: 0 }
+  let tree = parse_expr(parser)
+  if tree == null {
+    fail "invalid expression"
+  }
+  if parser.pos != tokens.len {
+    fail "invalid expression"
+  }
+  let result = eval_node(tree)
+  if result.den == 1 {
+    return str.from_int(result.num)
+  }
+  return str.from_int(result.num) + "/" + str.from_int(result.den)
+}

@@ -1,0 +1,6 @@
+{
+  "id": "http-revalidate",
+  "title": "Revalidate a cached HTTP resource",
+  "difficulty": "hard",
+  "needs": ["http"]
+}

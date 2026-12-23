@@ -1,0 +1,136 @@
+fn roman_digit_value(ch: String) -> Int {
+  if ch == "I" {
+    return 1
+  }
+  if ch == "V" {
+    return 5
+  }
+  if ch == "X" {
+    return 10
+  }
+  if ch == "L" {
+    return 50
+  }
+  if ch == "C" {
+    return 100
+  }
+  if ch == "D" {
+    return 500
+  }
+  return 1000
+}
+
+fn to_roman(value: Int) -> String {
+  let thousands = ["", "M", "MM", "MMM"]
+  let hundreds = ["", "C", "CC", "CCC", "CD", "D", "DC", "DCC", "DCCC", "CM"]
+  let tens = ["", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC"]
+  let ones = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
+  let t = value / 1000
+  let h = (value % 1000) / 100
+  let te = (value % 100) / 10
+  let o = value % 10
+  return thousands[t] + hundreds[h] + tens[te] + ones[o]
+}
+
+fn from_roman(token: String) -> Int {
+  if token == "N" {
+    return 0
+  }
+  if token.len == 0 {
+    fail "invalid numeral"
+  }
+  let allowed = "IVXLCDM"
+  for i in 0..token.len {
+    if not allowed.contains(token[i]) {
+      fail "invalid numeral"
+    }
+  }
+  let total = 0
+  for i in 0..token.len {
+    let current = roman_digit_value(token[i])
+    if i + 1 < token.len {
+      let next = roman_digit_value(token[i + 1])
+      if current < next {
+        total = total - current
+      } else {
+        total = total + current
+      }
+    } else {
+      total = total + current
+    }
+  }
+  if total < 1 or total > 3999 {
+    fail "invalid numeral"
+  }
+  if to_roman(total) != token {
+    fail "invalid numeral"
+  }
+  return total
+}
+
+fn tokenize(expression: String) -> [String] {
+  let tokens: [String] = []
+  let i = 0
+  for _ in 0..expression.len {
+    if i >= expression.len {
+      break
+    }
+    let ch = expression[i]
+    if ch == " " or ch == "\t" {
+      i = i + 1
+      continue
+    }
+    if "+-*/".contains(ch) {
+      tokens.push(ch)
+      i = i + 1
+      continue
+    }
+    let word = ""
+    let j = i
+    for k in i..expression.len {
+      let c = expression[k]
+      if c == " " or c == "\t" or "+-*/".contains(c) {
+        break
+      }
+      word = word + c
+      j = j + 1
+    }
+    tokens.push(word)
+    i = j
+  }
+  return tokens
+}
+
+fn is_operator(token: String) -> Bool {
+  return token.len == 1 and "+-*/".contains(token)
+}
+
+fn evaluate_roman(expression: String) -> String {
+  let tokens = tokenize(expression)
+  if tokens.len != 3 {
+    fail "invalid expression"
+  }
+  if is_operator(tokens[0]) or not is_operator(tokens[1]) or is_operator(tokens[2]) {
+    fail "invalid expression"
+  }
+  let left = from_roman(tokens[0])
+  let right = from_roman(tokens[2])
+  let op = tokens[1]
+  if op == "/" and right == 0 {
+    fail "division by zero"
+  }
+  let result = 0
+  if op == "+" {
+    result = left + right
+  } else if op == "-" {
+    result = left - right
+  } else if op == "*" {
+    result = left * right
+  } else {
+    result = left / right
+  }
+  if result < 1 or result > 3999 {
+    fail "out of range"
+  }
+  return to_roman(result)
+}

@@ -1,0 +1,6 @@
+{
+  "id": "weighted-interval-schedule",
+  "title": "Choose the best non-overlapping intervals",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}

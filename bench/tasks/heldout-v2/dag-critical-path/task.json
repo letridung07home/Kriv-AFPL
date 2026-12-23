@@ -1,0 +1,6 @@
+{
+  "id": "dag-critical-path",
+  "title": "Find the longest dependency chain",
+  "difficulty": "hard",
+  "needs": ["pure"]
+}
