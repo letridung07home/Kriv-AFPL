@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-23 — Plan M6: measure first, then cut translation errors
+
+- **Goal:** write the next-stage M6 plan as the active plan before any compiler work.
+- **Done:** replaced [patch-plan.md](patch-plan.md) with the active M6 plan: Phase 0 repeats the baseline and builds a harder held-out set; Phase 1 tests targeted `no-fix` diagnostics and parser recovery for TypeScript forms (`=>` and `as`, then statement `match` arms); Phase 2 is conditional reference guidance; Phase 3 confirms and decides between keeping v0 and planning v1. Updated [README.md](README.md) current state, file table, and next steps; updated the root [README.md](../../README.md) progress link. No compiler, spec, fixture, harness, task, benchmark, or report change; no dev run.
+- **Checks:** `node kriv/spec/verify.mjs` passed 28/28; `node check.mjs docs` passed its 2 steps; `node check.mjs` passed all 10 steps; `git diff --check` clean.
+- **Decision:** docs-only. M6 is active; Phase 0 has not started. Keep v0 frozen and do not add new safe-fix classes; E007/E319 narrow fixes and error detail stay rejected.
+- **Next:** start Phase 0: lock the repeat-baseline protocol and held-out v2 scope, then scope the arrow/`as` diagnostic experiment in [patch-plan.md](patch-plan.md).
+
 ## 2026-12-23 — Review the route and fixture-ownership changes
 
 - **Goal:** review the route-module and repair-fixture-ownership changes with fresh eyes and simplify code without changing behavior.
