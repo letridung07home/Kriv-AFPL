@@ -11,8 +11,9 @@ Kriv-AFPL is an agent-first programming language. We compare Kriv v0 with TypeSc
 3. Check the branch and working tree: `git branch --show-current`, `git status --short`.
 4. Do the work, then use [Before you finish](#before-you-finish).
 
-If a change touches two areas, follow both rows.
+If a change touches two areas, follow both rows. The table below is generated from [routes.mjs](docs/development/routes.mjs) by `node docs/development/routes.mjs --write`; never edit it by hand.
 
+<!-- change-routes:start -->
 | Change | Owner docs (facts and rules) | Guide and templates |
 | --- | --- | --- |
 | Safe fix (`state: fix`) | [context](docs/progress/context.md) · [patch-plan](docs/progress/patch-plan.md) · [repairs README](kriv/spec/repairs/README.md) | [workflow steps 1-4](docs/development/workflow.md#1-pick-one-target) · [checklist A](docs/development/checklists.md#a-safe-fix-class-state-fix) · [templates](docs/development/templates.md) |
@@ -22,16 +23,19 @@ If a change touches two areas, follow both rows.
 | Harness, check, or CI workflow files | [bench README](bench/README.md) · [context commands](docs/progress/context.md#commands) · [spec README](kriv/spec/README.md) | [workflow step 3](docs/development/workflow.md#3-implement) · [when to run which check](docs/development/checklists.md#when-to-run-which-check) · [ready to ship](docs/development/checklists.md#ready-to-ship) |
 | Archive an old plan | [archive README](docs/archive/plans/README.md) | [checklist E](docs/development/checklists.md#e-archive-an-old-plan) |
 
+Run one route's checks with `node check.mjs <route>`: `safe-fix`, `no-fix`, `docs`, `benchmark`, `harness`, `archive`. Run `node check.mjs` for the full set.
+<!-- change-routes:end -->
+
 Code map: [context.md#file-map](docs/progress/context.md#file-map) lists each module and its role: compiler, spec, runtime, benchmark harness, and reports.
 
 ## Guardrails
 
 - The rules for targets, safe fixes, no-fix classes, fixtures, generated files, and the benchmark setting live in [context.md](docs/progress/context.md): [Frozen v0 language](docs/progress/context.md#frozen-v0-language), [Benchmark setting](docs/progress/context.md#benchmark-setting), [Rules for new fixes](docs/progress/context.md#rules-for-new-fixes). Read them before you scope a change.
-- Run every required local repo check with `node check.mjs`; prerequisites and the step list are in [context.md](docs/progress/context.md#commands). For a faster focused loop while editing, run the checks for your change type from [checklists.md](docs/development/checklists.md#when-to-run-which-check). CI ([spec.yml](.github/workflows/spec.yml), [ci.yml](.github/workflows/ci.yml)) runs the same repo checks.
+- Run one change route's checks with `node check.mjs <route>` (route names are in the table above), or every required local repo check with `node check.mjs`. Routes, step definitions, and check sets live in [routes.mjs](docs/development/routes.mjs); prerequisites and the individual commands are in [context.md](docs/progress/context.md#commands). CI ([spec.yml](.github/workflows/spec.yml), [ci.yml](.github/workflows/ci.yml)) runs the same repo checks.
 - Keep secrets and raw runs out of git: raw workspaces stay in `bench/runs/`, report pairs in `bench/results/`, and no API key goes in a file or commit. A dev-set run needs `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` from the environment or project secrets.
 - If a check or dev run cannot be made (missing `cargo`, API key, or another prerequisite), do the local checks you can, say exactly what you could not run, and give the exact command from [workflow.md](docs/development/workflow.md#4-run-and-judge-the-dev-set). Do not add a placeholder report or a guessed number. A local check is not a dev result.
 - Branch policy and the PR flow are in [workflow.md](docs/development/workflow.md#6-commit-push-and-open-a-pr): fresh branch from `main`, a docs-only change in its own PR, rejected experiments on `experiment/<name>`.
-- Each fact has one owner. Current counts live in the generated [counts.md](kriv/spec/counts.md); update every count and link the checklists name. Never edit generated files (`kriv/compiler/src/catalog.rs`, `kriv/compiler/src/stdlib.rs`, `kriv/spec/no-fix.md`, `kriv/spec/counts.md`) by hand.
+- Each fact has one owner. Current counts live in the generated [counts.md](kriv/spec/counts.md); update every count and link the checklists name. Never edit generated files (`kriv/compiler/src/catalog.rs`, `kriv/compiler/src/stdlib.rs`, `kriv/spec/no-fix.md`, `kriv/spec/counts.md`) or the generated route and check tables by hand: `node docs/development/routes.mjs --write` writes those tables from [routes.mjs](docs/development/routes.mjs).
 
 ## Before you finish
 

@@ -7,12 +7,14 @@ on:
       - "kriv/**"
       - "bench/**"
       - "check.mjs"
+      - "docs/development/routes.mjs"
       - ".github/workflows/**"
   pull_request:
     paths:
       - "kriv/**"
       - "bench/**"
       - "check.mjs"
+      - "docs/development/routes.mjs"
       - ".github/workflows/**"
 
 permissions:

@@ -1,6 +1,5 @@
-//! M4 integration tests: fix coverage, new safe fixes, multi-file patches, no-fix list.
+//! M4 integration tests: new safe fixes, multi-file patches, no-fix list.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -32,36 +31,6 @@ fn stdout(o: &Output) -> String {
 
 fn stderr(o: &Output) -> String {
     String::from_utf8_lossy(&o.stderr).into_owned()
-}
-
-fn catalog_fix_codes() -> BTreeSet<String> {
-    CATALOG
-        .iter()
-        .filter(|m| m.code.starts_with("KRV-E") && m.state == "fix")
-        .map(|m| m.code.to_string())
-        .collect()
-}
-
-#[test]
-fn every_fix_class_has_a_repair_fixture() {
-    let fix_codes = catalog_fix_codes();
-    let repairs = root().join("spec/repairs");
-    let mut covered: BTreeSet<String> = BTreeSet::new();
-    for entry in fs::read_dir(&repairs).expect("read repairs") {
-        let path = entry.unwrap().path();
-        if !path.is_dir() {
-            continue;
-        }
-        let text = fs::read_to_string(path.join("error.json")).expect("read error.json");
-        let code = text
-            .lines()
-            .find_map(|l| l.trim().strip_prefix("\"code\": \""))
-            .and_then(|rest| rest.split('"').next())
-            .expect("error.json has a code")
-            .to_string();
-        covered.insert(code);
-    }
-    assert_eq!(covered, fix_codes, "fixture codes and catalog fix classes differ");
 }
 
 #[test]

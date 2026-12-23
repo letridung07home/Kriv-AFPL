@@ -1,22 +1,37 @@
 #!/usr/bin/env node
 // One local check command for Kriv-AFPL. Run from anywhere:
-//   node check.mjs
-// It checks the required tools, then runs every required repository check in
-// order and stops at the first failure. It does not run the hosted-model dev
-// or held-out benchmarks.
+//   node check.mjs          run every required check
+//   node check.mjs <route>  run the checks for one change route
+// Routes and check steps come from docs/development/routes.mjs. It checks the
+// required tools for the selected steps, then runs them in order and stops at
+// the first failure. It does not run the hosted-model dev or held-out
+// benchmarks.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { CHECK_STEPS, ROUTES, getRoute } from "./docs/development/routes.mjs";
 
 const ROOT = import.meta.dirname;
 const BENCH = path.join(ROOT, "bench");
 const WIN = process.platform === "win32";
 const NODE = process.execPath;
 
-function shown(cmd) {
-  return cmd === NODE ? "node" : cmd;
+const args = process.argv.slice(2);
+if (args.length > 1) {
+  console.error("Usage: node check.mjs [route]");
+  console.error(`Routes: ${ROUTES.map((entry) => entry.id).join(", ")}`);
+  process.exit(2);
 }
+const route = args.length === 1 ? getRoute(args[0]) : null;
+if (args.length === 1 && !route) {
+  console.error(`Unknown route: ${args[0]}.`);
+  console.error(`Routes: ${ROUTES.map((entry) => entry.id).join(", ")}.`);
+  console.error("Run `node check.mjs` for the full check set, or `node check.mjs <route>` for one route.");
+  process.exit(2);
+}
+const selectedIds = new Set(route ? route.checks : CHECK_STEPS.map((step) => step.id));
+const selectedSteps = CHECK_STEPS.filter((step) => selectedIds.has(step.id));
 
 function hasTool(name) {
   const res = spawnSync(name, ["--version"], { stdio: "ignore", shell: WIN });
@@ -30,16 +45,28 @@ if (nodeMajor < 24) {
 }
 
 const cc = process.env.KRIV_CC?.trim() || "cc";
-const required = [
-  ["git", "git"],
-  ["cargo", "cargo"],
-  ["rustc", "rustc"],
-  ["npm", "npm"],
-  [cc, `C compiler (${cc})`],
-];
-const missing = required.filter(([cmd]) => !hasTool(cmd)).map(([, label]) => label);
+// Tool needs by step command: cargo needs Rust and the C compiler, git and
+// npm need themselves, and node steps need no other tool. Unknown commands
+// stop here so a new step cannot skip the tool check.
+const toolNames = new Set();
+for (const step of selectedSteps) {
+  if (step.cmd === "cargo") {
+    toolNames.add("cargo");
+    toolNames.add("rustc");
+    toolNames.add("cc");
+  } else if (step.cmd === "git" || step.cmd === "npm") {
+    toolNames.add(step.cmd);
+  } else if (step.cmd !== "node") {
+    console.error(`check.mjs: no tool rule for step command "${step.cmd}" (${step.id}).`);
+    process.exit(1);
+  }
+}
+const missing = ["git", "cargo", "rustc", "npm", "cc"].filter(
+  (name) => toolNames.has(name) && !hasTool(name === "cc" ? cc : name),
+);
 if (missing.length > 0) {
-  console.error(`Missing required tools: ${missing.join(", ")}.`);
+  const labels = missing.map((name) => (name === "cc" ? `C compiler (${cc})` : name));
+  console.error(`Missing required tools: ${labels.join(", ")}.`);
   console.error("Install them (or set KRIV_CC to your C compiler) and run `node check.mjs` again.");
   console.error("Individual checks and their commands are in docs/progress/context.md#commands.");
   process.exit(1);
@@ -47,48 +74,35 @@ if (missing.length > 0) {
 
 const tscBin = path.join(BENCH, "node_modules", "typescript", "bin", "tsc");
 const typesBin = path.join(BENCH, "node_modules", "@types", "node");
-const steps = [
-  { label: "Whitespace check", cmd: "git", args: ["diff", "HEAD", "--check"] },
-  {
-    label: "Rust workspace tests",
-    cmd: "cargo",
-    args: ["test", "--workspace", "--manifest-path", "kriv/Cargo.toml", "--offline"],
-  },
-  {
-    label: "Release compiler build",
-    cmd: "cargo",
-    args: ["build", "--release", "--offline", "--manifest-path", "kriv/Cargo.toml"],
-  },
-  {
-    label: "Spec, fixture, doc, count, link, anchor, and agent-doc checks",
-    cmd: NODE,
-    args: ["kriv/spec/verify.mjs"],
-  },
-];
-if (!existsSync(tscBin) || !existsSync(typesBin)) {
+const steps = [];
+let checkedBenchDeps = false;
+for (const step of selectedSteps) {
+  if (step.cwd === "bench" && !checkedBenchDeps) {
+    checkedBenchDeps = true;
+    if (!existsSync(tscBin) || !existsSync(typesBin)) {
+      steps.push({
+        label: "Install benchmark dependencies (bench/node_modules is missing)",
+        cmd: "npm",
+        args: ["ci"],
+        cwd: BENCH,
+      });
+    }
+  }
   steps.push({
-    label: "Install benchmark dependencies (bench/node_modules is missing)",
-    cmd: "npm",
-    args: ["ci"],
-    cwd: BENCH,
+    label: step.label,
+    cmd: step.cmd === "node" ? NODE : step.cmd,
+    args: step.args,
+    cwd: step.cwd ? path.join(ROOT, step.cwd) : undefined,
   });
 }
-steps.push(
-  { label: "Harness unit tests", cmd: "npm", args: ["test"], cwd: BENCH },
-  { label: "Harness type check", cmd: "npm", args: ["run", "typecheck"], cwd: BENCH },
-);
-for (const suite of ["dev", "heldout"]) {
-  for (const [lang, label] of [["typescript", "TypeScript"], ["kriv", "Kriv"]]) {
-    const args = ["cli.ts", "validate", "--suite", suite];
-    if (lang === "kriv") args.push("--lang", "kriv");
-    steps.push({ label: `Validate ${suite} tasks (${label})`, cmd: NODE, args, cwd: BENCH });
-  }
-}
+
+if (route) console.log(`\nRoute: ${route.id} — ${route.change}`);
 
 for (const [index, step] of steps.entries()) {
   const where = step.cwd ? `  (in ${path.relative(ROOT, step.cwd)})` : "";
+  const shownCmd = step.cmd === NODE ? "node" : step.cmd;
   console.log(`\n== [${index + 1}/${steps.length}] ${step.label}`);
-  console.log(`   $ ${shown(step.cmd)} ${step.args.join(" ")}${where}`);
+  console.log(`   $ ${shownCmd} ${step.args.join(" ")}${where}`);
   const res = spawnSync(step.cmd, step.args, {
     cwd: step.cwd ?? ROOT,
     stdio: "inherit",

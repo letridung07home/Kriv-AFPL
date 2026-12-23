@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // M1 spec checks. Run from anywhere: node kriv/spec/verify.mjs
-// No npm dependencies; spec parsing and the counts ledger come from
-// spec_sources.mjs. Checks the reference budget, keyword list, error catalog,
-// stdlib list, M0 error-class coverage, the broken/repair fixtures and their
-// README table, the generated no-fix list, the generated counts ledger, doc
-// links and anchors, doc reachability, and the AGENTS.md route table.
+// No npm dependencies; spec parsing, repair fixture rules, and the counts
+// ledger come from spec_sources.mjs, and the change routes come from
+// docs/development/routes.mjs. Checks the reference budget, keyword list, error
+// catalog, stdlib list, M0 error-class coverage, the broken/repair fixtures
+// and their README table, the generated no-fix list, the generated counts
+// ledger, doc links and anchors, doc reachability, and the generated route
+// and check tables.
 
 import { readdirSync, statSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -18,12 +20,24 @@ import {
   readText,
   splitTableRow,
 } from "./spec_sources.mjs";
+import {
+  AGENTS_BLOCK,
+  CHECK_STEPS,
+  CHECKLIST_BLOCK,
+  ROUTES,
+  checklistAnchor,
+  extractBlock,
+  renderAgentsRoutes,
+  renderChecklistMatrix,
+  slugifyHeading,
+} from "../../docs/development/routes.mjs";
 
 const HERE = import.meta.dirname;
 const LANG = path.resolve(HERE, "..");
 const ROOT = path.resolve(LANG, "..");
 // Missing fixture or task directories stay check failures, not import errors.
 const SOURCES = loadSpecSources(LANG, { allowMissingDirs: true });
+const REPAIRS = SOURCES.repairs;
 const failures = [];
 const checks = [];
 
@@ -50,20 +64,6 @@ function badTableRows(text, expectedCells) {
     if (n !== expectedCells) bad.push(`${n} cells: ${line.slice(0, 60)}`);
   }
   return bad;
-}
-
-function listFilesRel(dir) {
-  const out = [];
-  for (const entry of readdirSync(dir).sort()) {
-    const p = path.join(dir, entry);
-    const st = statSync(p);
-    if (st.isDirectory()) {
-      for (const rel of listFilesRel(p)) out.push(`${entry}/${rel}`);
-    } else if (st.isFile()) {
-      out.push(entry);
-    }
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -148,7 +148,8 @@ check("error catalog: compile classes have fix or no-fix state", () => {
 });
 
 check("error catalog: text example matches fixture 05", () => {
-  const f05 = JSON.parse(readText(path.join(HERE, "repairs", "05-missing-capability", "error.json")));
+  const f05 = REPAIRS.byName.get("05-missing-capability");
+  assert(f05, "fixture 05-missing-capability error.json is missing or invalid");
   const edit = f05.fix[0];
   const head = `${f05.code}  ${f05.file}:${f05.line}:${f05.column}  state: fix`;
   const fixLine = `fix:    ${edit.file}:${edit.line}:${edit.column}  replace \`${edit.old}\` with \`${edit.new}\``;
@@ -264,166 +265,26 @@ check("m0-errors: table shape and summary counts match the rows", () => {
 // 6. Repairs: broken programs with exact patches
 // ---------------------------------------------------------------------------
 
-const REPAIRS_DIR = path.join(HERE, "repairs");
-const FIXTURE_DIRS = SOURCES.fixtures;
-
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-// Match a fixture message against its catalog template. `{name}` is a
-// placeholder for non-empty text; a repeated placeholder must capture the
-// same text. Templates without placeholders must match exactly.
-function messageMatchesTemplate(template, message) {
-  const names = [];
-  let source = "^";
-  let last = 0;
-  for (const m of template.matchAll(/\{([a-z_][a-z0-9_]*)\}/g)) {
-    source += escapeRegExp(template.slice(last, m.index));
-    const seen = names.indexOf(m[1]);
-    if (seen >= 0) {
-      source += `\\${seen + 1}`;
-    } else {
-      names.push(m[1]);
-      source += "(.+?)";
-    }
-    last = m.index + m[0].length;
-  }
-  source += escapeRegExp(template.slice(last)) + "$";
-  return new RegExp(source, "s").test(message);
-}
-
-function applyEdit(files, edit, label) {
-  const content = files.get(edit.file);
-  assert(content !== undefined, `${label}: edit targets missing file ${edit.file}`);
-  const lines = content.split("\n");
-  assert(edit.line >= 1 && edit.line <= lines.length, `${label}: edit line ${edit.line} out of range`);
-  let start = edit.column - 1;
-  assert(start >= 0 && start <= lines[edit.line - 1].length, `${label}: edit column ${edit.column} out of range`);
-  for (let i = 0; i < edit.line - 1; i += 1) start += lines[i].length + 1;
-  assert(
-    content.slice(start, start + edit.old.length) === edit.old,
-    `${label}: edit old text mismatch at ${edit.file}:${edit.line}:${edit.column}: expected ${JSON.stringify(edit.old)} at offset ${start}`,
-  );
-  files.set(edit.file, content.slice(0, start) + edit.new + content.slice(start + edit.old.length));
-}
-
 check("repairs: fixtures are numbered 01..N in order", () => {
-  const dirs = FIXTURE_DIRS;
-  assert(dirs.length > 0, "no repair fixtures found");
-  dirs.forEach((d, i) => {
-    const prefix = String(i + 1).padStart(2, "0");
-    assert(d.startsWith(`${prefix}-`), `fixture ${i + 1} should start with ${prefix}-, found ${d}`);
-  });
-  return `${dirs.length} fixtures numbered 01..${String(dirs.length).padStart(2, "0")}`;
+  assert(REPAIRS.problems.numbering.length === 0, REPAIRS.problems.numbering.join("; "));
+  const dirs = REPAIRS.dirs;
+  const last = String(dirs.length).padStart(2, "0");
+  return `${dirs.length} fixtures numbered 01..${last}`;
 });
 
 check("repairs: each fixture has a valid error and patch that gives fixed/", () => {
-  const dirs = FIXTURE_DIRS;
-  const notes = [];
-  const REQUIRED = ["code", "file", "line", "column", "state", "message", "found", "needed", "fix"];
-  for (const name of dirs) {
-    const dir = path.join(REPAIRS_DIR, name);
-    const brokenDir = path.join(dir, "broken");
-    const fixedDir = path.join(dir, "fixed");
-    assert(existsSync(brokenDir) && existsSync(fixedDir), `${name}: broken/ and fixed/ are required`);
-    const brokenFiles = listFilesRel(brokenDir);
-    const fixedFiles = listFilesRel(fixedDir);
-    assert(
-      brokenFiles.join(",") === fixedFiles.join(","),
-      `${name}: broken/ and fixed/ file sets differ`,
-    );
-    const error = JSON.parse(readText(path.join(dir, "error.json")));
-    for (const key of REQUIRED) assert(key in error, `${name}: error.json missing '${key}'`);
-    assert(error.state === "fix", `${name}: repair fixtures must have state fix`);
-    const cat = catalog.get(error.code);
-    assert(cat, `${name}: error code ${error.code} is not in the catalog`);
-    assert(cat.state === "fix", `${name}: catalog state for ${error.code} is not fix`);
-    assert(typeof error.message === "string" && error.message.length > 0, `${name}: empty message`);
-    const template = cat.template;
-    assert(
-      messageMatchesTemplate(template, error.message),
-      `${name}: message ${JSON.stringify(error.message)} does not match the ${error.code} template ${JSON.stringify(template)}`,
-    );
-    assert(Array.isArray(error.fix) && error.fix.length >= 1, `${name}: fix must be a non-empty list of edits`);
-
-    const files = new Map(brokenFiles.map((f) => [f, readText(path.join(brokenDir, f))]));
-    const brokenTarget = files.get(error.file);
-    assert(brokenTarget !== undefined, `${name}: error file ${error.file} not in broken/`);
-    const lines = brokenTarget.split("\n");
-    assert(error.line >= 1 && error.line <= lines.length, `${name}: error line ${error.line} out of range`);
-    const line = lines[error.line - 1];
-    const start = error.column - 1;
-    assert(start >= 0 && start <= line.length, `${name}: error column ${error.column} out of range`);
-    if (error.found.length > 0) {
-      assert(
-        line.slice(start, start + error.found.length) === error.found,
-        `${name}: found text ${JSON.stringify(error.found)} does not start at ${error.file}:${error.line}:${error.column} (line is ${JSON.stringify(line)})`,
-      );
-    }
-
-    error.fix.forEach((edit, i) => applyEdit(files, edit, `${name} edit ${i + 1}`));
-
-    for (const rel of fixedFiles) {
-      const expected = readText(path.join(fixedDir, rel));
-      assert(files.get(rel) === expected, `${name}: patched ${rel} differs from fixed/${rel}`);
-    }
-    if (error.needed.length > 0) {
-      const present = fixedFiles.some((rel) => readText(path.join(fixedDir, rel)).includes(error.needed));
-      assert(present, `${name}: needed text ${JSON.stringify(error.needed)} not found in fixed/`);
-    }
-    const checkFiles = new Set(error.fix.map((e) => e.file));
-    for (const rel of brokenFiles) {
-      if (!checkFiles.has(rel)) {
-        assert(
-          readText(path.join(brokenDir, rel)) === readText(path.join(fixedDir, rel)),
-          `${name}: untouched file ${rel} differs between broken/ and fixed/`,
-        );
-      }
-    }
-    notes.push(`${name}=${error.code}${error.fix.length > 1 ? `(${error.fix.length} edits)` : ""}`);
-  }
-  return notes.join(" ");
+  assert(REPAIRS.problems.fixture.length === 0, REPAIRS.problems.fixture.join("; "));
+  return REPAIRS.notes.join(" ");
 });
 
 check("repairs: every fix class has at least one fixture", () => {
-  const dirs = FIXTURE_DIRS;
-  const covered = new Set();
-  for (const name of dirs) {
-    const error = JSON.parse(readText(path.join(REPAIRS_DIR, name, "error.json")));
-    covered.add(error.code);
-  }
-  const fixCodes = [...catalog.values()]
-    .filter((c) => c.code.startsWith("KRV-E") && c.state === "fix")
-    .map((c) => c.code);
-  const missing = fixCodes.filter((c) => !covered.has(c));
-  assert(missing.length === 0, `fix classes without a fixture: ${missing.join(", ")}`);
-  const extra = [...covered].filter((c) => !fixCodes.includes(c));
-  assert(extra.length === 0, `fixtures use non-fix codes: ${extra.join(", ")}`);
-  return `${fixCodes.length} fix classes all covered`;
+  assert(REPAIRS.problems.coverage.length === 0, REPAIRS.problems.coverage.join("; "));
+  return `${REPAIRS.fixClasses} fix classes all covered`;
 });
 
 check("repairs: README table lists every fixture with its code", () => {
-  const text = readText(path.join(REPAIRS_DIR, "README.md"));
-  const rows = new Map();
-  const problems = [];
-  for (const line of text.split("\n")) {
-    const m = line.match(/^\|\s*(\d{2}-[a-z0-9-]+)\s*\|\s*(KRV-[ERT]\d{3})\s*\|/);
-    if (!m) continue;
-    if (rows.has(m[1])) problems.push(`${m[1]} listed more than once`);
-    rows.set(m[1], m[2]);
-  }
-  const dirs = FIXTURE_DIRS;
-  for (const name of dirs) {
-    const code = JSON.parse(readText(path.join(REPAIRS_DIR, name, "error.json"))).code;
-    if (!rows.has(name)) problems.push(`${name} missing from the table`);
-    else if (rows.get(name) !== code) problems.push(`${name}: table code ${rows.get(name)} != error.json code ${code}`);
-  }
-  for (const name of rows.keys()) {
-    if (!dirs.includes(name)) problems.push(`${name} has a row but no fixture directory`);
-  }
-  assert(problems.length === 0, problems.join("; "));
-  return `${rows.size} rows match the fixture directories and codes`;
+  assert(REPAIRS.problems.readme.length === 0, REPAIRS.problems.readme.join("; "));
+  return `${REPAIRS.readmeRows} rows match the fixture directories and codes`;
 });
 
 // ---------------------------------------------------------------------------
@@ -581,17 +442,6 @@ check("docs: living docs do not restate spec counts", () => {
   return `${living} living docs have no copied spec counts`;
 });
 
-// GitHub-style heading slug: lowercase, drop punctuation except `_` and `-`,
-// spaces become `-`, and repeated headings get `-1`, `-2`, ...
-function slugifyHeading(text) {
-  return text
-    .trim()
-    .toLowerCase()
-    .replaceAll("`", "")
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .replace(/\s+/g, "-");
-}
-
 // Every repo markdown doc except benchmark task inputs (task specs are not
 // repository docs, and their text can contain regex-like `](...)` pieces).
 function repoDocFiles() {
@@ -690,21 +540,66 @@ check("docs: every doc is reachable from README.md or AGENTS.md", () => {
   return `${files.length} docs reachable from README.md and AGENTS.md`;
 });
 
-check("docs: AGENTS.md routes every checklist section", () => {
+check("routes: route and step data is complete", () => {
+  const stepIds = new Set();
+  for (const step of CHECK_STEPS) {
+    assert(typeof step.id === "string" && step.id.length > 0, "check step id missing");
+    assert(!stepIds.has(step.id), `duplicate check step id: ${step.id}`);
+    assert(typeof step.label === "string" && step.label.length > 0, `${step.id}: missing label`);
+    stepIds.add(step.id);
+  }
+  const routeIds = new Set();
+  const letters = new Set();
+  for (const route of ROUTES) {
+    assert(/^[a-z][a-z0-9-]*$/.test(route.id), `bad route id: ${route.id}`);
+    assert(!routeIds.has(route.id), `duplicate route id: ${route.id}`);
+    routeIds.add(route.id);
+    assert(route.change.length > 0, `${route.id}: missing change label`);
+    assert(route.ownerDocs.length > 0, `${route.id}: no owner docs`);
+    assert(route.guide.length > 0, `${route.id}: no guide links`);
+    assert(route.checks.length > 0, `${route.id}: no checks`);
+    for (const id of route.checks) assert(stepIds.has(id), `${route.id}: unknown check step ${id}`);
+    if (route.checklist) {
+      const { letter, title } = route.checklist;
+      assert(/^[A-Z]$/.test(letter), `${route.id}: bad checklist letter ${letter}`);
+      assert(!letters.has(letter), `duplicate checklist letter ${letter}`);
+      letters.add(letter);
+      assert(title.length > 0, `${route.id}: missing checklist title`);
+      const anchor = checklistAnchor(route);
+      assert(
+        route.guide.some(([, href]) => href === `docs/development/checklists.md#${anchor}`),
+        `${route.id}: guide has no link to its checklist section #${anchor}`,
+      );
+    }
+  }
+  return `${ROUTES.length} routes, ${CHECK_STEPS.length} check steps, ${letters.size} checklist sections`;
+});
+
+check("routes: AGENTS table, checklist matrix, and sections match routes.mjs", () => {
+  const hint = "run `node docs/development/routes.mjs --write`";
   const agents = readText(path.join(ROOT, "AGENTS.md"));
-  const checklist = readText(path.join(ROOT, "docs", "development", "checklists.md"));
-  const sections = [...checklist.matchAll(/^## ([A-Z])\. (.+)$/gm)].map((m) => ({
-    letter: m[1],
-    anchor: slugifyHeading(`${m[1]}. ${m[2]}`),
-  }));
-  assert(sections.length > 0, "no checklist sections (## A. ...) found");
-  const routeRows = agents.split("\n").filter((line) => line.startsWith("|")).join("\n");
-  const missing = sections.filter((s) => !routeRows.includes(`docs/development/checklists.md#${s.anchor}`));
+  const agentsBlock = extractBlock(agents, AGENTS_BLOCK);
+  assert(agentsBlock !== null, `AGENTS.md is missing the change-routes markers; ${hint}`);
   assert(
-    missing.length === 0,
-    `AGENTS.md has no route for checklist ${missing.map((s) => `${s.letter} (${s.anchor})`).join(", ")}`,
+    agentsBlock === renderAgentsRoutes(),
+    `AGENTS.md route table differs from docs/development/routes.mjs; ${hint}`,
   );
-  return `checklist sections ${sections.map((s) => s.letter).join(", ")} routed`;
+  const checklist = readText(path.join(ROOT, "docs", "development", "checklists.md"));
+  const matrix = extractBlock(checklist, CHECKLIST_BLOCK);
+  assert(matrix !== null, `checklists.md is missing the check-routes markers; ${hint}`);
+  assert(
+    matrix === renderChecklistMatrix(),
+    `checklists.md check matrix differs from docs/development/routes.mjs; ${hint}`,
+  );
+  const sections = [...checklist.matchAll(/^## ([A-Z])\. (.+)$/gm)].map((m) => `${m[1]}. ${m[2]}`);
+  const expected = ROUTES.filter((route) => route.checklist).map(
+    (route) => `${route.checklist.letter}. ${route.checklist.title}`,
+  );
+  const missing = expected.filter((heading) => !sections.includes(heading));
+  const extra = sections.filter((heading) => !expected.includes(heading));
+  assert(missing.length === 0, `checklists.md missing route sections: ${missing.join(", ")}`);
+  assert(extra.length === 0, `checklists.md sections without a route: ${extra.join(", ")}`);
+  return `${ROUTES.length} routes, ${expected.length} checklist sections, generated blocks match routes.mjs`;
 });
 
 // ---------------------------------------------------------------------------

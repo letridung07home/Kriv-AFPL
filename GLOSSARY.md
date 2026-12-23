@@ -31,3 +31,7 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 - **Fix success rate:** the share of applied rounds where the primary error class goes away in the next check and no new class appears.
 - **Round cause:** the cause of the failing check that triggered an edit: `compile-error-with-fix`, `compile-error-no-fix`, `test-failure`, or `runtime-error`.
 - **Class round cost (shared round cost):** each failing round's cost is split evenly over the error classes in its triggering feedback. Primary cost counts only the first error class. Harness counting rules: [bench/README.md](bench/README.md#rounds-and-metrics).
+
+## Development workflow
+
+- **Change route:** one kind of repository change: safe fix, no-fix diagnostic, docs or progress update, benchmark run or report, harness/check/CI files, or archive. Each route names its owner docs, guide links, checklist section, and required checks. Owner: [docs/development/routes.mjs](docs/development/routes.mjs).
