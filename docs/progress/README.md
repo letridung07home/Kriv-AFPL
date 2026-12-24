@@ -1,6 +1,6 @@
 # Project progress
 
-Working start page for project state. The change loop, checklists, and templates are in the [development guide](../development/README.md). Current dev run numbers and analysis are in [dev-results.md](dev-results.md); the reports they link to are grouped by stage and phase in [bench/results/README.md](../../bench/results/README.md). The active plan is [patch-plan.md](patch-plan.md); locked scope details are in [v1-scope.md](v1-scope.md) and locked experiments in [v1-experiments.md](v1-experiments.md).
+Working start page for project state. The change loop, file checklists, and check rules are in [workflow.md](../development/workflow.md); templates are in [templates.md](../development/templates.md). Current dev run numbers and analysis are in [dev-results.md](dev-results.md); the reports they link to are grouped by stage and phase in [bench/results/README.md](../../bench/results/README.md). The active plan is [patch-plan.md](patch-plan.md); locked scope details are in [v1-scope.md](v1-scope.md) and locked experiments in [v1-experiments.md](v1-experiments.md).
 
 ## Current state
 
@@ -9,7 +9,7 @@ Working start page for project state. The change loop, checklists, and templates
 - **M6 Phase 0 baseline:** three Kriv dev repeats: one-try 61.3% mean (range 60.0–64.0%), final pass 90.7% (88.0–92.0%). Three TypeScript repeats: one-try 90.7% (88.0–96.0%), final pass 97.3% (96.0–100.0%). Held-out v2 is locked: TypeScript got 11/12 one-try and 11/12 final pass, below both ceilings. Phase 1 averaged one-try 64.0% and final pass 85.0%; Phase 2 averaged one-try 66.0% and final pass 86.0%, below the dev gates (mean one-try at least 76.0%, mean final pass at least 96.0%). The v1 plan carries the same dev gates, held-out v2 gates, and revised keep rule; exact bars and the experiment rule are in [patch-plan.md](patch-plan.md#stage-goal-and-gates). The harness allows only `hy4-flash` with thinking off; any other model or thinking value stops the run. Variance and class costs: [dev-results.md](dev-results.md#m6-phase-0-repeat-baseline-2026-12-23).
 - **Language:** frozen v0 rules and `fix`/`no-fix` facts: [context.md](context.md); current counts: [kriv/spec/counts.md](../../kriv/spec/counts.md). v1 is locked in Phase 0 and not implemented; v1 changes use separate v1 files. Do not edit v0 to fit the benchmark.
 - **After M5 and M6:** one diagnostic is kept (`KRV-E344`, `while`); the E007 narrow fix (`KRV-E343`), the E319 `Json`/`null` fix (`KRV-E345`), the error-detail feedback change, the M6 Phase 1 diagnostics (`KRV-E346`/`KRV-E347`, `KRV-E348`), and the M6 Phase 2 TypeScript habits guide are rejected and reverted. M6 kept no change. Results: [dev-results.md](dev-results.md), [M6 Phase 1 diagnostic experiments](dev-results.md#m6-phase-1-diagnostic-experiments-2026-12-23), and [M6 Phase 2 TypeScript habits guide](dev-results.md#m6-phase-2-typescript-habits-guide-2026-12-24); plans: [archive index](../archive/plans/README.md).
-- **Agent setup:** AI agents start at [AGENTS.md](../../AGENTS.md), which routes by change type; domain terms are in [GLOSSARY.md](../../GLOSSARY.md). Run every required local check with `node check.mjs`, or one change route with `node check.mjs <route>`; the route, step, and table source is [routes.mjs](../development/routes.mjs). CI ([spec.yml](../../.github/workflows/spec.yml)) runs [the spec and doc checks](../../kriv/spec/verify.mjs) on pushes to `main` and pull requests; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. Agent needs and open gaps: [development guide](../development/README.md#agent-development-needs).
+- **Agent setup:** AI agents start at [AGENTS.md](../../AGENTS.md), which routes by change type; domain terms are in [GLOSSARY.md](../../GLOSSARY.md). Run every required local check with `node check.mjs`, or one change route with `node check.mjs <route>`; the route check sets and steps are in [routes.mjs](../development/routes.mjs), and the loop, checklists, and check list are in [workflow.md](../development/workflow.md). CI ([spec.yml](../../.github/workflows/spec.yml)) runs [the spec and doc checks](../../kriv/spec/verify.mjs) on pushes to `main` and pull requests; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. Agent needs and open gaps: [workflow.md](../development/workflow.md#agent-development-needs).
 
 ## Files in this folder
 
@@ -32,7 +32,7 @@ Working start page for project state. The change loop, checklists, and templates
 
 - [Agent guide](../../AGENTS.md)
 - [Glossary](../../GLOSSARY.md)
-- [Development workflow](../development/README.md)
+- [Development workflow](../development/workflow.md)
 - [Archive index](../archive/README.md)
 - [Archived plans](../archive/plans/README.md)
 - [Archived M6 plan](../archive/plans/2026-12-24-m6-translation-errors.md)

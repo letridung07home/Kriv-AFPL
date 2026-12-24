@@ -67,7 +67,7 @@ Settings, names, and the locked protocol are in [context.md](../../progress/cont
 
 ## Phase 1 — TypeScript-form diagnostics and recovery (done, 2026-12-23)
 
-Goal: stop one TypeScript form from producing a long `KRV-E007` cascade. Each experiment is a `no-fix` diagnostic, not a safe fix class. Do one experiment at a time. Each needs a scoped entry here, an exact message and `found`/`needed` text, recovery tests with exact error sets, the full local checks, and a dev run at the fixed setting. Follow [workflow.md](../../development/workflow.md) and checklist B in [checklists.md](../../development/checklists.md#b-no-fix-diagnostic-state-no-fix).
+Goal: stop one TypeScript form from producing a long `KRV-E007` cascade. Each experiment is a `no-fix` diagnostic, not a safe fix class. Do one experiment at a time. Each needs a scoped entry here, an exact message and `found`/`needed` text, recovery tests with exact error sets, the full local checks, and a dev run at the fixed setting. Follow [workflow.md](../../development/workflow.md) and checklist B in [workflow.md](../../development/workflow.md#b-no-fix-diagnostic-state-no-fix).
 
 ### 1. Arrow functions and `as` casts (`=>`, `as`) — rejected, codes retired
 
