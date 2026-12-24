@@ -15,10 +15,12 @@ jobs:
   publish-full:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # v7 is required: this repository uses SHA-256 object IDs, and older
+      # checkout versions init a SHA-1 repository and fail to fetch.
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
       - name: Extract full reports from history and publish them
