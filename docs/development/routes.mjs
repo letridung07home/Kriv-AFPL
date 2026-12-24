@@ -142,6 +142,22 @@ export const ROUTES = [
     checks: ["whitespace", "rust-tests", "release-build", "spec"],
   },
   {
+    id: "v1-feature",
+    change: "v1 language feature (new v1 files)",
+    ownerDocs: [
+      ["context", "docs/progress/context.md"],
+      ["patch-plan", "docs/progress/patch-plan.md"],
+      ["spec README", "kriv/spec/README.md"],
+    ],
+    guide: [
+      ["workflow steps 1-4", "docs/development/workflow.md#1-pick-one-target"],
+      ["checklist F", "docs/development/checklists.md#f-v1-language-feature"],
+      ["templates", "docs/development/templates.md"],
+    ],
+    checklist: { letter: "F", title: "v1 language feature" },
+    checks: ["whitespace", "rust-tests", "release-build", "spec"],
+  },
+  {
     id: "docs",
     change: "Docs or progress update",
     ownerDocs: [

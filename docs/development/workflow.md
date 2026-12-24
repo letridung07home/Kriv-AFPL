@@ -16,13 +16,13 @@ Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and re
 
 Use the target rule in [Project context](../progress/context.md#rules-for-new-fixes). Reassess a low-cost class before spending work on it. Stop work on a class when it no longer appears at the top of round cost.
 
-A historical held-out cost can select a target. The held-out v2 run only confirms a gain after dev improves. Do not tune a fix to held-out, held-out v2, or a task by name.
+A historical held-out cost can select a target. The held-out v2 run only confirms a gain after the dev gates pass. Do not tune a fix to held-out, held-out v2, or a task by name.
 
 Classify the change before you edit files:
 
 | Change | What it gives the agent | Fixture | Gate |
 | --- | --- | --- | --- |
-| Safe fix (`state: fix`) | One exact patch on the error | At least one repair fixture | Dev keep rule, then held-out v2 after dev improves |
+| Safe fix (`state: fix`) | One exact patch on the error | At least one repair fixture | Dev keep rule, then held-out v2 after the dev gates pass |
 | No-fix diagnostic (`state: no-fix`) | A clear error and recovery, with no patch | None | Target cascade, net dev result, and the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates); fix keep rule does not apply |
 | Docs or progress update | Clearer plan, state, or results | None | Spec checks and diff review |
 | Benchmark harness or task change | A better measurement | None | Harness tests, task validation, and a fresh baseline if results change |
@@ -50,7 +50,9 @@ For docs or benchmark work, name the reader, the files to add or change, and the
 
 ## 3. Implement
 
-Use this order so generated files and counts stay correct:
+For a v1 language feature, do not run the v0 steps below: v0 stays frozen, and the v0 spec, catalog, fixtures, and tests must not change. Work only in the v1 files named in the locked [v1 file layout](../progress/patch-plan.md#v1-file-layout-locked), use the v1 generator and the v1 verifier, and follow checklist F in [checklists.md](checklists.md#f-v1-language-feature). The v1 feature checks live in the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change).
+
+For v0 changes, use this order so generated files and counts stay correct:
 
 1. **Spec first.** Add or change the row in [errors.md](../../kriv/spec/errors.md). Run `node kriv/compiler/tools/gen_tables.mjs` to update the generated tables, `no-fix.md`, and `counts.md`. Never edit generated files by hand.
 2. **Fix fixture (safe fix only).** Add a fixture `kriv/spec/repairs/NN-name/` with `broken/`, `fixed/`, and `error.json`; update [repairs/README.md](../../kriv/spec/repairs/README.md). `error.json` has one error and one patch that gives a clean check. A `no-fix` class gets no fixture.
@@ -68,17 +70,17 @@ Before the run:
 2. Run the spec checks and workspace tests. `node kriv/spec/verify.mjs` also checks that `bench/reference/kriv.md` matches `reference.md` plus `stdlib.md`.
 3. Use a new report name, work directory, and run ID. Do not reuse an old work directory.
 
-From `bench/` (the example uses the planned folder for v1 Phase 1; use the folder for the current stage and phase):
+From `bench/` (use the folder for the run's stage and phase for `<stage-folder>`):
 
 ```bash
 KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   node cli.ts run --agent openai --lang kriv --suite dev \
-  --out results/v1/phase1/<name> --work-dir runs/<name> \
+  --out results/<stage-folder>/<name> --work-dir runs/<name> \
   --run-id <id> --concurrency 4 \
   --title "<title>" --note "<scope and decision rule>"
 ```
 
-Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). Keep the report pair (`<name>.md` and `<name>.json`) in the folder for its stage and phase under `bench/results/` (folders and naming: [results/README.md](../../bench/results/README.md#folder-layout) and [templates.md](templates.md#benchmark-naming)).
+The harness runs v0 Kriv only. A v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). Keep the report pair (`<name>.md` and `<name>.json`) in the folder for its stage and phase under `bench/results/` (folders and naming: [results/README.md](../../bench/results/README.md#folder-layout) and [templates.md](templates.md#benchmark-naming)).
 
 If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
 
@@ -98,7 +100,7 @@ Compare each new report with the current baseline before deciding:
 | --- | --- | --- |
 | Safe fix | Apply the keep rule and stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates). | Reject it. Revert it and record the run; the kept report pair and archived plan are the record. Rejected code may stay on a pushed `experiment/<name>` branch. Do not merge it, and do not retry it without a new plan. |
 | No-fix diagnostic | The error is clear, recovery stops the target cascade, and the error clears after one edit in the tasks that hit it. Record the net dev result and every caveat. | Fix the scope or recovery. If the net result is worse, do not keep it. |
-| Held-out v2 check | Run held-out v2 once per language after dev improves to confirm the gain. The older held-out set stays as history. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class if the gain does not hold. |
+| Held-out v2 check | Run held-out v2 once per language after the dev gates pass to confirm the gain. The older held-out set stays as history. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class if the gain does not hold. |
 
 A diagnostic is not a fix class, so the fix keep rule does not apply. The diagnostic gate above still applies, and the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates) applies when the active plan says to keep a compiler change. Do not run held-out or held-out v2 for a diagnostic alone; confirm on held-out v2 only through the stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 

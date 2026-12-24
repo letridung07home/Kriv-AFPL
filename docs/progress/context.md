@@ -6,7 +6,7 @@ Stable facts for day-to-day work. For current numbers and next steps, start at [
 
 Kriv-AFPL is an agent-first programming language. We compare Kriv with TypeScript on the same tasks and tests. The main number is the **one-try rate**; the definition is in [GLOSSARY.md](../../GLOSSARY.md). Kriv v0 is frozen and stays the baseline. M6 closed with no kept change. v1 is locked in Phase 0 (2026-12-24) around syntax familiarity and adaptation in [patch-plan.md](patch-plan.md); Phase 1 implementation is next, and no v1 code exists yet. Do not change v0 to fit the benchmark.
 
-Use the dev set to find error classes and test fixes. Run held-out v2 once per language after dev improves to confirm a gain; the older held-out set stays as history. Do not tune a fix to a task by name.
+Use the dev set to find error classes and test fixes. Run held-out v2 once per language after the dev gates pass to confirm a gain; the older held-out set stays as history. Do not tune a fix to a task by name.
 
 ## Frozen v0 language
 
@@ -28,7 +28,7 @@ All kept runs use the fixed setting:
 - concurrency 4, a fresh chat per task, and 4 fix rounds (5 checks), fix patches offered;
 - dev set: TypeScript, Kriv, and Kriv no-fix runs;
 - held-out set: one TypeScript run and one Kriv run (history after M6 Phase 0);
-- held-out v2 set: one TypeScript ceiling check, then after dev improves one Kriv and one TypeScript run.
+- held-out v2 set: one TypeScript ceiling check, then after the dev gates pass one Kriv and one TypeScript run.
 
 The harness enforces the setting for hosted runs: `KRIV_BENCH_MODEL` must be `hy4-flash` (the default when unset) and `KRIV_BENCH_REASONING_EFFORT` must be `none` (the default when unset). Any other value stops the run before it starts, because another model or thinking setting can change results and increase cost. `OPENAI_MODEL` is ignored. There is no second model or second setting.
 
@@ -53,7 +53,7 @@ Domain terms such as fix round, one-try rate, dev set, held-out set, and held-ou
 2. Add a patch only when it is exact and deterministic and does not need the author's value, branch, or name choice.
 3. Do not mark a broad class as `fix` if only a narrow case is safe. Add a narrow fix class and keep the broad class `no-fix` for the other cases.
 4. Each fix class needs a repair fixture: `broken/`, `fixed/`, and `error.json` with one error and one patch that gives a clean check. Raw fixture rules are in [repairs/README.md](../../kriv/spec/repairs/README.md).
-5. Re-run the dev set after each new fix at the same setting. Apply the current keep rule and gates in [patch-plan.md](patch-plan.md#stage-goal-and-gates). Run held-out v2 once per language after dev improves to confirm a gain.
+5. Re-run the dev set after each new fix at the same setting. Apply the current keep rule and gates in [patch-plan.md](patch-plan.md#stage-goal-and-gates). Run held-out v2 once per language after the dev gates pass to confirm a gain.
 6. Stop work on a class when it no longer appears at the top of round cost.
 
 ## Commands
@@ -102,10 +102,10 @@ Dev run (set the API key, base URL, and model in the environment; keep secrets o
 cd bench
 KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   node cli.ts run --agent openai --lang kriv --suite dev \
-  --out results/v1/phase1/<name> --work-dir runs/<name> --run-id <id> --concurrency 4
+  --out results/<stage-folder>/<name> --work-dir runs/<name> --run-id <id> --concurrency 4
 ```
 
-The example uses the planned folder for v1 Phase 1. See [bench/README.md](../../bench/README.md) for all run, resume, collect, and report commands. Raw run data stays in `bench/runs/`; report pairs go in the folder for their stage and phase under `bench/results/` (see [results/README.md](../../bench/results/README.md#folder-layout)).
+Use the folder for the run's stage and phase for `<stage-folder>` ([results/README.md](../../bench/results/README.md#folder-layout)). The harness runs v0 Kriv only, so a v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). See [bench/README.md](../../bench/README.md) for all run, resume, collect, and report commands. Raw run data stays in `bench/runs/`; report pairs go in the folder for their stage and phase under `bench/results/`.
 
 ## File map
 

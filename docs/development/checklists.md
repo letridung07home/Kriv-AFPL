@@ -68,6 +68,16 @@ Follow [docs/archive/plans/README.md](../archive/plans/README.md) for scope, cop
 - [ ] Run `node kriv/spec/verify.mjs` (it checks archived plans automatically) and `git diff --check`.
 - [ ] Add a [progress-log.md](../progress/progress-log.md) entry if the move changes current state or links.
 
+## F. v1 language feature
+
+- [ ] Read the v1 plan, the locked spec delta, and the locked experiment for this feature in [patch-plan.md](../progress/patch-plan.md). v0 stays frozen: do not edit v0 spec rows, reference, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept v0 reports. The v1 file layout is in [patch-plan.md](../progress/patch-plan.md#v1-file-layout-locked).
+- [ ] Add or change the feature only in v1 files: `kriv/spec/v1/`, `kriv/compiler/tools/gen_tables_v1.mjs`, the `kriv-v1` compiler target, and v1 test files. Run the v1 verifier and generator for v1 files; do not run the v0 spec-first steps in [workflow.md](workflow.md#3-implement) for a v1 change.
+- [ ] Add the v1 tests listed in the spec delta. They assert exact error sets, runtime evaluation order, formatter output and idempotence, and v1 task validation.
+- [ ] Add the v1 spec check step to [routes.mjs](routes.mjs) when the v1 files exist in Phase 1, and update the generated route and check tables.
+- [ ] Run the route checks in [When to run which check](#when-to-run-which-check), then the locked experiment at the fixed setting: one feature at a time, the pre-registered report names and runs, and the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
+- [ ] On a reject, revert the v1 files for the feature and record the decision; do not retry it without a new plan. On a keep, refresh the baseline by the baseline refresh rule and record it in [dev-results.md](../progress/dev-results.md).
+- [ ] Record the run and decision in [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [progress-log.md](../progress/progress-log.md), and [patch-plan.md](../progress/patch-plan.md). Keep held-out v2 locked until the v1 dev gates pass.
+
 ## Counts and generated files
 
 Source of truth:
@@ -110,6 +120,7 @@ Run one route's checks from the repository root with `node check.mjs <route>`, o
 | --- | --- |
 | Safe fix (`state: fix`) · `safe-fix` | `git diff HEAD --check`; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; `cargo build --release --offline --manifest-path kriv/Cargo.toml`; `node kriv/spec/verify.mjs` |
 | No-fix diagnostic (`state: no-fix`) · `no-fix` | `git diff HEAD --check`; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; `cargo build --release --offline --manifest-path kriv/Cargo.toml`; `node kriv/spec/verify.mjs` |
+| v1 language feature (new v1 files) · `v1-feature` | `git diff HEAD --check`; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; `cargo build --release --offline --manifest-path kriv/Cargo.toml`; `node kriv/spec/verify.mjs` |
 | Docs or progress update · `docs` | `git diff HEAD --check`; `node kriv/spec/verify.mjs` |
 | Benchmark run, report, or task files · `benchmark` | `git diff HEAD --check`; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; `cargo build --release --offline --manifest-path kriv/Cargo.toml`; `node kriv/spec/verify.mjs`; `cd bench && npm test`; `cd bench && npm run typecheck`; `cd bench && node cli.ts validate --suite dev`; `cd bench && node cli.ts validate --suite dev --lang kriv`; `cd bench && node cli.ts validate --suite heldout`; `cd bench && node cli.ts validate --suite heldout --lang kriv`; `cd bench && node cli.ts validate --suite heldout-v2`; `cd bench && node cli.ts validate --suite heldout-v2 --lang kriv` |
 | Harness, check, or CI workflow files · `harness` | `git diff HEAD --check`; `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; `cargo build --release --offline --manifest-path kriv/Cargo.toml`; `node kriv/spec/verify.mjs`; `cd bench && npm test`; `cd bench && npm run typecheck`; `cd bench && node cli.ts validate --suite dev`; `cd bench && node cli.ts validate --suite dev --lang kriv`; `cd bench && node cli.ts validate --suite heldout`; `cd bench && node cli.ts validate --suite heldout --lang kriv`; `cd bench && node cli.ts validate --suite heldout-v2`; `cd bench && node cli.ts validate --suite heldout-v2 --lang kriv` |
