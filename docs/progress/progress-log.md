@@ -2,6 +2,15 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-24 — Complete v1 Phase 0: lock scope and plan
+
+- **Goal:** lock the v1 scope and measurement plan from the draft as docs-only work before any v1 spec or code edit.
+- **Done:** rewrote [patch-plan.md](patch-plan.md) Phase 0 as locked: recomputed evidence from the nine Kriv dev reports with root causes; added the v1 spec delta for `while`, bare statement `match` arms, `from` names, and `?.`/`??`/`?:` (grammar, types, evaluation, formatter, error codes, tests); locked the separate v1 file layout (`kriv/spec/v1/`, `kriv-v1` binary, `bench/reference/kriv-v1.md`, harness v1 mode); embedded the full v1 reference draft (6,790 characters, 1,042 words, estimated 1,998, 2 under the 2,000-token gate) with named wording cuts and a go decision; locked the v1 benchmark layout as v1 reference only with the task-note audit (dev notes `from_path` and edge `source`/`target`; held-out v2 `unified-diff-apply` caveat); pre-registered all four experiments (targets, L = 1, sequential plans, baselines, report names, work dirs, run IDs, results folders, baseline refresh rule); updated [README.md](README.md), [context.md](context.md), root [README.md](../../README.md), and [GLOSSARY.md](../../GLOSSARY.md). Docs-only: no compiler, spec, fixture, task, benchmark, or report file created or changed; no dev run.
+- **Checks:** `node check.mjs docs` passed its 2 checks (whitespace; `node kriv/spec/verify.mjs` 30/30, including links, anchors, reachability, and living-doc checks); `git diff --check` clean.
+- **Decision:** Phase 0 is complete. All four features fit the reference gate (go); the v1 layout is v1 reference only with the same dev tasks, tests, and notes; all four experiments are locked with L = 1 and sequential plans; held-out v2 stays locked. No v1 file or run exists yet.
+- **Audit follow-up:** reconciled the locked reference with v0 and the spec delta (restored `string-literal keys`; added plain `Null` right operands for `??`), made the E333 found→needed edit and the new `KRV-E349`-`KRV-E352` rows exact, completed the dev task-note audit (including `ledger-engine`'s still-valid `type` note), named the v1 verifier and generator files, and trimmed repeated experiment details; the final reference is 6,790 characters, 1,042 words, estimated 1,998. Re-ran `node check.mjs docs` (2/2; `verify.mjs` 30/30) and `git diff --check` (clean).
+- **Next:** start v1 Phase 1 with the locked `while` delta: create the v1 spec tree, `kriv-v1` compiler paths, and harness v1 mode, add v1 tests, validate v1 tasks, then run the pre-registered `v1-while-hy4-flash-nothinking` and `v1-while-repeat2-hy4-flash-nothinking` runs (third only on a split) and decide by the keep rule.
+
 ## 2026-12-24 — Make the M6 Phase 3 decision and draft the v1 plan
 
 - **Goal:** decide M6 Phase 3 from the evidence after the rejected Phase 1 and Phase 2 experiments, and draft the v1 plan for syntax familiarity and adaptation with matching records.
