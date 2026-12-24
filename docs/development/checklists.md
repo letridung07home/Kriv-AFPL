@@ -70,7 +70,7 @@ Follow [docs/archive/plans/README.md](../archive/plans/README.md) for scope, cop
 
 ## F. v1 language feature
 
-- [ ] Read the v1 plan, the locked spec delta, and the locked experiment for this feature in [patch-plan.md](../progress/patch-plan.md). v0 stays frozen: do not edit v0 spec rows, reference, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept v0 reports. The v1 file layout is in [patch-plan.md](../progress/patch-plan.md#v1-file-layout-locked).
+- [ ] Read the v1 plan, the locked spec delta, and the locked experiment for this feature in [patch-plan.md](../progress/patch-plan.md). v0 stays frozen: do not edit v0 spec rows, reference, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept v0 reports. The v1 file layout is in [patch-plan.md](../progress/v1-scope.md#v1-file-layout-locked).
 - [ ] Add or change the feature only in v1 files: `kriv/spec/v1/`, `kriv/compiler/tools/gen_tables_v1.mjs`, the `kriv-v1` compiler target, and v1 test files. Run the v1 verifier and generator for v1 files; do not run the v0 spec-first steps in [workflow.md](workflow.md#3-implement) for a v1 change.
 - [ ] Add the v1 tests listed in the spec delta. They assert exact error sets, runtime evaluation order, formatter output and idempotence, and v1 task validation.
 - [ ] Add the v1 spec check step to [routes.mjs](routes.mjs) when the v1 files exist in Phase 1, and update the generated route and check tables.

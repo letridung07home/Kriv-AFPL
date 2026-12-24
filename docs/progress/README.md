@@ -1,6 +1,6 @@
 # Project progress
 
-Working start page for project state. The change loop, checklists, and templates are in the [development guide](../development/README.md). All dev run numbers and analysis are in [dev-results.md](dev-results.md); the reports they link to are grouped by stage and phase in [bench/results/README.md](../../bench/results/README.md).
+Working start page for project state. The change loop, checklists, and templates are in the [development guide](../development/README.md). Current dev run numbers and analysis are in [dev-results.md](dev-results.md); the reports they link to are grouped by stage and phase in [bench/results/README.md](../../bench/results/README.md). The active plan is [patch-plan.md](patch-plan.md); locked scope details are in [v1-scope.md](v1-scope.md) and locked experiments in [v1-experiments.md](v1-experiments.md).
 
 ## Current state
 
@@ -16,14 +16,16 @@ Working start page for project state. The change loop, checklists, and templates
 | File | What it holds | When to update |
 | --- | --- | --- |
 | [context.md](context.md) | Stable context: goal, rules, target rule, settings, commands, file map, and terms. | When a rule, setting, or main path changes. |
-| [dev-results.md](dev-results.md) | The one place for dev run numbers and analysis: baselines, round causes, top classes, and every experiment table. | After each dev run. |
-| [patch-plan.md](patch-plan.md) | Active v1 plan (Phase 0 locked): scope, spec delta, reference draft, benchmark layout, phases, gates, locked experiments, and links to the archive and results. | When a phase or experiment starts, changes, or finishes. |
-| [progress-log.md](progress-log.md) | Dated log, newest first: done, checks, decisions, next. | After each work block. |
+| [dev-results.md](dev-results.md) | Current dev numbers and analysis: M6 Phase 0 baseline, Phase 1-2 experiments, and held-out v2. Older M5 baselines and post-M5 experiments: [dev-results-m5.md](../archive/dev-results-m5.md). | After each dev run. |
+| [patch-plan.md](patch-plan.md) | Active v1 plan (Phase 0 locked): status, gates and keep rule, Phase 1 (`while`), scope limits, and next work block. | When a phase or experiment starts, changes, or finishes. |
+| [v1-scope.md](v1-scope.md) | Locked v1 evidence, spec delta, file layout, reference draft, benchmark layout, and later phases (moved from the plan). | When the v1 scope changes. |
+| [v1-experiments.md](v1-experiments.md) | Locked v1 experiments: targets, run names, baselines, and baseline refresh rule (moved from the plan). | When an experiment is pre-registered or refreshed. |
+| [progress-log.md](progress-log.md) | Dated log, newest first: done, checks, decisions, next. Older entries (2026-12-22 to 2026-12-23): [log archive](../archive/progress-log-2026-12.md). | After each work block. |
 
 ## Next steps
 
 1. **M6 is closed:** Phase 3 decided under the fallback. Dev did not meet the gates (Phase 2 mean one-try 66.0%, final pass 86.0%; baseline 61.3% / 90.7% against gates 76.0% / 96.0%), the Phase 1 diagnostics and Phase 2 guide are rejected and reverted, and no change was kept. The M6 plan is archived at [2026-12-24-m6-translation-errors.md](../archive/plans/2026-12-24-m6-translation-errors.md). Do not retry the rejected diagnostics, guide, or v0 fixes without a new plan. Held-out v2 was not run.
-2. **Start v1 Phase 1:** implement the locked `while` change in new v1 files and harness v1 mode, then run the pre-registered `v1-while-hy4-flash-nothinking` and `v1-while-repeat2-hy4-flash-nothinking` runs (third only on a split) and decide by the keep rule in [patch-plan.md](patch-plan.md#locked-experiments). No v1 dev run starts before its code and v1 reference are ready. v0 stays frozen.
+2. **Start v1 Phase 1:** implement the locked `while` change in new v1 files and harness v1 mode, then run the pre-registered `v1-while-hy4-flash-nothinking` and `v1-while-repeat2-hy4-flash-nothinking` runs (third only on a split) and decide by the keep rule in [v1-experiments.md](v1-experiments.md). No v1 dev run starts before its code and v1 reference are ready. v0 stays frozen.
 3. Keep held-out v2 locked; run it only after v1 dev meets the gates in [patch-plan.md](patch-plan.md#stage-goal-and-gates). Do not tune to it.
 
 ## Key links
