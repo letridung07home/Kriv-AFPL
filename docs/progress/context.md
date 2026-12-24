@@ -4,13 +4,13 @@ Stable facts for day-to-day work. For current numbers and next steps, start at [
 
 ## Goal
 
-Kriv-AFPL is an agent-first programming language. We compare Kriv with TypeScript on the same tasks and tests. The main number is the **one-try rate**; the definition is in [GLOSSARY.md](../../GLOSSARY.md). Kriv v0 is frozen and stays the baseline. M6 closed with no kept change, so v1 is planned around syntax familiarity and adaptation in [patch-plan.md](patch-plan.md); do not change v0 to fit the benchmark.
+Kriv-AFPL is an agent-first programming language. We compare Kriv with TypeScript on the same tasks and tests. The main number is the **one-try rate**; the definition is in [GLOSSARY.md](../../GLOSSARY.md). Kriv v0 is frozen and stays the baseline. M6 closed with no kept change. v1 is locked in Phase 0 (2026-12-24) around syntax familiarity and adaptation in [patch-plan.md](patch-plan.md); Phase 1 implementation is next, and no v1 code exists yet. Do not change v0 to fit the benchmark.
 
 Use the dev set to find error classes and test fixes. Run held-out v2 once per language after dev improves to confirm a gain; the older held-out set stays as history. Do not tune a fix to a task by name.
 
 ## Frozen v0 language
 
-v0 stays frozen; M6 closed with no kept change. v1 is planned separately and must not edit v0 spec, behavior, tasks, or reports to fit the benchmark.
+v0 stays frozen; M6 closed with no kept change. v1 is locked in Phase 0 and will live in separate v1 files (`kriv/spec/v1/`, a v1 compiler binary, `bench/reference/kriv-v1.md`); no v1 file exists yet. v1 must not edit v0 spec, behavior, tasks, or reports to fit the benchmark.
 
 - Rust compiler emits C; a Rust runtime supplies strings, lists, maps, JSON, HTTP, files, clock, random, and fakes.
 - Pure code plus world capabilities (`console`, `fs`, `http`, `net`, `random`, `time`). No closures, user generics, threads, or servers in v0.
@@ -39,7 +39,7 @@ The no-fix run removes the offered fix patch from compile feedback (`--no-fix`),
 - **Dev repeat baseline:** three repeat runs per language on the dev set at the fixed setting: hosted `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, concurrency 4, fresh chat per task, 4 fix rounds, fix patches offered. Each run gets a new report name, work directory, and run ID: `repeat1-kriv-hy4-flash-nothinking`, `repeat2-kriv-hy4-flash-nothinking`, `repeat3-kriv-hy4-flash-nothinking` (run IDs `kriv-dev-repeat<N>-hy4-flash-nothinking`), and `repeat1-typescript-hy4-flash-nothinking` through `repeat3-typescript-hy4-flash-nothinking` (run IDs `typescript-dev-repeat<N>-hy4-flash-nothinking`).
 - **Held-out v2:** new suite directory `bench/tasks/heldout-v2/` with 12 tasks (the task budget; see [counts.md](../../kriv/spec/counts.md)). It uses the same 9-file task layout, test rules, and Kriv translation rules as held-out. The older held-out set and its reports stay as history. A TypeScript ceiling run at the fixed setting must show below-ceiling results before the task list is locked and frozen; the ceiling check uses report name and run ID `typescript-heldout-v2-hy4-flash-nothinking`. After dev improves, run held-out v2 once per language with a new report name, work directory, and run ID: `kriv-heldout-v2-hy4-flash-nothinking` for Kriv and `typescript-heldout-v2-confirm-hy4-flash-nothinking` for TypeScript (the ceiling check already holds the `typescript-heldout-v2-hy4-flash-nothinking` name).
 - **Reference sync:** `node kriv/spec/verify.mjs` checks that the body of `bench/reference/kriv.md`, from `# Kriv v0 reference` to the end, equals `kriv/spec/reference.md` plus a blank line and `kriv/spec/stdlib.md`. Run it before new benchmark runs.
-- **Stage gates:** the current v1 draft gates and keep rule are in [patch-plan.md](patch-plan.md#stage-goal-and-gates); the M6 baseline variance is in the [archived M6 plan](../archive/plans/2026-12-24-m6-translation-errors.md#stage-goal-and-gates).
+- **Stage gates:** the current v1 gates and keep rule are in [patch-plan.md](patch-plan.md#stage-goal-and-gates), and the locked experiments are in [Locked experiments](patch-plan.md#locked-experiments); the M6 baseline variance is in the [archived M6 plan](../archive/plans/2026-12-24-m6-translation-errors.md#stage-goal-and-gates).
 
 **Phase 0 outcome:** the held-out v2 TypeScript ceiling check got 11/12 one-try and final pass, below both ceilings, so the task list is locked and frozen. Numbers: [dev-results.md](dev-results.md#m6-phase-0-repeat-baseline-2026-12-23). M6 is complete; its archived plan holds the Phase 3 decision: [2026-12-24-m6-translation-errors.md](../archive/plans/2026-12-24-m6-translation-errors.md).
 
