@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change.
 
+## 2026-12-24 — Make the M6 Phase 3 decision and draft the v1 plan
+
+- **Goal:** decide M6 Phase 3 from the evidence after the rejected Phase 1 and Phase 2 experiments, and draft the v1 plan for syntax familiarity and adaptation with matching records.
+- **Done:** archived the M6 plan as [2026-12-24-m6-translation-errors.md](../archive/plans/2026-12-24-m6-translation-errors.md) with the Phase 3 decision and result; added it to the [archive index](../archive/plans/README.md); replaced [patch-plan.md](patch-plan.md) with the active v1 draft (scope, evidence, gates, phases, and experiment rules); updated [docs/progress/README.md](README.md), [context.md](context.md), [docs/development/workflow.md](../development/workflow.md), [templates.md](../development/templates.md), [bench/results/README.md](../../bench/results/README.md), [GLOSSARY.md](../../GLOSSARY.md), root [README.md](../../README.md), and the Phase 2 plan link in [dev-results.md](dev-results.md#m6-phase-2-typescript-habits-guide-2026-12-24) so it targets the archived plan. No compiler, spec, fixture, task, or benchmark change; no dev run.
+- **Checks:** `node check.mjs docs` passed its 2 checks (whitespace; `node kriv/spec/verify.mjs` 30/30, including links, anchors, reachability, and living-doc checks); `git diff --check` clean.
+- **Decision:** M6 closes under its Phase 3 fallback. The dev gates were not met (Phase 2 mean one-try 66.0%, final pass 86.0%; baseline 61.3% / 90.7% against gates 76.0% / 96.0%) and no change was kept; Phase 1 diagnostics and the Phase 2 guide stay rejected and reverted. Stop v0 micro-fixes, keep v0 frozen, and start v1 planning around syntax familiarity and adaptation. Held-out v2 was not run and stays locked.
+- **Next:** start v1 Phase 0: lock the scope, v1 spec delta, v1 dev task layout, and the pre-registered `while` experiment in [patch-plan.md](patch-plan.md) before any v1 code or run. Do not retry M6 rejected work without a new plan.
+
 ## 2026-12-24 — Complete M6 Phase 2: TypeScript habits guide rejected
 
 - **Goal:** test whether a compact TypeScript-to-Kriv habits guide in the reference cuts `KRV-E007` and lifts dev one-try, using the revised keep rule.
