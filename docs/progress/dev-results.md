@@ -4,7 +4,7 @@ The dev set has 25 tasks. All runs use hosted `hy4-flash`, thinking off (`KRIV_B
 
 ## M6 Phase 0 repeat baseline (2026-12-23)
 
-Three repeat runs per language on the same 25 dev tasks. Each repeat has a new report name, work directory, and run ID. Protocol and settings: [context.md](context.md#benchmark-setting).
+Three repeat runs per language on the same 25 dev tasks. Each repeat has a new report name, work directory, and run ID. Protocol and settings: [benchmark-protocol.md](benchmark-protocol.md#benchmark-setting).
 
 ### Kriv repeats (`hy4-flash`, no thinking)
 
@@ -48,7 +48,7 @@ Kriv shared round cost per repeat:
 | `KRV-E101` | 1.6 | 1.7 | 2.2 | 1.8 | 1.6–2.2 |
 | `KRV-E317` | 0.8 | 1.9 | 0.6 | 1.1 | 0.6–1.9 |
 
-`KRV-E332` costs 1.0 in each repeat (mean 1.0). Every other class outside the table has a mean below 0.7; `KRV-R003` appears only in repeat 2 (2.0). Class costs move between repeats: `KRV-E007` varies by 2.8 points, `KRV-E324` by 5.5 points, and `KRV-T001` by 4.0 points. Six classes are in the top eight in every repeat: `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, and `KRV-E313`. The no-fix compile classes at or above cost 2.0 in the repeat mean are `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, and `KRV-E313`; these meet the target rule in [context.md](context.md#rules-for-new-fixes). `KRV-T001` is the top test-failure class.
+`KRV-E332` costs 1.0 in each repeat (mean 1.0). Every other class outside the table has a mean below 0.7; `KRV-R003` appears only in repeat 2 (2.0). Class costs move between repeats: `KRV-E007` varies by 2.8 points, `KRV-E324` by 5.5 points, and `KRV-T001` by 4.0 points. Six classes are in the top eight in every repeat: `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, and `KRV-E313`. The no-fix compile classes at or above cost 2.0 in the repeat mean are `KRV-E007`, `KRV-E324`, `KRV-E303`, `KRV-E344`, `KRV-E319`, and `KRV-E313`; these meet the target rule in [fix-rules.md](fix-rules.md#rules-for-new-fixes). `KRV-T001` is the top test-failure class.
 
 ## Held-out v2
 

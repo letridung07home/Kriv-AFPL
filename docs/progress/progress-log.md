@@ -2,6 +2,15 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-24 — Split context and v1 scope for the v1 route
+
+- **Goal:** lower the read load for the `v1-feature` route by splitting `context.md` and `v1-scope.md` so the route reads only the current feature scope and stable facts.
+- **Done:** moved the `Rules for new fixes` section from [context.md](context.md) to [fix-rules.md](fix-rules.md) and the `Benchmark setting` and locked M6 Phase 0 protocol to [benchmark-protocol.md](benchmark-protocol.md); cut `context.md` from 2,329 to 1,695 words. Split [v1-scope.md](v1-scope.md) from 7,433 to 1,109 words by moving evidence to [v1-evidence.md](v1-evidence.md), later features 2-4 to [v1-later-features.md](v1-later-features.md), the reference draft to [v1-reference-draft.md](v1-reference-draft.md), and benchmark layout plus Phases 3-4 to [v1-later-phases.md](v1-later-phases.md); kept feature 1 (`while`) spec delta, shared v1 spec tests, and v1 file layout in `v1-scope.md`. Updated links and anchors across docs, archives (link targets only), AGENTS.md, README table, workflow, and glossary.
+- **Checks:** `node check.mjs docs` passed (2 checks; `node kriv/spec/verify.mjs` 29/29; links and anchors resolve; all docs reachable).
+- **Cold-start test (read-only `freebuff-projects-subagent`, which can see this chat history):** the v1 Phase 1 task read about 10,800 words (7,838 full docs plus 2,962 words from partial reads of `workflow.md` and `templates.md`), down from 17,947 words when all eight docs were read in full before this split. It read `v1-scope.md` in full at about 1,100 words (was 7,433) and `context.md` in full at 1,695 words (was 2,329), and did not open the four split-out v1 files. Its two stale-pointer findings were fixed in this work block.
+- **Decision:** docs-only split; locked v0 and v1 text is unchanged word for word except link targets, page headers, and pointer lines.
+- **Next:** start v1 Phase 1 with the locked `while` change.
+
 ## 2026-12-24 — Trim workflow and archive rejected M6 results
 
 - **Goal:** lower the agent read load by removing repeated rules in the workflow guide and moving rejected M6 Phase 1 and Phase 2 detail out of the current dev results.

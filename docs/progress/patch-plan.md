@@ -1,12 +1,12 @@
 # Active plan: v1 — syntax familiarity and adaptation
 
-Status: active plan, Phase 0 locked (2026-12-24). Phase 1 (`while`) is next. M6 is complete with no kept change and v0 is unchanged. No v1 code, spec, task, or benchmark change has started, and no v1 report exists. The [Stage goal and gates](#stage-goal-and-gates) section owns the current v1 gates and keep rule; [v1-scope.md](v1-scope.md) owns the locked evidence, spec delta, reference draft, benchmark layout, and later phases; [v1-experiments.md](v1-experiments.md) owns the locked experiments.
+Status: active plan, Phase 0 locked (2026-12-24). Phase 1 (`while`) is next. M6 is complete with no kept change and v0 is unchanged. No v1 code, spec, task, or benchmark change has started, and no v1 report exists. The [Stage goal and gates](#stage-goal-and-gates) section owns the current v1 gates and keep rule; [v1-scope.md](v1-scope.md) owns the current feature spec delta and file layout; [v1-evidence.md](v1-evidence.md), [v1-later-features.md](v1-later-features.md), [v1-reference-draft.md](v1-reference-draft.md), and [v1-later-phases.md](v1-later-phases.md) hold the rest of the locked scope; [v1-experiments.md](v1-experiments.md) owns the locked experiments.
 
 M6 closed under its Phase 3 fallback. The M6 plan, including the Phase 3 decision and its evidence, is archived at [2026-12-24-m6-translation-errors.md](../archive/plans/2026-12-24-m6-translation-errors.md); earlier plans stay in the [archive index](../archive/plans/README.md). Do not retry the rejected M6 diagnostics, the TypeScript habits guide, the rejected v0 fixes, or error detail without a new plan. This plan is the new plan: it changes v1, not frozen v0.
 
 ## Why v1 — the M6 Phase 3 decision
 
-The Phase 3 fallback applies: stop v0 micro-fixes and plan v1 around syntax familiarity and adaptation. The dev gates were not met, both micro-fix approaches (the Phase 1 diagnostics and the Phase 2 guide) were rejected, and most first-draft misses are compile errors on familiar TypeScript forms such as `while` and `?`. The full evidence is in [v1-scope.md](v1-scope.md#why-v1-the-m6-phase-3-decision).
+The Phase 3 fallback applies: stop v0 micro-fixes and plan v1 around syntax familiarity and adaptation. The dev gates were not met, both micro-fix approaches (the Phase 1 diagnostics and the Phase 2 guide) were rejected, and most first-draft misses are compile errors on familiar TypeScript forms such as `while` and `?`. The full evidence is in [v1-evidence.md](v1-evidence.md#why-v1-the-m6-phase-3-decision).
 
 **Decision:** v1 changes the language forms agents write first and the rules they must adapt to, then measures each change with the keep rule. It does not add v0 micro-fixes, docs, or diagnostics to compensate for unfamiliar syntax.
 
@@ -37,8 +37,8 @@ Goal: accept the forms that most often stop first drafts, one experiment at a ti
 
 ## Later features and phases
 
-- **Features 2-4** are locked in [v1-scope.md](v1-scope.md#later-features-planned-locked-in-phase-0) and in [v1-experiments.md](v1-experiments.md): bare statement `match` arms, `from` as a field, parameter, or local name, and `?.`, `??`, `?:`. Run them in order, each as its own pre-registered experiment.
-- **Phase 3** (adaptation audit and closures decision) and **Phase 4** (confirm v1 and close) are in [v1-scope.md](v1-scope.md#phase-3-adaptation-audit-and-closures-decision-planned). Held-out v2 stays locked until the Phase 4 dev gates pass.
+- **Features 2-4** are locked in [v1-later-features.md](v1-later-features.md#later-features-planned-locked-in-phase-0) and in [v1-experiments.md](v1-experiments.md): bare statement `match` arms, `from` as a field, parameter, or local name, and `?.`, `??`, `?:`. Run them in order, each as its own pre-registered experiment.
+- **Phase 3** (adaptation audit and closures decision) and **Phase 4** (confirm v1 and close) are in [v1-later-phases.md](v1-later-phases.md#phase-3-adaptation-audit-and-closures-decision-planned). Held-out v2 stays locked until the Phase 4 dev gates pass.
 
 ## Scope limits
 

@@ -84,7 +84,7 @@ Compared with `while-diagnostic-hy4-flash-nothinking`:
 
 ## Held-out reference
 
-The older held-out set stays as history after M6 Phase 0. Held-out v2 is the confirmation set (see [context.md](../progress/context.md#benchmark-setting)); do not use the older set to choose a fix.
+The older held-out set stays as history after M6 Phase 0. Held-out v2 is the confirmation set (see [benchmark-protocol.md](../progress/benchmark-protocol.md#benchmark-setting)); do not use the older set to choose a fix.
 
 | Run | One-try | Final pass | First draft | Mean fix rounds | Report |
 | --- | ---: | ---: | ---: | ---: | --- |
