@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-24 — Clean up docs for agentic workflows
+
+- **Goal:** make the docs correct, short, and routed for agent work before v1 Phase 1, in four steps: correct, shrink, rescue and archive, and merge.
+- **Done:** added the `v1-feature` route and fixed the run command and the held-out and keep-rule wording; cut [patch-plan.md](patch-plan.md) from 9,700 to 1,530 words by moving scope and experiments to [v1-scope.md](v1-scope.md) and [v1-experiments.md](v1-experiments.md), and archived older log entries and M5 results; moved live rules into [semantics.md](../../kriv/spec/semantics.md) and [translation.md](../../bench/translation.md), moved the M1-M5 records, core-plan.md, and plan-visual.md to [docs/archive/](../archive/README.md) with a stub at docs/m1-decisions.md, and added the core-plan design rule to context.md; merged checklists.md and docs/development/README.md into [workflow.md](../development/workflow.md) and [AGENTS.md](../../AGENTS.md), made the route and check tables hand-written, and removed the generated-table checks.
+- **Checks:** `node check.mjs` passed (whitespace, Rust tests, release build, `node kriv/spec/verify.mjs` 29/29, harness tests and type check, and six task validations); `git diff --check` clean.
+- **Decision:** the approved docs cleanup is complete. v0 spec text, task files, kept reports, and frozen records keep their content; only links changed where a moved or merged file required it. No language, harness, or benchmark behavior changed.
+- **Next:** start v1 Phase 1 with the locked `while` change; do not retry M6 rejected work without a new plan.
+
 ## 2026-12-24 — Complete v1 Phase 0: lock scope and plan
 
 - **Goal:** lock the v1 scope and measurement plan from the draft as docs-only work before any v1 spec or code edit.

@@ -31,7 +31,7 @@ Do not archive:
 5. **Run checks.** `node kriv/spec/verify.mjs` checks archived plan links automatically; run `git diff --check` too.
 6. **Record the move** in [progress-log.md](../../progress/progress-log.md) if it changes current state or links.
 
-Checklist: [checklists.md](../../development/checklists.md#e-archive-an-old-plan).
+Checklist: [workflow.md](../../development/workflow.md#e-archive-an-old-plan).
 
 ## Index
 

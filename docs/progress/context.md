@@ -74,10 +74,9 @@ Individual checks, from the repo root:
 node kriv/spec/verify.mjs
 cargo test --workspace --manifest-path kriv/Cargo.toml
 node kriv/compiler/tools/gen_tables.mjs
-node docs/development/routes.mjs --write
 ```
 
-`node docs/development/routes.mjs --write` regenerates the route table in `AGENTS.md` and the check matrix in `docs/development/checklists.md` from [docs/development/routes.mjs](../development/routes.mjs).
+Route names, step commands, and check sets live in [routes.mjs](../development/routes.mjs); the full loop, checklists, and check list are in [workflow.md](../development/workflow.md).
 
 For a focused loop while editing, filter one Rust test by name: `cargo test --workspace --manifest-path kriv/Cargo.toml --offline <test-name>`. Run `node kriv/spec/verify.mjs` after doc changes.
 
@@ -116,7 +115,7 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`AGENTS.md`](../../AGENTS.md) | Agent entry point: route by change type, guardrails, and finish steps. |
 | [`README.md`](../../README.md) | Repo overview and links to the main owner docs. |
 | [`check.mjs`](../../check.mjs) | One local check command: `node check.mjs [route]` runs the full required set or one change route from [routes.mjs](../development/routes.mjs), checks the required tools, and stops at the first failure. |
-| [`docs/development/routes.mjs`](../development/routes.mjs) | Change route module: check step commands, route check sets, owner docs, guide links, and checklist sections; renders the generated route table in `AGENTS.md` and check matrix in `docs/development/checklists.md`. |
+| [`docs/development/routes.mjs`](../development/routes.mjs) | Change route module: ordered check step commands, route check sets for `check.mjs`, and labels; `verify.mjs` checks that route and step data is complete. |
 | [`.github/workflows/spec.yml`](../../.github/workflows/spec.yml) | CI on pushes to `main` and pull requests: runs `node kriv/spec/verify.mjs`. |
 | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | CI on pushes to `main` and pull requests that change `kriv/`, `bench/`, `check.mjs`, `docs/development/routes.mjs`, or workflows: runs `node check.mjs`. |
 | [`kriv/spec/reference.md`](../../kriv/spec/reference.md) | Language reference given to the benchmarked agent; inside the token budget. |
@@ -129,7 +128,7 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`kriv/spec/reference-tokens.json`](../../kriv/spec/reference-tokens.json) | Measured tokenizer counts for the reference; update with `reference.md`. |
 | [`kriv/spec/repairs/`](../../kriv/spec/repairs/README.md) | Repair fixtures: `broken/`, `fixed/`, and exact `error.json` data. |
 | [`kriv/spec/spec_sources.mjs`](../../kriv/spec/spec_sources.mjs) | Shared spec-source reader and ledger calculation for `gen_tables.mjs` and `verify.mjs`: parses the catalog and stdlib list, measures the reference, validates the repair fixtures (shape, templates, patches, coverage, README table, numbering), and lists the task sets once. |
-| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs` and `docs/development/routes.mjs`: bench reference sync, repair-fixture problems, counts ledger, links, anchors, reachability, and the generated route/check tables and checklist sections. |
+| [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs` and `docs/development/routes.mjs`: bench reference sync, repair-fixture problems, counts ledger, links, anchors, reachability, and route/step data completeness. |
 | [`kriv/compiler/tools/gen_tables.mjs`](../../kriv/compiler/tools/gen_tables.mjs) | Writes `catalog.rs`, `stdlib.rs`, `no-fix.md`, and `counts.md` from the shared spec-source reader and ledger. |
 | [`kriv/compiler/src/lexer.rs`](../../kriv/compiler/src/lexer.rs) | Tokens, keywords, and lex errors. |
 | [`kriv/compiler/src/ast.rs`](../../kriv/compiler/src/ast.rs) | Syntax tree, types, and the error and edit data shapes. |
@@ -169,6 +168,6 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`bench/results/`](../../bench/results/README.md) | Kept report pairs in stage/phase folders and the report catalogue. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |
 | [`docs/`](../) | Progress notes, development guide, and archive. |
-| [`docs/development/`](../development/README.md) | Workflow, checklists, templates, and change routes (`routes.mjs`). |
+| [`docs/development/`](../development/workflow.md) | Workflow, file checklists, check rules, templates, and change routes (`routes.mjs`). |
 | [`docs/archive/`](../archive/README.md) | Archived stage records (M1-M5 plans and reports), old logs and results, and the [plans index](../archive/plans/README.md). |
 | [`docs/progress/`](README.md) | Current state, stable context, dev results, v1 plan, scope, experiments, and log. |

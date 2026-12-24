@@ -3,7 +3,7 @@ Agent-first Programming Language
 
 - [Agent guide](AGENTS.md): the entry point for AI agents — route by change type, guardrails, and links to the owner docs.
 - [Glossary](GLOSSARY.md): the domain terms — fix round, one-try rate, dev set, held-out and held-out v2 sets, and more.
-- [Development workflow](docs/development/README.md): the step-by-step work loop, checklists, and templates for fixes, diagnostics, v1 features, docs, and benchmark runs.
+- [Development workflow](docs/development/workflow.md): the change loop, file checklists, check rules, and templates for fixes, diagnostics, v1 features, docs, and benchmark runs.
 - [Project progress](docs/progress/README.md): current state, next steps, and the active v1 plan (Phase 0 locked).
 - [Benchmark harness](bench/README.md): how the dev, held-out, and held-out v2 tasks, checks, and run commands work; [benchmark reports](bench/results/README.md) lists the report pairs and results by stage and phase.
 - [Kriv v0 spec](kriv/spec/README.md): the frozen language reference, error catalog, semantics notes, TypeScript baseline error list, broken programs with repairs, the visible no-fix list, and the generated [counts ledger](kriv/spec/counts.md).

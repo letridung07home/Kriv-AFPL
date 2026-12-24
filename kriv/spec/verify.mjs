@@ -6,7 +6,7 @@
 // catalog, stdlib list, the bench reference copy, M0 error-class coverage, the
 // broken/repair fixtures and their README table, the generated no-fix list,
 // the generated counts ledger, doc links and anchors, doc reachability, and
-// the generated route and check tables.
+// route and step data completeness.
 
 import { readdirSync, statSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -20,17 +20,17 @@ import {
   readText,
   splitTableRow,
 } from "./spec_sources.mjs";
-import {
-  AGENTS_BLOCK,
-  CHECK_STEPS,
-  CHECKLIST_BLOCK,
-  ROUTES,
-  checklistAnchor,
-  extractBlock,
-  renderAgentsRoutes,
-  renderChecklistMatrix,
-  slugifyHeading,
-} from "../../docs/development/routes.mjs";
+import { CHECK_STEPS, ROUTES } from "../../docs/development/routes.mjs";
+
+// GitHub-style heading slug.
+function slugifyHeading(text) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replaceAll("`", "")
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s+/g, "-");
+}
 
 const HERE = import.meta.dirname;
 const LANG = path.resolve(HERE, "..");
@@ -399,9 +399,8 @@ check("counts ledger: generated counts.md matches the live sources", () => {
 });
 
 // Frozen records keep their counts; the rule and file list live in
-// docs/development/checklists.md#counts-and-generated-files.
+// docs/development/workflow.md#counts-and-generated-files.
 function isFrozenDoc(rel, text) {
-  if (rel === "docs/plan-visual.md" || rel === "docs/core-plan.md") return true;
   if (rel.startsWith("docs/archive/")) return true;
   if (rel === "docs/progress/progress-log.md" || rel === "docs/progress/dev-results.md") return true;
   if (rel.startsWith("bench/results/") && rel !== "bench/results/README.md") return true;
@@ -429,8 +428,7 @@ check("docs: living docs point to the counts ledger", () => {
     "bench/README.md",
     "docs/progress/README.md",
     "docs/progress/context.md",
-    "docs/development/README.md",
-    "docs/development/checklists.md",
+    "docs/development/workflow.md",
   ];
   const missing = docs.filter((rel) => !linksToDoc(readText(path.join(ROOT, rel)), rel, "kriv/spec/counts.md"));
   assert(missing.length === 0, `living docs without a counts.md link: ${missing.join(", ")}`);
@@ -575,57 +573,15 @@ check("routes: route and step data is complete", () => {
     stepIds.add(step.id);
   }
   const routeIds = new Set();
-  const letters = new Set();
   for (const route of ROUTES) {
     assert(/^[a-z][a-z0-9-]*$/.test(route.id), `bad route id: ${route.id}`);
     assert(!routeIds.has(route.id), `duplicate route id: ${route.id}`);
     routeIds.add(route.id);
     assert(route.change.length > 0, `${route.id}: missing change label`);
-    assert(route.ownerDocs.length > 0, `${route.id}: no owner docs`);
-    assert(route.guide.length > 0, `${route.id}: no guide links`);
     assert(route.checks.length > 0, `${route.id}: no checks`);
     for (const id of route.checks) assert(stepIds.has(id), `${route.id}: unknown check step ${id}`);
-    if (route.checklist) {
-      const { letter, title } = route.checklist;
-      assert(/^[A-Z]$/.test(letter), `${route.id}: bad checklist letter ${letter}`);
-      assert(!letters.has(letter), `duplicate checklist letter ${letter}`);
-      letters.add(letter);
-      assert(title.length > 0, `${route.id}: missing checklist title`);
-      const anchor = checklistAnchor(route);
-      assert(
-        route.guide.some(([, href]) => href === `docs/development/checklists.md#${anchor}`),
-        `${route.id}: guide has no link to its checklist section #${anchor}`,
-      );
-    }
   }
-  return `${ROUTES.length} routes, ${CHECK_STEPS.length} check steps, ${letters.size} checklist sections`;
-});
-
-check("routes: AGENTS table, checklist matrix, and sections match routes.mjs", () => {
-  const hint = "run `node docs/development/routes.mjs --write`";
-  const agents = readText(path.join(ROOT, "AGENTS.md"));
-  const agentsBlock = extractBlock(agents, AGENTS_BLOCK);
-  assert(agentsBlock !== null, `AGENTS.md is missing the change-routes markers; ${hint}`);
-  assert(
-    agentsBlock === renderAgentsRoutes(),
-    `AGENTS.md route table differs from docs/development/routes.mjs; ${hint}`,
-  );
-  const checklist = readText(path.join(ROOT, "docs", "development", "checklists.md"));
-  const matrix = extractBlock(checklist, CHECKLIST_BLOCK);
-  assert(matrix !== null, `checklists.md is missing the check-routes markers; ${hint}`);
-  assert(
-    matrix === renderChecklistMatrix(),
-    `checklists.md check matrix differs from docs/development/routes.mjs; ${hint}`,
-  );
-  const sections = [...checklist.matchAll(/^## ([A-Z])\. (.+)$/gm)].map((m) => `${m[1]}. ${m[2]}`);
-  const expected = ROUTES.filter((route) => route.checklist).map(
-    (route) => `${route.checklist.letter}. ${route.checklist.title}`,
-  );
-  const missing = expected.filter((heading) => !sections.includes(heading));
-  const extra = sections.filter((heading) => !expected.includes(heading));
-  assert(missing.length === 0, `checklists.md missing route sections: ${missing.join(", ")}`);
-  assert(extra.length === 0, `checklists.md sections without a route: ${extra.join(", ")}`);
-  return `${ROUTES.length} routes, ${expected.length} checklist sections, generated blocks match routes.mjs`;
+  return `${ROUTES.length} routes, ${CHECK_STEPS.length} check steps`;
 });
 
 // ---------------------------------------------------------------------------
