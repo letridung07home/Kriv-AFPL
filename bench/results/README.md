@@ -12,7 +12,7 @@ This folder holds twenty kept report pairs, grouped by the stage and phase that 
 | `m6/phase1/` | M6 Phase 1 (2026-12-23) | Four reports: two dev runs of the rejected arrow/`as` diagnostic and two dev runs of the rejected statement `match` arm diagnostic. |
 | `m6/phase2/` | M6 Phase 2 (2026-12-24) | Two reports: two dev runs of the rejected compact TypeScript habits guide; the guide is reverted. |
 
-Put each new report pair in the folder for its stage and phase, for example `--out results/m6/phase1/<name>` from `bench/`. A stage without phases uses its own folder, like `m5/`; runs between stages use `post-<stage>/`, like `post-m5/`; later M6 phases use `m6/phase3/` (Phases 0, 1, and 2 are in `m6/phase0/`, `m6/phase1/`, and `m6/phase2/`). Raw work directories stay in `runs/<name>` (ignored by git). Naming rules are in [templates.md](../../docs/development/templates.md#benchmark-naming).
+Put each new report pair in the folder for its stage and phase, for example `--out results/v1/phase1/<name>` from `bench/`. A stage without phases uses its own folder, like `m5/`; runs between stages use `post-<stage>/`, like `post-m5/`. M6 is complete: its phases 0-2 are in `m6/phase0/`, `m6/phase1/`, and `m6/phase2/`, and no `m6/phase3/` folder was made. The planned v1 report folders use `v1/phase1/`, `v1/phase2/`, and so on; no v1 report exists yet. Add a layout row when the first pair is kept. Raw work directories stay in `runs/<name>` (ignored by git). Naming rules are in [templates.md](../../docs/development/templates.md#benchmark-naming).
 
 ## Conventions
 
