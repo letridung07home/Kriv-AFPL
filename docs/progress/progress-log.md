@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-24 — Fix the full-report workflow for the SHA-256 repository
+
+- **Goal:** make the Publish full benchmark reports workflow run on the SHA-256 repository.
+- **Done:** changed `actions/checkout@v4` to `@v7` and `actions/setup-node@v4` to `@v7` in [publish-full-reports.yml](../../.github/workflows/publish-full-reports.yml), matching the CI and spec workflows. The two failed runs stopped at `actions/checkout@v4`: it initialized a SHA-1 repository and fetched from the SHA-256 server, which fails with `fatal: mismatched algorithms: client sha1; server sha256`.
+- **Checks:** `node check.mjs docs` passed (2 checks; `verify.mjs` 29/29); `git diff --check` clean; the failed run's job steps confirmed the failure was at checkout. The workflow has not run again yet.
+- **Decision:** workflow-only fix; no harness or report behavior changed. The `bench-runs` release and the 20 full files still wait for a successful workflow run on `main`.
+- **Next:** run Publish full benchmark reports on `main` after this fix merges; then start v1 Phase 1 with the locked `while` change.
+
 ## 2026-12-24 — Store full report JSON outside git in the `bench-runs` release
 
 - **Goal:** stop full report JSON files (per-task check logs and final solutions, about 195,000 lines and 13 MB for 20 reports) from growing the repo, while keeping every number and every report checkable.
