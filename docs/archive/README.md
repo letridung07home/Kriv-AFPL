@@ -22,3 +22,4 @@ Live rules rescued from these records: [kriv/spec/semantics.md](../../kriv/spec/
 
 - [progress-log-2026-12.md](progress-log-2026-12.md): progress-log entries from 2026-12-22 to 2026-12-23.
 - [dev-results-m5.md](dev-results-m5.md): M5 baselines, post-M5 experiments, and M5 held-out numbers.
+- [dev-results-m6.md](dev-results-m6.md): rejected M6 Phase 1 diagnostics and the rejected M6 Phase 2 TypeScript habits guide (moved from dev-results.md on 2026-12-24).
