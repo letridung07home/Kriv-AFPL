@@ -64,6 +64,12 @@ node cli.ts validate --suite heldout --lang kriv
 node cli.ts validate --suite heldout-v2 --lang kriv
 ```
 
+`collect` and `run` write a small summary `<name>.json` in git and a full `<name>.full.json` (gitignored). Publish the full file to the `bench-runs` GitHub release from `bench/` (needs `GITHUB_TOKEN` or `GH_TOKEN` with release write access):
+
+```bash
+node cli.ts publish-full results/<stage-folder>/<name>.full.json
+```
+
 Dev run (set the API key, base URL, and model in the environment; keep secrets out of files):
 
 ```bash
@@ -127,13 +133,15 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`bench/harness/workspace.ts`](../../bench/harness/workspace.ts) | Makes isolated task workspaces and `./check.sh`. |
 | [`bench/harness/validate.ts`](../../bench/harness/validate.ts) | Validates the dev, held-out, and held-out v2 task sets for both languages. |
 | [`bench/harness/collect.ts`](../../bench/harness/collect.ts) | Final verification, run manifest, and report output. |
+| [`bench/harness/report.ts`](../../bench/harness/report.ts) | Report file split: small summary JSON with `fullReport` URL, bytes, and SHA-256, plus the full JSON; default `bench-runs` release URL. |
+| [`bench/harness/publish.ts`](../../bench/harness/publish.ts) | Uploads full report JSON files to assets of the `bench-runs` GitHub release (create release, skip matching SHA-256, replace). |
 | [`bench/harness/agent-openai.ts`](../../bench/harness/agent-openai.ts) | Hosted OpenAI-compatible agent driver and resume logic. |
 | [`bench/harness/check-entry.ts`](../../bench/harness/check-entry.ts) | Entry for workspace `./check.sh`. |
 | [`bench/harness/reporter.mjs`](../../bench/harness/reporter.mjs) | Custom `node --test` reporter. |
 | [`bench/harness/harness.test.ts`](../../bench/harness/harness.test.ts) | Harness unit tests. |
 | [`bench/reference/typescript.md`](../../bench/reference/typescript.md), [`kriv.md`](../../bench/reference/kriv.md) | Language references given to the benchmarked agent. |
 | [`bench/tasks/dev/`](../../bench/tasks/dev/), [`bench/tasks/heldout/`](../../bench/tasks/heldout/), [`bench/tasks/heldout-v2/`](../../bench/tasks/heldout-v2/) | Dev, held-out, and held-out v2 task sets, TypeScript and Kriv versions. |
-| [`bench/results/`](../../bench/results/README.md) | Kept report pairs in stage/phase folders and the report catalogue. |
+| [`bench/results/`](../../bench/results/README.md) | Kept reports in stage/phase folders and the report catalogue: `.md` and small summary `.json` in git; full `.full.json` in the `bench-runs` GitHub release. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |
 | [`docs/`](../) | Progress notes, development guide, and archive. |
 | [`docs/development/`](../development/workflow.md) | Workflow, file checklists, check rules, templates, and change routes (`routes.mjs`). |

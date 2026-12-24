@@ -1,5 +1,6 @@
 node_modules/
 bench/runs/
+bench/results/**/*.full.json
 *.tmp
 .DS_Store
 target/

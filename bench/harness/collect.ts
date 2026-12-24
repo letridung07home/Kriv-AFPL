@@ -11,6 +11,7 @@ import {
   type ReportMeta,
   type TaskReport,
 } from "./metrics.ts";
+import { buildReportFiles } from "./report.ts";
 
 export interface CollectOptions {
   title?: string;
@@ -139,9 +140,13 @@ export async function collectRun(
   };
   if (options.write !== false) {
     mkdirSync(path.dirname(outPrefix), { recursive: true });
-    writeFileSync(`${outPrefix}.json`, JSON.stringify(summary, null, 2) + "\n", "utf8");
+    const files = buildReportFiles(summary, outPrefix);
+    writeFileSync(`${outPrefix}.full.json`, files.fullJson, "utf8");
+    writeFileSync(`${outPrefix}.json`, files.summaryJson, "utf8");
     writeFileSync(`${outPrefix}.md`, renderMarkdown(summary), "utf8");
-    console.log(`[collect] wrote ${outPrefix}.json and ${outPrefix}.md`);
+    console.log(
+      `[collect] wrote ${outPrefix}.json (summary), ${outPrefix}.full.json (full), and ${outPrefix}.md; run publish-full for the full file`,
+    );
   }
   return summary;
 }

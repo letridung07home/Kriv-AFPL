@@ -53,7 +53,13 @@ KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   --title "<title>" --note "<scope and decision rule>"
 ```
 
-The harness runs v0 Kriv only. A v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git) and the report pair (`<name>.md` and `<name>.json`) in its stage/phase folder under `bench/results/` (folders and naming: [results/README.md](../../bench/results/README.md#folder-layout), [templates.md](templates.md#benchmark-naming)).
+The harness runs v0 Kriv only. A v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). The report entry in its stage/phase folder under `bench/results/` is `<name>.md` plus the small summary `<name>.json`; `collect` and `run` also write the full `<name>.full.json` (gitignored), which goes to the `bench-runs` GitHub release. Publish it after the run (needs `GITHUB_TOKEN` or `GH_TOKEN` with release write access):
+
+```bash
+cd bench && node cli.ts publish-full results/<stage-folder>/<name>.full.json
+```
+
+If the token is not set, keep the summary and `.md` and give the publish command. Folders and naming: [results/README.md](../../bench/results/README.md#folder-layout), [templates.md](templates.md#benchmark-naming).
 
 If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
 
@@ -74,11 +80,11 @@ The keep rule needs more than one dev run at the fixed setting: repeat with a ne
 
 A diagnostic is not a fix class; the fix keep rule does not apply. Keep a compiler change only when the active plan allows it, and run held-out or held-out v2 only through the stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 
-After the decision, update [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [progress-log.md](../progress/progress-log.md), [patch-plan.md](../progress/patch-plan.md), and, for a kept report, [bench/results/README.md](../../bench/results/README.md).
+After the decision, update [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [progress-log.md](../progress/progress-log.md), [patch-plan.md](../progress/patch-plan.md), and, for a kept report, [bench/results/README.md](../../bench/results/README.md). Publish the full report JSON to the `bench-runs` release and keep only the summary JSON in git ([results/README.md](../../bench/results/README.md#full-reports-outside-git)).
 
 ## 5. Review and check
 
-Run `node check.mjs` from the repository root; it runs every required repo check, including `git diff --check`. Inspect `git status --short`; confirm only the intended files changed, the change matches the request exactly (paths, names, formats, counts, report links), and no secret, token, API key, or raw run directory is staged. For a large or risky change, run one independent audit after the edits, fix the gaps that matter, and rerun the checks; do not loop on audits.
+Run `node check.mjs` from the repository root; it runs every required repo check, including `git diff --check`. Inspect `git status --short`; confirm only the intended files changed, the change matches the request exactly (paths, names, formats, counts, report links), and no secret, token, API key, raw run directory, or `.full.json` is staged. For a large or risky change, run one independent audit after the edits, fix the gaps that matter, and rerun the checks; do not loop on audits.
 
 ### Ready to ship
 
@@ -145,8 +151,8 @@ Use the checklist for your change. Each ends with the checks and records require
 
 - [ ] Follow [step 4](#4-run-and-judge-the-dev-set) for the build, fixed setting, verify check, report name, and comparison.
 - [ ] Check the run manifest records the model, reasoning effort, concurrency, no-fix mode, and fix-round limit; keep raw data in `bench/runs/`.
-- [ ] Add the report pair (`.md` and `.json`) to its stage/phase folder under `bench/results/` (see [Benchmark naming](templates.md#benchmark-naming) and [Folder layout](../../bench/results/README.md#folder-layout)). Pull every number from the JSON; do not edit report files by hand. Note the reference version, first-draft variance, new failures, and recovered tasks.
-- [ ] Update the records listed in [step 4](#4-run-and-judge-the-dev-set); run `git diff --check` and check that `bench/runs/` is not staged.
+- [ ] Add the report entry to its stage/phase folder under `bench/results/`: `<name>.md` and the small summary `<name>.json` in git, and the full `<name>.full.json` (gitignored) published to the `bench-runs` GitHub release with `node cli.ts publish-full` so `fullReport.url` resolves (see [Benchmark naming](templates.md#benchmark-naming), [Folder layout](../../bench/results/README.md#folder-layout), and [Full reports outside git](../../bench/results/README.md#full-reports-outside-git)). Pull every number from the summary JSON; do not edit report files by hand. Note the reference version, first-draft variance, new failures, and recovered tasks.
+- [ ] Update the records listed in [step 4](#4-run-and-judge-the-dev-set); run `git diff --check` and check that `bench/runs/` and any `.full.json` are not staged.
 
 ### E. Archive an old plan
 
