@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-24 — Upload full reports automatically from collect and run
+
+- **Goal:** make new benchmark runs need no manual publish step for the full report JSON.
+- **Done:** `collect` and `run` now resolve `GITHUB_TOKEN` (then `GH_TOKEN`) through `githubToken()` in [publish.ts](../../bench/harness/publish.ts); when a token is set, `writeReport` in [collect.ts](../../bench/harness/collect.ts) writes the full `<name>.full.json` and `<name>.md`, uploads the full file to the `bench-runs` release through `publishFullFiles`, and only then writes the summary `<name>.json`. If the upload fails, the command fails and the summary is not written; without a token, behavior is as before. `publish-full` uses the same token helper. Updated [bench/README.md](../../bench/README.md), [bench/results/README.md](../../bench/results/README.md), [AGENTS.md](../../AGENTS.md), [workflow.md](../development/workflow.md), [context.md](context.md), and the CLI usage text; added harness tests for auto-upload, token-less run, failed upload, and token lookup.
+- **Checks:** `npm run typecheck` passed; `npm test` passed (28 tests); `node check.mjs docs` passed (2 checks; `verify.mjs` 29/29); `git diff --check` clean.
+- **Decision:** automatic upload runs only in the `collect`/`run` environment when a token is set; the report-split workflow stays for the 20 pre-split full files in git history. No compiler, spec, task, or frozen v0 change.
+- **Next:** merge this change; then start v1 Phase 1 with the locked `while` change.
+
 ## 2026-12-24 — Fix the full-report workflow for the SHA-256 repository
 
 - **Goal:** make the Publish full benchmark reports workflow run on the SHA-256 repository.

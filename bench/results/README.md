@@ -24,13 +24,14 @@ https://github.com/letridung07home/Kriv-AFPL/releases/download/bench-runs/<name>
 
 - `<name>.full.json` is ignored by git (`bench/results/**/*.full.json`). Raw workspaces still stay in `bench/runs/` (ignored by git).
 - `collect` and `run` write all three files next to `--out`: `<name>.md`, the small summary `<name>.json`, and the full `<name>.full.json`. The summary holds only `meta`, `metrics`, and `fullReport` (url, bytes, sha256).
-- Publish the full file to the release from `bench/` (needs `GITHUB_TOKEN` or `GH_TOKEN` with permission to write releases; the command creates the `bench-runs` release if it is missing, skips an asset whose SHA-256 already matches, and needs `--replace` to overwrite a changed file):
+- When `GITHUB_TOKEN` or `GH_TOKEN` is set in the environment, `collect` and `run` upload the full `<name>.full.json` to the `bench-runs` release automatically before they write the summary. If the upload fails, the command fails and the summary is not written; the full file and `.md` stay locally, and you can fix the problem and run the same command again. Without a token, the summary is written and the full file stays local until you publish it.
+- Publish a full file by hand after a token-less run from `bench/` (needs `GITHUB_TOKEN` or `GH_TOKEN` with permission to write releases; the command creates the `bench-runs` release if it is missing, skips an asset whose SHA-256 already matches, and needs `--replace` to overwrite a changed file):
 
 ```bash
 node cli.ts publish-full results/<stage-folder>/<name>.full.json
 ```
 
-- The 20 existing full files were split out of the old JSON files on 2026-12-24. They stay local (and in git history before the split) until uploaded. Upload all of them with:
+- The 20 existing full files were split out of the old JSON files on 2026-12-24 and uploaded to the `bench-runs` release. All 20 assets are in the release, and their SHA-256 digests match the local full files. To upload them again by hand from `bench/` (assets whose SHA-256 matches are skipped):
 
 ```bash
 GITHUB_TOKEN=<token with release write access> node cli.ts publish-full \
@@ -38,7 +39,7 @@ GITHUB_TOKEN=<token with release write access> node cli.ts publish-full \
   results/m6/phase0/*.full.json results/m6/phase1/*.full.json results/m6/phase2/*.full.json
 ```
 
-- You can also upload them with the [Publish full benchmark reports](../../.github/workflows/publish-full-reports.yml) workflow: open it in the Actions tab and choose **Run workflow**. The workflow's built-in token needs no extra secret. It finds each full file in the newest commit that still has it, then runs `publish-full`, so it is safe to run again.
+- The [Publish full benchmark reports](../../.github/workflows/publish-full-reports.yml) workflow does the same upload: open it in the Actions tab and choose **Run workflow**. The workflow's built-in token needs no extra secret. It finds each full file in the newest commit that still has it, then runs `publish-full`, which skips assets whose SHA-256 already matches, so it is safe to run again.
 
 ## Conventions
 

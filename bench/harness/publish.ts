@@ -7,7 +7,7 @@ import {
   sha256Hex,
 } from "./report.ts";
 
-type FetchLike = typeof fetch;
+export type FetchLike = typeof fetch;
 
 interface ReleaseAsset {
   id: number;
@@ -35,6 +35,10 @@ export interface PublishedFullFile {
 }
 
 const API_ROOT = `https://api.github.com/repos/${DEFAULT_RELEASE_REPO}`;
+
+export function githubToken(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env.GITHUB_TOKEN?.trim() || env.GH_TOKEN?.trim();
+}
 
 function headers(token: string, extra: Record<string, string> = {}): Record<string, string> {
   return {
