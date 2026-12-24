@@ -2,13 +2,13 @@
 
 This page gives one work block: its order, decision gates, file checklists, and check rules. Current state and next step: [docs/progress/README.md](../progress/README.md). AI agents: start with [AGENTS.md](../../AGENTS.md), which routes by change type.
 
-Owners: [GLOSSARY.md](../../GLOSSARY.md) (terms), [Project context](../progress/context.md) (goal, v0 rules, settings, new-fix rules, commands, file map), [bench README](../../bench/README.md) and [results README](../../bench/results/README.md) (harness, task format, reports), [spec README](../../kriv/spec/README.md) and [repairs README](../../kriv/spec/repairs/README.md) (catalog, fixtures, spec checks), and [routes.mjs](routes.mjs) (check steps and route check sets, run by [check.mjs](../../check.mjs)). CI: [spec.yml](../../.github/workflows/spec.yml) runs the spec checks; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. History: [archive index](../archive/README.md), [archived plans](../archive/plans/README.md). Record results with [templates.md](templates.md).
+Owners: [GLOSSARY.md](../../GLOSSARY.md) (terms), [Project context](../progress/context.md) (goal, frozen v0 rules, commands, file map), [fix rules](../progress/fix-rules.md) and [benchmark protocol](../progress/benchmark-protocol.md) (target rule, new-fix rules, setting, M6 protocol), [bench README](../../bench/README.md) and [results README](../../bench/results/README.md) (harness, task format, reports), [spec README](../../kriv/spec/README.md) and [repairs README](../../kriv/spec/repairs/README.md) (catalog, fixtures, spec checks), and [routes.mjs](routes.mjs) (check steps and route check sets, run by [check.mjs](../../check.mjs)). CI: [spec.yml](../../.github/workflows/spec.yml) runs the spec checks; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. History: [archive index](../archive/README.md), [archived plans](../archive/plans/README.md). Record results with [templates.md](templates.md).
 
 ## 1. Pick one target
 
 Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs it names. Open [patch-plan.md](../progress/patch-plan.md) before fix or diagnostic work. If the task changes frozen v0 (an existing v0 code, message, spec row, or test), check the active plan first: no new v0 work goes in unless the plan allows it. Check the branch and working tree (`git branch --show-current`, `git status --short`).
 
-Use the target rule in [Project context](../progress/context.md#rules-for-new-fixes). Reassess a low-cost class before spending work on it; stop when a class no longer appears at the top of round cost. A historical held-out cost can select a target; held-out v2 only confirms a gain after the dev gates pass. Do not tune a fix to held-out, held-out v2, or a task by name.
+Use the target rule in [fix-rules.md](../progress/fix-rules.md#rules-for-new-fixes). Reassess a low-cost class before spending work on it; stop when a class no longer appears at the top of round cost. A historical held-out cost can select a target; held-out v2 only confirms a gain after the dev gates pass. Do not tune a fix to held-out, held-out v2, or a task by name.
 
 | Change | What it gives the agent | Fixture | Gate |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ For v0 changes, use this order so generated files and counts stay correct:
 
 ## 4. Run and judge the dev set
 
-Use the fixed setting in [Project context](../progress/context.md#benchmark-setting) and [bench/README.md](../../bench/README.md): the dev set, hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, fresh chat per task, 4 fix rounds, and `fix` patches offered (except a `--no-fix` comparison). The harness stops the run on any other model or thinking value.
+Use the fixed setting in [benchmark-protocol.md](../progress/benchmark-protocol.md#benchmark-setting) and [bench/README.md](../../bench/README.md): the dev set, hosted `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, fresh chat per task, 4 fix rounds, and `fix` patches offered (except a `--no-fix` comparison). The harness stops the run on any other model or thinking value.
 
 Before the run:
 
