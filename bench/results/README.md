@@ -1,6 +1,6 @@
 # Benchmark reports
 
-This folder holds twenty kept report pairs, grouped by the stage and phase that produced them. Each pair is a readable report (`<name>.md`) and a JSON file (`<name>.json`) with the same summary plus per-task check logs and final solutions. Report file names do not change; the folder says when the run belongs.
+This folder holds twenty kept reports, grouped by the stage and phase that produced them. Each report has three files: a readable report (`<name>.md`), a small summary JSON (`<name>.json`) tracked in git, and a full JSON (`<name>.full.json`) stored outside git in the `bench-runs` GitHub release. The summary JSON has the run `meta` and `metrics` plus a `fullReport` block with the release URL, byte size, and SHA-256 of the full file. The full file holds the same summary plus the per-task check logs and final solutions. Report file names do not change; the folder says when the run belongs.
 
 ## Folder layout
 
@@ -13,6 +13,32 @@ This folder holds twenty kept report pairs, grouped by the stage and phase that 
 | `m6/phase2/` | M6 Phase 2 (2026-12-24) | Two reports: two dev runs of the rejected compact TypeScript habits guide; the guide is reverted. |
 
 Put each new report pair in the folder for its stage and phase, for example `--out results/v1/phase1/<name>` from `bench/`. A stage without phases uses its own folder, like `m5/`; runs between stages use `post-<stage>/`, like `post-m5/`. M6 is complete: its phases 0-2 are in `m6/phase0/`, `m6/phase1/`, and `m6/phase2/`, and no `m6/phase3/` folder was made. The planned v1 report folders use `v1/phase1/`, `v1/phase2/`, and so on; no v1 report exists yet. Add a layout row when the first pair is kept. Raw work directories stay in `runs/<name>` (ignored by git). Naming rules are in [templates.md](../../docs/development/templates.md#benchmark-naming).
+
+## Full reports outside git
+
+Full report JSON files are not tracked in git. They are assets of the GitHub release with tag `bench-runs`:
+
+```text
+https://github.com/letridung07home/Kriv-AFPL/releases/download/bench-runs/<name>.full.json
+```
+
+- `<name>.full.json` is ignored by git (`bench/results/**/*.full.json`). Raw workspaces still stay in `bench/runs/` (ignored by git).
+- `collect` and `run` write all three files next to `--out`: `<name>.md`, the small summary `<name>.json`, and the full `<name>.full.json`. The summary holds only `meta`, `metrics`, and `fullReport` (url, bytes, sha256).
+- Publish the full file to the release from `bench/` (needs `GITHUB_TOKEN` or `GH_TOKEN` with permission to write releases; the command creates the `bench-runs` release if it is missing, skips an asset whose SHA-256 already matches, and needs `--replace` to overwrite a changed file):
+
+```bash
+node cli.ts publish-full results/<stage-folder>/<name>.full.json
+```
+
+- The 20 existing full files were split out of the old JSON files on 2026-12-24. They stay local (and in git history before the split) until uploaded. Upload all of them with:
+
+```bash
+GITHUB_TOKEN=<token with release write access> node cli.ts publish-full \
+  results/m5/*.full.json results/post-m5/*.full.json \
+  results/m6/phase0/*.full.json results/m6/phase1/*.full.json results/m6/phase2/*.full.json
+```
+
+- You can also upload them with the [Publish full benchmark reports](../../.github/workflows/publish-full-reports.yml) workflow: open it in the Actions tab and choose **Run workflow**. The workflow's built-in token needs no extra secret. It finds each full file in the newest commit that still has it, then runs `publish-full`, so it is safe to run again.
 
 ## Conventions
 
@@ -52,11 +78,12 @@ One-try is the main number. Full metrics, class costs, and analysis are in [docs
 
 Older reports were removed on 2026-12-22: the default-thinking M5 pair, the exploratory `hy4-flash` TypeScript runs, the two subagent history runs, and the M1 TypeScript baseline (`baseline-typescript-fresh`, `nvidia/nemotron-3.5-lightning:free`). They stay in git history.
 
-## What is in each pair
+## What is in each report
 
-Both files sit in the folder for the run's stage and phase.
+The tracked files sit in the folder for the run's stage and phase; the full file is in the `bench-runs` release (and in the same folder locally, gitignored, until published).
 
 - `<name>.md`: the short report for reading.
-- `<name>.json`: the same summary plus the per-task check logs and final solutions. Anyone can recompute the numbers and check the work from this file.
+- `<name>.json`: the small summary kept in git: `meta`, `metrics`, and `fullReport` (`url`, `bytes`, `sha256`). It is the part to read for numbers; pull one number from it, never by hand.
+- `<name>.full.json`: the full report in the release: the same summary plus the per-task check logs and final solutions. Anyone can download it from `fullReport.url`, check its SHA-256, and recompute the numbers and check the work.
 
 See [../README.md](../README.md) for the harness, [../translation.md](../translation.md) for the Kriv translation rules, [../../docs/archive/m5-report.md](../../docs/archive/m5-report.md) for the M5 results, and [../../docs/progress/dev-results.md](../../docs/progress/dev-results.md) for dev run analysis.

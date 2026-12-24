@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { analyzeRun } from "./rounds.ts";
@@ -14,7 +22,14 @@ import {
   parseTscOutput,
   stripKrivFixes,
 } from "./classify.ts";
-import { computeMetrics, renderMarkdown, type TaskReport } from "./metrics.ts";
+import {
+  computeMetrics,
+  renderMarkdown,
+  type BenchSummary,
+  type TaskReport,
+} from "./metrics.ts";
+import { buildReportFiles, DEFAULT_RELEASE_TAG, sha256Hex } from "./report.ts";
+import { publishFullFiles } from "./publish.ts";
 import {
   assertFixedSetting,
   loadOpenAiConfig,
@@ -720,6 +735,180 @@ test("computeMetrics splits round cost across error classes", () => {
   assert.equal(ts2345?.roundsCost, 0.5);
   assert.equal(ts2345?.roundsPrimary, 0);
   assert.equal(ts2345?.occurrences, 2);
+});
+
+test("buildReportFiles keeps a small summary and hashes the full report", () => {
+  const full: BenchSummary = {
+    meta: {
+      title: "t",
+      runId: "r",
+      suite: "dev",
+      agent: "a",
+      maxFixRounds: 4,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      collectedAt: "2026-01-01T00:00:01.000Z",
+      notes: [],
+    },
+    metrics: computeMetrics([makeTaskReport("a", {})]),
+    tasks: [makeTaskReport("a", {})],
+  };
+  const files = buildReportFiles(full, "/tmp/reports/v1/phase1/demo-hy4-flash-nothinking");
+  assert.equal(files.fullJson, JSON.stringify(full, null, 2) + "\n");
+  assert.equal(files.summary.meta.runId, "r");
+  assert.equal(files.summary.metrics.oneTryRate, 1);
+  assert.equal("tasks" in files.summary, false);
+  assert.equal(
+    files.summary.fullReport.url,
+    `https://github.com/letridung07home/Kriv-AFPL/releases/download/${DEFAULT_RELEASE_TAG}/demo-hy4-flash-nothinking.full.json`,
+  );
+  assert.equal(files.summary.fullReport.bytes, Buffer.byteLength(files.fullJson, "utf8"));
+  assert.equal(files.summary.fullReport.sha256, sha256Hex(files.fullJson));
+  const parsed = JSON.parse(files.summaryJson) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(parsed), ["meta", "metrics", "fullReport"]);
+});
+
+test("renderMarkdown links the full report when tasks are not included", () => {
+  const full: BenchSummary = {
+    meta: {
+      title: "t",
+      runId: "r",
+      suite: "dev",
+      agent: "a",
+      maxFixRounds: 4,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      collectedAt: "2026-01-01T00:00:01.000Z",
+      notes: [],
+    },
+    metrics: computeMetrics([makeTaskReport("a", {})]),
+    tasks: [makeTaskReport("a", {})],
+  };
+  const { summary } = buildReportFiles(full, "/tmp/out/demo");
+  const markdown = renderMarkdown(summary);
+  assert.match(markdown, /\| One-try rate \| 100\.0% \(1\/1\) \|/);
+  assert.match(
+    markdown,
+    /Per-task results, check logs, and final solutions are in the \[full report\]\(https:\/\/github\.com\/letridung07home\/Kriv-AFPL\/releases\/download\/bench-runs\/demo\.full\.json\)\./,
+  );
+  assert.doesNotMatch(markdown, /\| Task \| Needs \|/);
+});
+
+test("publishFullFiles creates the release, uploads, skips matching files, and replaces changed files", async () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "kriv-publish-test-"));
+  try {
+    const file = path.join(tmp, "demo.full.json");
+    writeFileSync(file, "{\"tasks\":[]}\n", "utf8");
+    const calls: string[] = [];
+    let release: { id: number; upload_url: string } | null = null;
+    const assets: { id: number; name: string; size: number; digest: string; browser_download_url: string }[] = [];
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      calls.push(`${method} ${url}`);
+      if (method === "GET" && url.endsWith("/releases/tags/bench-runs")) {
+        if (!release) return json({ message: "Not Found" }, 404);
+        return json({ ...release, assets }, 200);
+      }
+      if (method === "POST" && url.endsWith("/releases")) {
+        release = {
+          id: 1,
+          upload_url: "https://uploads.github.com/repos/x/y/releases/1/assets{?name,label}",
+        };
+        return json(release, 201);
+      }
+      if (method === "POST" && url.startsWith("https://uploads.github.com/")) {
+        const body = Buffer.from(init?.body as Uint8Array);
+        const name = new URL(url).searchParams.get("name") ?? "";
+        const asset = {
+          id: assets.length + 1,
+          name,
+          size: body.length,
+          digest: `sha256:${sha256Hex(body)}`,
+          browser_download_url: `https://github.com/x/y/releases/download/bench-runs/${name}`,
+        };
+        assets.push(asset);
+        return json(asset, 201);
+      }
+      if (method === "DELETE" && url.includes("/releases/assets/")) {
+        const id = Number(url.split("/").pop());
+        const index = assets.findIndex((asset) => asset.id === id);
+        if (index >= 0) assets.splice(index, 1);
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`unexpected fetch: ${method} ${url}`);
+    }) as typeof fetch;
+
+    const first = await publishFullFiles({ files: [file], token: "t", fetchImpl: fakeFetch });
+    assert.equal(first.length, 1);
+    assert.equal(first[0].status, "uploaded");
+    assert.equal(first[0].asset, "demo.full.json");
+    assert.equal(first[0].url, "https://github.com/x/y/releases/download/bench-runs/demo.full.json");
+    assert.ok(calls.includes("POST https://api.github.com/repos/letridung07home/Kriv-AFPL/releases"));
+    assert.ok(
+      calls.includes(
+        "POST https://uploads.github.com/repos/x/y/releases/1/assets?name=demo.full.json",
+      ),
+    );
+
+    const second = await publishFullFiles({ files: [file], token: "t", fetchImpl: fakeFetch });
+    assert.equal(second[0].status, "skipped");
+
+    writeFileSync(file, "{\"tasks\":[1]}\n", "utf8");
+    await assert.rejects(
+      publishFullFiles({ files: [file], token: "t", fetchImpl: fakeFetch }),
+      /exists with a different digest; pass --replace/,
+    );
+    const replaced = await publishFullFiles({
+      files: [file],
+      token: "t",
+      replace: true,
+      fetchImpl: fakeFetch,
+    });
+    assert.equal(replaced[0].status, "replaced");
+    assert.equal(assets.length, 1);
+    assert.equal(assets[0].digest, `sha256:${sha256Hex(readFileSync(file))}`);
+    await assert.rejects(
+      publishFullFiles({ files: [path.join(tmp, "summary.json")], token: "t", fetchImpl: fakeFetch }),
+      /expected \*\.full\.json/,
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+function listResultJsonFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listResultJsonFiles(full));
+    else if (entry.name.endsWith(".json") && !entry.name.endsWith(".full.json")) out.push(full);
+  }
+  return out;
+}
+
+test("kept result JSON files are small summaries that point to the full report release", () => {
+  const files = listResultJsonFiles(path.join(benchRoot(), "results"));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const summary = JSON.parse(readFileSync(file, "utf8")) as {
+      meta?: unknown;
+      metrics?: unknown;
+      fullReport?: { url?: string; bytes?: number; sha256?: string };
+      tasks?: unknown;
+    };
+    assert.equal("tasks" in summary, false, `${file} must not hold per-task data`);
+    assert.ok(summary.meta && summary.metrics, `${file} must have meta and metrics`);
+    assert.ok(summary.fullReport, `${file} must have fullReport`);
+    const name = path.basename(file, ".json");
+    assert.equal(
+      summary.fullReport.url,
+      `https://github.com/letridung07home/Kriv-AFPL/releases/download/${DEFAULT_RELEASE_TAG}/${name}.full.json`,
+    );
+    assert.match(summary.fullReport.sha256 ?? "", /^[0-9a-f]{64}$/);
+    assert.ok(Number.isInteger(summary.fullReport.bytes) && (summary.fullReport.bytes ?? 0) > 0);
+    assert.ok(existsSync(file.replace(/\.json$/, ".md")), `${file} needs its .md report`);
+  }
 });
 
 const krivRepo = path.resolve(benchRoot(), "..");

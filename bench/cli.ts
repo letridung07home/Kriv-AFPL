@@ -4,22 +4,26 @@ import { DEFAULT_MAX_FIX_ROUNDS, listSuites, loadSuite, parseLanguage, selectTas
 import { prepareWorkspace } from "./harness/workspace.ts";
 import { validateTasks } from "./harness/validate.ts";
 import { collectRun, readManifest } from "./harness/collect.ts";
-import { renderMarkdown, type BenchSummary } from "./harness/metrics.ts";
+import { publishFullFiles } from "./harness/publish.ts";
+import { renderMarkdown, type BenchSummary, type ReportSummary } from "./harness/metrics.ts";
 import { defaultRunDir, runOpenAiSuite } from "./harness/agent-openai.ts";
 import type { Language, Manifest, ManifestTask } from "./harness/types.ts";
 
 interface ParsedArgs {
   flags: Record<string, string[]>;
   bools: Set<string>;
+  positionals: string[];
 }
 
 function parseArgs(argv: string[]): ParsedArgs {
   const flags: Record<string, string[]> = {};
   const bools = new Set<string>();
+  const positionals: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (!arg.startsWith("--")) {
-      throw new Error(`Unexpected argument: ${arg}`);
+      positionals.push(arg);
+      continue;
     }
     const key = arg.slice(2);
     const next = argv[i + 1];
@@ -30,7 +34,7 @@ function parseArgs(argv: string[]): ParsedArgs {
     (flags[key] ??= []).push(next);
     i += 1;
   }
-  return { flags, bools };
+  return { flags, bools, positionals };
 }
 
 function one(args: ParsedArgs, key: string): string | undefined {
@@ -74,10 +78,14 @@ Commands:
   collect --work-dir <dir> --out <prefix> [--title <title>] [--note <text>]...
   run --agent openai --suite dev [--lang typescript|kriv] [--task <id>]... [--work-dir <dir>]
       --out <prefix> [--max-fix-rounds N] [--concurrency N] [--no-fix] [--title <title>] [--note <text>]...
-  report --in <summary.json> [--out <report.md>]
+  report --in <summary.json | full.json> [--out <report.md>]
+  publish-full <report.full.json>... [--replace]
 
 --out for run and collect uses the folder for the report's stage and phase under results/
-(for example results/m6/phase1/<name>).
+(for example results/m6/phase1/<name>). run and collect write the small summary <name>.json
+(tracked in git) and the full <name>.full.json (gitignored; publish-full uploads it to the
+bench-runs GitHub release). publish-full needs GITHUB_TOKEN or GH_TOKEN with permission to
+write releases.
 `);
 }
 
@@ -229,10 +237,30 @@ async function cmdRun(args: ParsedArgs): Promise<number> {
 async function cmdReport(args: ParsedArgs): Promise<number> {
   const input = one(args, "in");
   if (!input) throw new Error("--in is required");
-  const summary = JSON.parse(readFileSync(path.resolve(input), "utf8")) as BenchSummary;
-  const out = one(args, "out") ?? path.resolve(input).replace(/\.json$/, "") + ".md";
+  const summary = JSON.parse(readFileSync(path.resolve(input), "utf8")) as
+    | BenchSummary
+    | ReportSummary;
+  const out = one(args, "out") ?? path.resolve(input).replace(/\.(full\.)?json$/, "") + ".md";
   writeFileSync(path.resolve(out), renderMarkdown(summary), "utf8");
   console.log(`[report] wrote ${path.resolve(out)}`);
+  return 0;
+}
+
+async function cmdPublishFull(args: ParsedArgs): Promise<number> {
+  const token = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim();
+  if (!token) {
+    throw new Error(
+      "publish-full needs GITHUB_TOKEN or GH_TOKEN with permission to write releases",
+    );
+  }
+  const published = await publishFullFiles({
+    files: args.positionals,
+    token,
+    replace: args.bools.has("replace"),
+  });
+  for (const entry of published) {
+    console.log(`[publish-full] ${entry.status} ${entry.asset} -> ${entry.url}`);
+  }
   return 0;
 }
 
@@ -281,12 +309,16 @@ async function main(): Promise<number> {
     return 0;
   }
   const args = parseArgs(rest);
+  if (command !== "publish-full" && args.positionals.length > 0) {
+    throw new Error(`Unexpected argument: ${args.positionals[0]}`);
+  }
   if (command === "list") return cmdList() as unknown as Promise<number>;
   if (command === "validate") return cmdValidate(args);
   if (command === "prepare") return cmdPrepare(args);
   if (command === "collect") return cmdCollect(args);
   if (command === "run") return cmdRun(args);
   if (command === "report") return cmdReport(args);
+  if (command === "publish-full") return cmdPublishFull(args);
   throw new Error(`Unknown command: ${command}`);
 }
 

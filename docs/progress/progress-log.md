@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-24 — Store full report JSON outside git in the `bench-runs` release
+
+- **Goal:** stop full report JSON files (per-task check logs and final solutions, about 195,000 lines and 13 MB for 20 reports) from growing the repo, while keeping every number and every report checkable.
+- **Done:** `collect` and `run` now write a small summary `<name>.json` (`meta`, `metrics`, `fullReport` with release URL, byte size, and SHA-256) and a full `<name>.full.json`. Added [report.ts](../../bench/harness/report.ts), [publish.ts](../../bench/harness/publish.ts), and `node cli.ts publish-full` (creates the `bench-runs` GitHub release if missing, uploads assets, skips matching SHA-256, `--replace` overwrites); `renderMarkdown` accepts a summary and links the full report; added harness tests. Split the 20 existing result JSON files into summaries in git and full files in `bench/results/` (gitignored via `bench/results/**/*.full.json`). Updated [bench/results/README.md](../../bench/results/README.md), [bench/README.md](../../bench/README.md), [AGENTS.md](../../AGENTS.md), [workflow.md](../development/workflow.md), [templates.md](../development/templates.md), and [context.md](context.md); report `.md` files and frozen records keep their text.
+- **Checks:** `node check.mjs` passed (12 steps); the harness tests cover the summary/full split, the summary Markdown link, `publish-full` against a fake GitHub API, and the shape of every kept result JSON.
+- **Decision:** full JSON stays outside git in the `bench-runs` release; summary JSON and `.md` stay in git; raw runs stay in `bench/runs/`. The release does not exist yet and the 20 existing full files are not uploaded (no GitHub token here), so their `fullReport.url` links resolve only after the publish command or the [Publish full benchmark reports](../../.github/workflows/publish-full-reports.yml) workflow in [results/README.md](../../bench/results/README.md#full-reports-outside-git) runs.
+- **Next:** upload the 20 full files to the `bench-runs` release with the command in [results/README.md](../../bench/results/README.md#full-reports-outside-git); then start v1 Phase 1 with the locked `while` change.
+
 ## 2026-12-24 — State core value and goal with context goal as owner
 
 - **Goal:** state what Kriv is for at the top of the README and keep one owner for the core value and goal.

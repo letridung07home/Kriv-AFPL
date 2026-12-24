@@ -82,10 +82,23 @@ export interface ReportMeta {
   notes: string[];
 }
 
+export interface FullReportRef {
+  url: string;
+  bytes: number;
+  sha256: string;
+}
+
 export interface BenchSummary {
   meta: ReportMeta;
   metrics: Metrics;
   tasks: TaskReport[];
+}
+
+// Small JSON kept in git: the summary plus a link to the full report file.
+export interface ReportSummary {
+  meta: ReportMeta;
+  metrics: Metrics;
+  fullReport: FullReportRef;
 }
 
 function mean(values: number[]): number | null {
@@ -242,8 +255,9 @@ function tableCell(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
 
-export function renderMarkdown(summary: BenchSummary): string {
-  const { meta, metrics, tasks } = summary;
+export function renderMarkdown(summary: BenchSummary | ReportSummary): string {
+  const { meta, metrics } = summary;
+  const tasks = "tasks" in summary ? summary.tasks : undefined;
   const language: Language = meta.language ?? "typescript";
   const lines: string[] = [];
   lines.push(`# ${meta.title ?? "Kriv benchmark report"}`);
@@ -383,32 +397,42 @@ export function renderMarkdown(summary: BenchSummary): string {
   lines.push("");
   lines.push("## Per-task results");
   lines.push("");
-  lines.push(
-    "| Task | Needs | Final | Fix rounds | Round causes | First draft | Checks | Wall time (s) |",
-  );
-  lines.push("| --- | --- | --- | ---: | --- | --- | ---: | ---: |");
-  for (const task of tasks) {
-    const roundCauses =
-      task.rounds.length === 0
-        ? "-"
-        : task.rounds
-            .map((r) => `${r.round}:${r.cause ?? "post-pass-edit"}`)
-            .join("; ");
-    const firstDraft = task.firstDraft
-      ? task.firstDraft.pass
-        ? "PASS"
-        : `FAIL (${task.firstDraft.primaryErrorClass ?? "unknown"})`
-      : "no checks";
-    const loggedChecks = task.checkLog.filter((e) => !e.verify).length;
-    const wall =
-      task.timing.wallClockMs === null ? "n/a" : (task.timing.wallClockMs / 1000).toFixed(1);
+  if (tasks === undefined) {
+    const link = "fullReport" in summary ? summary.fullReport.url : null;
     lines.push(
-      `| ${task.id} | ${task.needs.join(", ")} | ${task.finalPass ? "PASS" : "FAIL"} | ${
-        task.fixRounds
-      } | ${tableCell(roundCauses)} | ${tableCell(firstDraft)} | ${loggedChecks} | ${wall} |`,
+      link
+        ? `Per-task results, check logs, and final solutions are in the [full report](${link}).`
+        : "Per-task results, check logs, and final solutions are in the full report JSON.",
     );
+    lines.push("");
+  } else {
+    lines.push(
+      "| Task | Needs | Final | Fix rounds | Round causes | First draft | Checks | Wall time (s) |",
+    );
+    lines.push("| --- | --- | --- | ---: | --- | --- | ---: | ---: |");
+    for (const task of tasks) {
+      const roundCauses =
+        task.rounds.length === 0
+          ? "-"
+          : task.rounds
+              .map((r) => `${r.round}:${r.cause ?? "post-pass-edit"}`)
+              .join("; ");
+      const firstDraft = task.firstDraft
+        ? task.firstDraft.pass
+          ? "PASS"
+          : `FAIL (${task.firstDraft.primaryErrorClass ?? "unknown"})`
+        : "no checks";
+      const loggedChecks = task.checkLog.filter((e) => !e.verify).length;
+      const wall =
+        task.timing.wallClockMs === null ? "n/a" : (task.timing.wallClockMs / 1000).toFixed(1);
+      lines.push(
+        `| ${task.id} | ${task.needs.join(", ")} | ${task.finalPass ? "PASS" : "FAIL"} | ${
+          task.fixRounds
+        } | ${tableCell(roundCauses)} | ${tableCell(firstDraft)} | ${loggedChecks} | ${wall} |`,
+      );
+    }
+    lines.push("");
   }
-  lines.push("");
   lines.push("## Definitions");
   lines.push("");
   lines.push(

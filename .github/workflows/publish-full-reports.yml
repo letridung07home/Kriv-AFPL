@@ -1,0 +1,53 @@
+name: Publish full benchmark reports
+
+# One-time (and re-runnable) upload of full report JSON files to the
+# `bench-runs` GitHub release. The full files are not tracked in git after the
+# split; this workflow extracts each one from the newest commit that still has
+# it and runs `node cli.ts publish-full`, which creates the release if needed
+# and skips assets whose SHA-256 already matches.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Extract full reports from history and publish them
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="bench/runs/full-reports"
+          mkdir -p "$out"
+          count=0
+          while IFS= read -r summary; do
+            ref=""
+            while IFS= read -r commit; do
+              if git grep -q -F '"tasks": [' "$commit" -- "$summary"; then
+                ref="$commit"
+                break
+              fi
+            done < <(git rev-list -n 50 HEAD -- "$summary")
+            if [ -z "$ref" ]; then
+              echo "No commit with the full report for $summary" >&2
+              exit 1
+            fi
+            base="$(basename "${summary%.json}").full.json"
+            git show "$ref:$summary" > "$out/$base"
+            echo "extracted $base from $ref"
+            count=$((count + 1))
+          done < <(git ls-files ':(glob)bench/results/**/*.json' | grep -v '\.full\.json$')
+          if [ "$count" -eq 0 ]; then
+            echo "No summary JSON files found under bench/results/" >&2
+            exit 1
+          fi
+          node bench/cli.ts publish-full "$out"/*.full.json
