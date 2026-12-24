@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-24 — State core value and goal with context goal as owner
+
+- **Goal:** state what Kriv is for at the top of the README and keep one owner for the core value and goal.
+- **Done:** added a short `What Kriv is for` section to [README.md](../../README.md) that states the core value and the goal; made [context.md](context.md#goal) the owner of the full goal and current stage, and linked it from `README.md`, `AGENTS.md`, and `GLOSSARY.md`.
+- **Checks:** `node check.mjs docs` passed (2 checks; `node kriv/spec/verify.mjs` 29/29).
+- **Decision:** docs-only; no rules changed or copied.
+- **Next:** start v1 Phase 1 with the locked `while` change.
+
 ## 2026-12-24 — Split context and v1 scope for the v1 route
 
 - **Goal:** lower the read load for the `v1-feature` route by splitting `context.md` and `v1-scope.md` so the route reads only the current feature scope and stable facts.

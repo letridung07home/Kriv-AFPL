@@ -2,7 +2,7 @@
 
 Entry point for AI agents that work in this repository. Pick your change type, read only the docs in its row, then work and finish the checklist. Rules, settings, commands, and counts stay in their owner files; link to the owner instead of copying them here.
 
-Kriv-AFPL is an agent-first programming language. We compare Kriv v0 with TypeScript on the same tasks and tests. The main number is the **one-try rate**. Domain terms: [GLOSSARY.md](GLOSSARY.md).
+Kriv-AFPL is an agent-first programming language. Core value and goal: [Project context: Goal](docs/progress/context.md#goal). Domain terms: [GLOSSARY.md](GLOSSARY.md).
 
 ## 1. Route your change
 

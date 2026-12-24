@@ -4,7 +4,7 @@ Stable facts for day-to-day work. For current numbers and next steps, start at [
 
 ## Goal
 
-Kriv-AFPL is an agent-first programming language. We compare Kriv with TypeScript on the same tasks and tests. The main number is the **one-try rate**; the definition is in [GLOSSARY.md](../../GLOSSARY.md). Kriv v0 is frozen and stays the baseline. M6 closed with no kept change. v1 is locked in Phase 0 (2026-12-24) around syntax familiarity and adaptation in [patch-plan.md](patch-plan.md); Phase 1 implementation is next, and no v1 code exists yet. Do not change v0 to fit the benchmark.
+Kriv-AFPL is an agent-first programming language. Its core value is that AI agents write correct programs in fewer fix rounds. Its goal is to raise the **one-try rate** on the same tasks and tests, measured against TypeScript at one fixed setting; the definition is in [GLOSSARY.md](../../GLOSSARY.md). Kriv v0 is frozen and stays the baseline. M6 closed with no kept change. v1 is locked in Phase 0 (2026-12-24) around syntax familiarity and adaptation in [patch-plan.md](patch-plan.md); Phase 1 implementation is next, and no v1 code exists yet. Do not change v0 to fit the benchmark.
 
 Use the dev set to find error classes and test fixes. Run held-out v2 once per language after the dev gates pass to confirm a gain; the older held-out set stays as history. Do not tune a fix to a task by name.
 
