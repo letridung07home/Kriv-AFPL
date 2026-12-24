@@ -50,7 +50,7 @@ For docs or benchmark work, name the reader, the files to add or change, and the
 
 ## 3. Implement
 
-For a v1 language feature, do not run the v0 steps below: v0 stays frozen, and the v0 spec, catalog, fixtures, and tests must not change. Work only in the v1 files named in the locked [v1 file layout](../progress/patch-plan.md#v1-file-layout-locked), use the v1 generator and the v1 verifier, and follow checklist F in [checklists.md](checklists.md#f-v1-language-feature). The v1 feature checks live in the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change).
+For a v1 language feature, do not run the v0 steps below: v0 stays frozen, and the v0 spec, catalog, fixtures, and tests must not change. Work only in the v1 files named in the locked [v1 file layout](../progress/v1-scope.md#v1-file-layout-locked), use the v1 generator and the v1 verifier, and follow checklist F in [checklists.md](checklists.md#f-v1-language-feature). The v1 feature checks live in the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change).
 
 For v0 changes, use this order so generated files and counts stay correct:
 
