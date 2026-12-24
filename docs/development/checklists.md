@@ -21,7 +21,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 - [ ] Add positive and negative tests in `kriv/compiler/tests/m4.rs`.
 - [ ] Regenerate the generated files as in [Counts and generated files](#counts-and-generated-files); no test count edits are needed.
 - [ ] Run the checks in [When to run which check](#when-to-run-which-check).
-- [ ] Run the dev set at the fixed setting, repeat the run, and apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
+- [ ] Run the dev set at the fixed setting for the runs the keep rule needs, and apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 - [ ] Record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md).
 
 ## B. No-fix diagnostic (`state: no-fix`)
@@ -34,7 +34,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 - [ ] Add no repair fixture; fixtures are only for `fix` classes.
 - [ ] Regenerate the generated files as in [Counts and generated files](#counts-and-generated-files); no test count edits are needed.
 - [ ] Run the checks in [When to run which check](#when-to-run-which-check).
-- [ ] Run the dev set at the fixed setting. Compare the target cascade, clearing after one edit, new failures, and net result.
+- [ ] Run the dev set at the fixed setting for the runs the keep rule needs. Compare the target cascade, clearing after one edit, new failures, and net result, and apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 - [ ] Record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md). Do not run held-out or held-out v2 for a diagnostic alone.
 
 ## C. Docs-only change

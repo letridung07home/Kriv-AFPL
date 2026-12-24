@@ -23,7 +23,7 @@ Classify the change before you edit files:
 | Change | What it gives the agent | Fixture | Gate |
 | --- | --- | --- | --- |
 | Safe fix (`state: fix`) | One exact patch on the error | At least one repair fixture | Dev keep rule, then held-out v2 after dev improves |
-| No-fix diagnostic (`state: no-fix`) | A clear error and recovery, with no patch | None | Target cascade and net dev result; fix keep rule does not apply |
+| No-fix diagnostic (`state: no-fix`) | A clear error and recovery, with no patch | None | Target cascade, net dev result, and the M6 keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates); fix keep rule does not apply |
 | Docs or progress update | Clearer plan, state, or results | None | Spec checks and diff review |
 | Benchmark harness or task change | A better measurement | None | Harness tests, task validation, and a fresh baseline if results change |
 
@@ -82,7 +82,7 @@ Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project
 
 If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
 
-The M6 keep rule needs two independent dev runs at the fixed setting: repeat the run with a new report name, work directory, and run ID before keeping a change ([patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates)).
+The M6 keep rule needs more than one dev run at the fixed setting: repeat the run with a new report name, work directory, and run ID, and apply the run plan and bars in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 
 Compare each new report with the current baseline before deciding:
 
@@ -100,7 +100,7 @@ Compare each new report with the current baseline before deciding:
 | No-fix diagnostic | The error is clear, recovery stops the target cascade, and the error clears after one edit in the tasks that hit it. Record the net dev result and every caveat. | Fix the scope or recovery. If the net result is worse, do not keep it. |
 | Held-out v2 check | Run held-out v2 once per language after dev improves to confirm the gain. The older held-out set stays as history. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class if the gain does not hold. |
 
-A diagnostic is not a fix class, so the fix keep rule does not apply. Do not run held-out or held-out v2 for a diagnostic alone; confirm on held-out v2 only through the stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
+A diagnostic is not a fix class, so the fix keep rule does not apply. The diagnostic gate above still applies, and the M6 keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates) applies when the active plan says to keep a compiler change. Do not run held-out or held-out v2 for a diagnostic alone; confirm on held-out v2 only through the stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 
 After the decision, update the records:
 

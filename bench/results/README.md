@@ -1,6 +1,6 @@
 # Benchmark reports
 
-This folder holds fourteen kept report pairs, grouped by the stage and phase that produced them. Each pair is a readable report (`<name>.md`) and a JSON file (`<name>.json`) with the same summary plus per-task check logs and final solutions. Report file names do not change; the folder says when the run belongs.
+This folder holds eighteen kept report pairs, grouped by the stage and phase that produced them. Each pair is a readable report (`<name>.md`) and a JSON file (`<name>.json`) with the same summary plus per-task check logs and final solutions. Report file names do not change; the folder says when the run belongs.
 
 ## Folder layout
 
@@ -9,15 +9,16 @@ This folder holds fourteen kept report pairs, grouped by the stage and phase tha
 | `m5/` | M5 (2026-12-22) | Five reports: the TypeScript and Kriv dev baselines, the Kriv no-fix comparison, and the TypeScript and Kriv held-out runs. |
 | `post-m5/` | After M5 close and before the M6 plan | Two dev runs: the kept `while` diagnostic and the rejected error-detail run. |
 | `m6/phase0/` | M6 Phase 0 (2026-12-23) | Seven reports: three `hy4-flash` dev repeats per language and the TypeScript held-out v2 ceiling check. |
+| `m6/phase1/` | M6 Phase 1 (2026-12-23) | Four reports: two dev runs of the rejected arrow/`as` diagnostic and two dev runs of the rejected statement `match` arm diagnostic. |
 
-Put each new report pair in the folder for its stage and phase, for example `--out results/m6/phase1/<name>` from `bench/`. A stage without phases uses its own folder, like `m5/`; runs between stages use `post-<stage>/`, like `post-m5/`; later M6 phases use `m6/phase1/`, `m6/phase2/`, and `m6/phase3/`. Raw work directories stay in `runs/<name>` (ignored by git). Naming rules are in [templates.md](../../docs/development/templates.md#benchmark-naming).
+Put each new report pair in the folder for its stage and phase, for example `--out results/m6/phase1/<name>` from `bench/`. A stage without phases uses its own folder, like `m5/`; runs between stages use `post-<stage>/`, like `post-m5/`; later M6 phases use `m6/phase2/` and `m6/phase3/` (Phase 1 is in `m6/phase1/`). Raw work directories stay in `runs/<name>` (ignored by git). Naming rules are in [templates.md](../../docs/development/templates.md#benchmark-naming).
 
 ## Conventions
 
 - Terms are defined in [GLOSSARY.md](../../GLOSSARY.md).
 - All kept runs use the project hosted endpoint, `hy4-flash`, thinking off (`KRIV_BENCH_REASONING_EFFORT=none`), concurrency 4, a fresh chat per task, and 4 fix rounds. The driver allows only that model and thinking setting, so reports from other models are not kept.
-- The M6 Phase 0 Kriv repeat reports, the revised held-out Kriv run, the `while` diagnostic run, and the error-detail run use the 54-signature Kriv reference (with `fake.missing_file`). The three M5 dev-set Kriv reports use the earlier 53-signature reference. TypeScript reports use `bench/reference/typescript.md`.
-- All manifests record `reasoningEffort` and `concurrency`, and the report headers show them. All seven M6 Phase 0 manifests, the two held-out reports, and the `while` and error-detail manifests record `noFix: false` (`Fix patches | offered`); the no-fix report records `noFix: true` (`Fix patches | removed (no-fix run)`). The two earliest dev reports (TypeScript and Kriv) predate the `noFix` field and that row.
+- The M6 Phase 0 and Phase 1 Kriv reports, the revised held-out Kriv run, the `while` diagnostic run, and the error-detail run use the 54-signature Kriv reference (with `fake.missing_file`). The three M5 dev-set Kriv reports use the earlier 53-signature reference. TypeScript reports use `bench/reference/typescript.md`.
+- All manifests record `reasoningEffort` and `concurrency`, and the report headers show them. All seven M6 Phase 0 manifests, the four M6 Phase 1 manifests, the two held-out reports, and the `while` and error-detail manifests record `noFix: false` (`Fix patches | offered`); the no-fix report records `noFix: true` (`Fix patches | removed (no-fix run)`). The two earliest dev reports (TypeScript and Kriv) predate the `noFix` field and that row.
 - Dev run numbers and analysis are in [docs/progress/dev-results.md](../../docs/progress/dev-results.md). The full M5 comparison is in [docs/m5-report.md](../../docs/m5-report.md).
 - To reproduce a report, use the run command in [docs/development/workflow.md](../../docs/development/workflow.md#4-run-and-judge-the-dev-set) with the report's path under `results/` for `--out` (for example, `--out results/m6/phase0/repeat1-kriv-hy4-flash-nothinking`) and the report name for `--work-dir` (`runs/<name>`). The report `meta` block and its Run table record `runId`, `suite`, `language`, `model`, `reasoningEffort`, `concurrency`, `noFix` (newer runs), and `maxFixRounds`.
 
@@ -41,6 +42,10 @@ One-try is the main number. Full metrics, class costs, and analysis are in [docs
 | [repeat2-typescript-hy4-flash-nothinking](m6/phase0/repeat2-typescript-hy4-flash-nothinking.md) | M6 Phase 0 | dev | M6 Phase 0 TypeScript dev repeat 2. | 88.0% (22/25) | Repeat baseline. | [M6 Phase 0 repeat baseline](../../docs/progress/dev-results.md#m6-phase-0-repeat-baseline-2026-12-23) |
 | [repeat3-typescript-hy4-flash-nothinking](m6/phase0/repeat3-typescript-hy4-flash-nothinking.md) | M6 Phase 0 | dev | M6 Phase 0 TypeScript dev repeat 3. | 88.0% (22/25) | Repeat baseline. | [M6 Phase 0 repeat baseline](../../docs/progress/dev-results.md#m6-phase-0-repeat-baseline-2026-12-23) |
 | [typescript-heldout-v2-hy4-flash-nothinking](m6/phase0/typescript-heldout-v2-hy4-flash-nothinking.md) | M6 Phase 0 | held-out v2 | M6 Phase 0 TypeScript ceiling check on the 12 held-out v2 tasks. | 91.7% (11/12) | TypeScript below both ceilings; suite locked. | [Held-out v2](../../docs/progress/dev-results.md#held-out-v2) |
+| [arrow-as-hy4-flash-nothinking](m6/phase1/arrow-as-hy4-flash-nothinking.md) | M6 Phase 1 | dev | M6 Phase 1 experiment 1 run 1: `KRV-E346` arrow functions and `KRV-E347` `as` casts, `no-fix`; codes retired after the reject. | 64.0% (16/25) | Rejected. | [M6 Phase 1 diagnostic experiments](../../docs/progress/dev-results.md#m6-phase-1-diagnostic-experiments-2026-12-23) |
+| [arrow-as-repeat2-hy4-flash-nothinking](m6/phase1/arrow-as-repeat2-hy4-flash-nothinking.md) | M6 Phase 1 | dev | M6 Phase 1 experiment 1 repeat 2: `KRV-E346` arrow functions and `KRV-E347` `as` casts, `no-fix`; codes retired after the reject. | 64.0% (16/25) | Rejected. | [M6 Phase 1 diagnostic experiments](../../docs/progress/dev-results.md#m6-phase-1-diagnostic-experiments-2026-12-23) |
+| [match-arms-hy4-flash-nothinking](m6/phase1/match-arms-hy4-flash-nothinking.md) | M6 Phase 1 | dev | M6 Phase 1 experiment 2 run 1: `KRV-E348` statement `match` arm blocks, `no-fix`; code retired after the reject. | 68.0% (17/25) | Rejected. | [M6 Phase 1 diagnostic experiments](../../docs/progress/dev-results.md#m6-phase-1-diagnostic-experiments-2026-12-23) |
+| [match-arms-repeat2-hy4-flash-nothinking](m6/phase1/match-arms-repeat2-hy4-flash-nothinking.md) | M6 Phase 1 | dev | M6 Phase 1 experiment 2 repeat 2: `KRV-E348` statement `match` arm blocks, `no-fix`; code retired after the reject. | 60.0% (15/25) | Rejected. | [M6 Phase 1 diagnostic experiments](../../docs/progress/dev-results.md#m6-phase-1-diagnostic-experiments-2026-12-23) |
 
 Older reports were removed on 2026-12-22: the default-thinking M5 pair, the exploratory `hy4-flash` TypeScript runs, the two subagent history runs, and the M1 TypeScript baseline (`baseline-typescript-fresh`, `nvidia/nemotron-3.5-lightning:free`). They stay in git history.
 
