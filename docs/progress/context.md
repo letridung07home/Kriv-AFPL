@@ -64,7 +64,7 @@ node cli.ts validate --suite heldout --lang kriv
 node cli.ts validate --suite heldout-v2 --lang kriv
 ```
 
-`collect` and `run` write a small summary `<name>.json` in git and a full `<name>.full.json` (gitignored). Publish the full file to the `bench-runs` GitHub release from `bench/` (needs `GITHUB_TOKEN` or `GH_TOKEN` with release write access):
+`collect` and `run` write a small summary `<name>.json` in git and a full `<name>.full.json` (gitignored). When `GITHUB_TOKEN` or `GH_TOKEN` is set with release write access, they upload the full file to the `bench-runs` GitHub release automatically before writing the summary. Publish a full file by hand after a token-less run from `bench/`:
 
 ```bash
 node cli.ts publish-full results/<stage-folder>/<name>.full.json

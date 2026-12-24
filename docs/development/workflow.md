@@ -53,13 +53,13 @@ KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   --title "<title>" --note "<scope and decision rule>"
 ```
 
-The harness runs v0 Kriv only. A v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). The report entry in its stage/phase folder under `bench/results/` is `<name>.md` plus the small summary `<name>.json`; `collect` and `run` also write the full `<name>.full.json` (gitignored), which goes to the `bench-runs` GitHub release. Publish it after the run (needs `GITHUB_TOKEN` or `GH_TOKEN` with release write access):
+The harness runs v0 Kriv only. A v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). The report entry in its stage/phase folder under `bench/results/` is `<name>.md` plus the small summary `<name>.json`; `collect` and `run` also write the full `<name>.full.json` (gitignored), which goes to the `bench-runs` GitHub release. When `GITHUB_TOKEN` or `GH_TOKEN` is set with release write access, `collect` and `run` upload the full file automatically before they write the summary. Without a token, publish it later from `bench/`:
 
 ```bash
-cd bench && node cli.ts publish-full results/<stage-folder>/<name>.full.json
+node cli.ts publish-full results/<stage-folder>/<name>.full.json
 ```
 
-If the token is not set, keep the summary and `.md` and give the publish command. Folders and naming: [results/README.md](../../bench/results/README.md#folder-layout), [templates.md](templates.md#benchmark-naming).
+If the upload fails, the command stops without writing the summary; the full file and `.md` stay locally. Fix the token or network and run the same command again. If the token is not set, keep the summary and `.md` and give the publish command. Folders and naming: [results/README.md](../../bench/results/README.md#folder-layout), [templates.md](templates.md#benchmark-naming).
 
 If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
 
@@ -151,7 +151,7 @@ Use the checklist for your change. Each ends with the checks and records require
 
 - [ ] Follow [step 4](#4-run-and-judge-the-dev-set) for the build, fixed setting, verify check, report name, and comparison.
 - [ ] Check the run manifest records the model, reasoning effort, concurrency, no-fix mode, and fix-round limit; keep raw data in `bench/runs/`.
-- [ ] Add the report entry to its stage/phase folder under `bench/results/`: `<name>.md` and the small summary `<name>.json` in git, and the full `<name>.full.json` (gitignored) published to the `bench-runs` GitHub release with `node cli.ts publish-full` so `fullReport.url` resolves (see [Benchmark naming](templates.md#benchmark-naming), [Folder layout](../../bench/results/README.md#folder-layout), and [Full reports outside git](../../bench/results/README.md#full-reports-outside-git)). Pull every number from the summary JSON; do not edit report files by hand. Note the reference version, first-draft variance, new failures, and recovered tasks.
+- [ ] Add the report entry to its stage/phase folder under `bench/results/`: `<name>.md` and the small summary `<name>.json` in git, and the full `<name>.full.json` (gitignored) uploaded to the `bench-runs` GitHub release (automatically by `collect`/`run` when `GITHUB_TOKEN` or `GH_TOKEN` is set, or later with `node cli.ts publish-full`) so `fullReport.url` resolves (see [Benchmark naming](templates.md#benchmark-naming), [Folder layout](../../bench/results/README.md#folder-layout), and [Full reports outside git](../../bench/results/README.md#full-reports-outside-git)). Pull every number from the summary JSON; do not edit report files by hand. Note the reference version, first-draft variance, new failures, and recovered tasks.
 - [ ] Update the records listed in [step 4](#4-run-and-judge-the-dev-set); run `git diff --check` and check that `bench/runs/` and any `.full.json` are not staged.
 
 ### E. Archive an old plan

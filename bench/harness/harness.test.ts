@@ -29,7 +29,8 @@ import {
   type TaskReport,
 } from "./metrics.ts";
 import { buildReportFiles, DEFAULT_RELEASE_TAG, sha256Hex } from "./report.ts";
-import { publishFullFiles } from "./publish.ts";
+import { githubToken, publishFullFiles } from "./publish.ts";
+import { writeReport } from "./collect.ts";
 import {
   assertFixedSetting,
   loadOpenAiConfig,
@@ -875,6 +876,99 @@ test("publishFullFiles creates the release, uploads, skips matching files, and r
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("writeReport uploads the full report before writing the summary when a token is set", async () => {
+  const full: BenchSummary = {
+    meta: {
+      title: "t",
+      runId: "r",
+      suite: "dev",
+      agent: "a",
+      maxFixRounds: 4,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      collectedAt: "2026-01-01T00:00:01.000Z",
+      notes: [],
+    },
+    metrics: computeMetrics([makeTaskReport("a", {})]),
+    tasks: [makeTaskReport("a", {})],
+  };
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "kriv-write-report-test-"));
+  const json = (body: unknown, status: number) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  try {
+    const uploads: string[] = [];
+    const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (method === "GET" && url.endsWith("/releases/tags/bench-runs")) {
+        return json(
+          {
+            upload_url: "https://uploads.github.com/repos/x/y/releases/1/assets{?name,label}",
+            assets: [],
+          },
+          200,
+        );
+      }
+      if (method === "POST" && url.startsWith("https://uploads.github.com/")) {
+        uploads.push(url);
+        const body = Buffer.from(init?.body as Uint8Array);
+        return json(
+          {
+            id: 1,
+            name: "demo.full.json",
+            digest: `sha256:${sha256Hex(body)}`,
+            browser_download_url:
+              "https://github.com/letridung07home/Kriv-AFPL/releases/download/bench-runs/demo.full.json",
+          },
+          201,
+        );
+      }
+      throw new Error(`unexpected fetch: ${method} ${url}`);
+    }) as typeof fetch;
+
+    const online = path.join(tmp, "online", "demo");
+    await writeReport(full, online, { token: "t", fetchImpl: fakeFetch });
+    assert.equal(uploads.length, 1);
+    assert.ok(uploads[0].endsWith("?name=demo.full.json"));
+    const summary = JSON.parse(readFileSync(`${online}.json`, "utf8")) as {
+      fullReport: { url: string; sha256: string };
+    };
+    assert.equal(
+      summary.fullReport.url,
+      "https://github.com/letridung07home/Kriv-AFPL/releases/download/bench-runs/demo.full.json",
+    );
+    assert.equal(summary.fullReport.sha256, sha256Hex(readFileSync(`${online}.full.json`)));
+    assert.ok(existsSync(`${online}.md`));
+
+    const noNetwork = (async () => {
+      throw new Error("network should not be called without a token");
+    }) as typeof fetch;
+    const offline = path.join(tmp, "offline", "demo");
+    await writeReport(full, offline, { fetchImpl: noNetwork });
+    assert.ok(existsSync(`${offline}.json`));
+    assert.ok(existsSync(`${offline}.full.json`));
+    assert.ok(existsSync(`${offline}.md`));
+
+    const failingFetch = (async () =>
+      new Response("server error", { status: 500, statusText: "Internal Server Error" })) as typeof fetch;
+    const failedPrefix = path.join(tmp, "failed", "demo");
+    await assert.rejects(
+      writeReport(full, failedPrefix, { token: "t", fetchImpl: failingFetch }),
+      /Cannot read release bench-runs/,
+    );
+    assert.ok(existsSync(`${failedPrefix}.full.json`));
+    assert.ok(existsSync(`${failedPrefix}.md`));
+    assert.equal(existsSync(`${failedPrefix}.json`), false);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("githubToken reads GITHUB_TOKEN, then GH_TOKEN, and ignores blanks", () => {
+  assert.equal(githubToken({ GITHUB_TOKEN: " ght ", GH_TOKEN: "gh" }), "ght");
+  assert.equal(githubToken({ GITHUB_TOKEN: "  ", GH_TOKEN: " gh " }), "gh");
+  assert.equal(githubToken({}), undefined);
 });
 
 function listResultJsonFiles(dir: string): string[] {

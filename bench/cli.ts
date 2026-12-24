@@ -4,7 +4,7 @@ import { DEFAULT_MAX_FIX_ROUNDS, listSuites, loadSuite, parseLanguage, selectTas
 import { prepareWorkspace } from "./harness/workspace.ts";
 import { validateTasks } from "./harness/validate.ts";
 import { collectRun, readManifest } from "./harness/collect.ts";
-import { publishFullFiles } from "./harness/publish.ts";
+import { githubToken, publishFullFiles } from "./harness/publish.ts";
 import { renderMarkdown, type BenchSummary, type ReportSummary } from "./harness/metrics.ts";
 import { defaultRunDir, runOpenAiSuite } from "./harness/agent-openai.ts";
 import type { Language, Manifest, ManifestTask } from "./harness/types.ts";
@@ -83,9 +83,9 @@ Commands:
 
 --out for run and collect uses the folder for the report's stage and phase under results/
 (for example results/m6/phase1/<name>). run and collect write the small summary <name>.json
-(tracked in git) and the full <name>.full.json (gitignored; publish-full uploads it to the
-bench-runs GitHub release). publish-full needs GITHUB_TOKEN or GH_TOKEN with permission to
-write releases.
+(tracked in git) and the full <name>.full.json (gitignored). When GITHUB_TOKEN or GH_TOKEN is
+set, they upload the full file to the bench-runs GitHub release automatically before writing
+the summary. publish-full uploads a full file by hand and needs the same token.
 `);
 }
 
@@ -247,7 +247,7 @@ async function cmdReport(args: ParsedArgs): Promise<number> {
 }
 
 async function cmdPublishFull(args: ParsedArgs): Promise<number> {
-  const token = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim();
+  const token = githubToken();
   if (!token) {
     throw new Error(
       "publish-full needs GITHUB_TOKEN or GH_TOKEN with permission to write releases",

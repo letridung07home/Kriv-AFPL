@@ -12,6 +12,7 @@ import {
   type TaskReport,
 } from "./metrics.ts";
 import { buildReportFiles } from "./report.ts";
+import { githubToken, publishFullFiles, type FetchLike } from "./publish.ts";
 
 export interface CollectOptions {
   title?: string;
@@ -91,6 +92,38 @@ export async function collectTaskReport(
   };
 }
 
+// Write the full report and the .md first. When a GitHub token is given, upload
+// the full report to the bench-runs release before writing the summary JSON, so
+// the summary's fullReport.url points at an uploaded asset.
+export async function writeReport(
+  summary: BenchSummary,
+  outPrefix: string,
+  options: { token?: string; fetchImpl?: FetchLike } = {},
+): Promise<void> {
+  mkdirSync(path.dirname(outPrefix), { recursive: true });
+  const files = buildReportFiles(summary, outPrefix);
+  const fullPath = `${outPrefix}.full.json`;
+  const summaryPath = `${outPrefix}.json`;
+  const mdPath = `${outPrefix}.md`;
+  writeFileSync(fullPath, files.fullJson, "utf8");
+  writeFileSync(mdPath, renderMarkdown(summary), "utf8");
+  if (options.token) {
+    const [published] = await publishFullFiles({
+      files: [fullPath],
+      token: options.token,
+      fetchImpl: options.fetchImpl,
+    });
+    console.log(`[collect] ${published.status} ${published.asset} -> ${published.url}`);
+  }
+  writeFileSync(summaryPath, files.summaryJson, "utf8");
+  const hint = options.token
+    ? ""
+    : "; run publish-full for the full file (or set GITHUB_TOKEN or GH_TOKEN to upload automatically)";
+  console.log(
+    `[collect] wrote ${summaryPath} (summary), ${fullPath} (full), and ${mdPath}${hint}`,
+  );
+}
+
 export async function collectRun(
   workDir: string,
   outPrefix: string,
@@ -139,14 +172,7 @@ export async function collectRun(
     tasks,
   };
   if (options.write !== false) {
-    mkdirSync(path.dirname(outPrefix), { recursive: true });
-    const files = buildReportFiles(summary, outPrefix);
-    writeFileSync(`${outPrefix}.full.json`, files.fullJson, "utf8");
-    writeFileSync(`${outPrefix}.json`, files.summaryJson, "utf8");
-    writeFileSync(`${outPrefix}.md`, renderMarkdown(summary), "utf8");
-    console.log(
-      `[collect] wrote ${outPrefix}.json (summary), ${outPrefix}.full.json (full), and ${outPrefix}.md; run publish-full for the full file`,
-    );
+    await writeReport(summary, outPrefix, { token: githubToken() });
   }
   return summary;
 }
