@@ -1,6 +1,6 @@
 # M2 decisions (walking skeleton)
 
-*Historical record. Current state and numbers: [docs/progress/README.md](progress/README.md) and [context.md](progress/context.md).*
+*Historical record. Current state and numbers: [docs/progress/README.md](../progress/README.md) and [context.md](../progress/context.md).*
 
 Status: M2 complete (2026-12-22). Scope: the pure language. World calls (`console`, `fs`, `http`, `net`, `random`, `time`, `fake`) type-check, but `kriv build`, `kriv run` and `kriv test` stop with a driver error that names the call and M3. The fake and real providers arrive in M3.
 

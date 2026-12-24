@@ -11,7 +11,7 @@ Source: `bench/results/m5/baseline-typescript-hy4-flash-nothinking.json` (hosted
 
 - **The main cost is semantic (`test:assertion`, 7.0 of 8 fix rounds = 87.5%, in 4 of 25 tasks).** The v0 answer is not a patch: it is structured test feedback (expected, actual, first difference path), exhaustive matches, and deterministic stdlib behavior (insertion-ordered maps, fixed RNG, fake clock).
 - **The one compile class in this run is an argument-count mismatch (`TS2554`, 1.0 round).** Kriv reports it as `KRV-E322` with no fix; the message gives the function, the needed count and the found count.
-- **Design coverage beyond this run.** Three TypeScript classes cannot occur in Kriv by design: missing `export` (`TS2459`), `const` reassignment (`TS2588`), and block redeclaration (`TS2451`). New safe fixes cover habitual TypeScript errors: `.length` → `.len` (`KRV-E308`), missing import name (`KRV-E103`), `String + Int` (`KRV-E318`), and nullable condition (`KRV-E306`). See [m4-decisions.md](../../docs/m4-decisions.md) for the full mapping.
+- **Design coverage beyond this run.** Three TypeScript classes cannot occur in Kriv by design: missing `export` (`TS2459`), `const` reassignment (`TS2588`), and block redeclaration (`TS2451`). New safe fixes cover habitual TypeScript errors: `.length` → `.len` (`KRV-E308`), missing import name (`KRV-E103`), `String + Int` (`KRV-E318`), and nullable condition (`KRV-E306`). See [m4-decisions.md](../../docs/archive/m4-decisions.md) for the full mapping.
 
 ## Coverage check
 

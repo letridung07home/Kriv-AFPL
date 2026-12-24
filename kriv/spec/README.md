@@ -1,12 +1,13 @@
 # Kriv v0 spec
 
-This folder holds the frozen v0 language spec from milestone M1 of [docs/core-plan.md](../../docs/core-plan.md), plus the M4 fix coverage outputs. Decisions and rationale are in [docs/m1-decisions.md](../../docs/m1-decisions.md) and [docs/m4-decisions.md](../../docs/m4-decisions.md). Current counts are in [counts.md](counts.md).
+This folder holds the frozen v0 language spec from milestone M1 of [docs/archive/core-plan.md](../../docs/archive/core-plan.md), plus the M4 fix coverage outputs. Live rules kept outside the reference are in [semantics.md](semantics.md). Decisions and rationale are in [docs/archive/m1-decisions.md](../../docs/archive/m1-decisions.md) and [docs/archive/m4-decisions.md](../../docs/archive/m4-decisions.md). Current counts are in [counts.md](counts.md).
 
 Paths in `reference.md` that start with `spec/` are relative to the `kriv/` folder. For example, `spec/stdlib.md` is `kriv/spec/stdlib.md` from the repository root.
 
 | File | What it is |
 | --- | --- |
 | [reference.md](reference.md) | The language reference given to the agent in context. Within the token budget. |
+| [semantics.md](semantics.md) | Live v0 rules kept outside the reference: pinned grammar and semantics, CLI contract, runtime model and evaluation order, test runner, and real and fake provider edge cases. |
 | [stdlib.md](stdlib.md) | One-line stdlib signatures and rules (M2 generates this list from compiler tables; `kriv spec` prints it after the reference). |
 | [errors.md](errors.md) | The error catalog: compile errors (`KRV-Exxx`), runtime failures (`KRV-Rxxx`) and test failures (`KRV-Txxx`), each with a `fix` or `no-fix` state and a reason. M4 added `KRV-E337`..`KRV-E342`; `KRV-E344` adds the `while` no-fix diagnostic. |
 | [no-fix.md](no-fix.md) | The visible no-fix list, generated from `errors.md`: every compile class without a safe patch and its stored reason. `kriv spec` prints the same list. |

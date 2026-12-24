@@ -1,7 +1,8 @@
 # Kriv benchmark harness
 
-This folder holds the measurement kit from `docs/core-plan.md`:
+This folder holds the benchmark measurement kit:
 
+- [translation.md](translation.md): the Kriv translation rules that map the TypeScript tasks to Kriv v0 capabilities, fakes, and explicit types.
 - `harness/`: task runner, checker, cause classifier, round counter, metrics, report writer, OpenAI-compatible agent driver.
 - [reference/typescript.md](reference/typescript.md): the language reference given to the agent in context for the TypeScript baseline.
 - [reference/kriv.md](reference/kriv.md): the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline. `node kriv/spec/verify.mjs` checks that the body from `# Kriv v0 reference` equals `reference.md` plus `stdlib.md`.
@@ -30,7 +31,7 @@ tasks/<suite>/<task-id>/
     solution/src/solution.kriv   hidden Kriv reference solution; used by validate only
 ```
 
-`<suite>` is `dev`, `heldout`, or `heldout-v2`; the current task counts are in [kriv/spec/counts.md](../kriv/spec/counts.md). Each task is self-contained in one file, `src/solution.ts` (TypeScript) or `src/solution.kriv` (Kriv). In TypeScript, side effects are explicit interfaces passed as arguments: `Clock`, `Rng`, `Http`, `FileSystem`. In Kriv, the same effects use capabilities and fake providers (`needs { time }`, `fake.http`, `fake.random`, `fake.file`, `fake.missing_file`, `fs.*`), as recorded in `docs/m1-decisions.md` section 7 and each task's Kriv `spec.md`. Starter code always compiles and always fails at least one test in both languages. Select the language with `--lang typescript` (default) or `--lang kriv`.
+`<suite>` is `dev`, `heldout`, or `heldout-v2`; the current task counts are in [kriv/spec/counts.md](../kriv/spec/counts.md). Each task is self-contained in one file, `src/solution.ts` (TypeScript) or `src/solution.kriv` (Kriv). In TypeScript, side effects are explicit interfaces passed as arguments: `Clock`, `Rng`, `Http`, `FileSystem`. In Kriv, the same effects use capabilities and fake providers (`needs { time }`, `fake.http`, `fake.random`, `fake.file`, `fake.missing_file`, `fs.*`), as recorded in [translation.md](translation.md) and each task's Kriv `spec.md`. Starter code always compiles and always fails at least one test in both languages. Select the language with `--lang typescript` (default) or `--lang kriv`.
 
 ## Commands
 

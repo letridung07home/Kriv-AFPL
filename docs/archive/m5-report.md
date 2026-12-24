@@ -1,6 +1,6 @@
 # M5 final short report: the first real number
 
-*Historical M5 record. Current state and numbers: [docs/progress/README.md](progress/README.md). Target rule: [context.md](progress/context.md#rules-for-new-fixes).*
+*Historical M5 record. Current state and numbers: [docs/progress/README.md](../progress/README.md). Target rule: [context.md](../progress/context.md#rules-for-new-fixes).*
 
 Date: 2026-12-22. Status: M5 complete.
 
@@ -22,7 +22,7 @@ All five reports use the hosted `hy4-flash` model with thinking off (`KRIV_BENCH
 | Mean fix rounds | 0.32 | 1.36 | 0.12 | 0.56 |
 | Fix success rate | 50.0% (4/8) | 41.2% (14/34) | 100.0% (3/3) | 50.0% (7/14) |
 
-Reports: [dev TypeScript](../bench/results/m5/baseline-typescript-hy4-flash-nothinking.md), [dev Kriv](../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md), [dev Kriv no-fix](../bench/results/m5/baseline-kriv-hy4-flash-nothinking-nofix.md), [held-out TypeScript](../bench/results/m5/baseline-typescript-heldout-hy4-flash-nothinking.md), and [held-out Kriv](../bench/results/m5/baseline-kriv-heldout-hy4-flash-nothinking.md).
+Reports: [dev TypeScript](../../bench/results/m5/baseline-typescript-hy4-flash-nothinking.md), [dev Kriv](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md), [dev Kriv no-fix](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking-nofix.md), [held-out TypeScript](../../bench/results/m5/baseline-typescript-heldout-hy4-flash-nothinking.md), and [held-out Kriv](../../bench/results/m5/baseline-kriv-heldout-hy4-flash-nothinking.md).
 
 ## What the data says
 

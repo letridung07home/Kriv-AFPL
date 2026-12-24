@@ -1,12 +1,12 @@
 # M4 decisions (fix coverage)
 
-*Historical record. Current state and numbers: [docs/progress/README.md](progress/README.md) and [context.md](progress/context.md).*
+*Historical record. Current state and numbers: [docs/progress/README.md](../progress/README.md) and [context.md](../progress/context.md).*
 
-Status: M4 complete (2026-12-22). Scope: raise fix coverage for the error classes that cost the most rounds, give every `fix` class a repair test, make one patch span files as the spec says, and publish a short, visible list of the remaining no-fix classes with their reasons. The frozen reference ([kriv/spec/reference.md](../kriv/spec/reference.md)) did not change: 1,882 `cl100k_base` tokens.
+Status: M4 complete (2026-12-22). Scope: raise fix coverage for the error classes that cost the most rounds, give every `fix` class a repair test, make one patch span files as the spec says, and publish a short, visible list of the remaining no-fix classes with their reasons. The frozen reference ([kriv/spec/reference.md](../../kriv/spec/reference.md)) did not change: 1,882 `cl100k_base` tokens.
 
 ## Error classes from M0 and real runs
 
-The M0 error table in [kriv/spec/m0-errors.md](../kriv/spec/m0-errors.md) now tracks the kept TypeScript baseline (`bench/results/m5/baseline-typescript-hy4-flash-nothinking.json`: `test:assertion` 7.0 and `TS2554` 1.0). M1 was frozen against an earlier M0 run that exposed more classes; those reports were removed from `bench/results/` on 2026-12-22 and stay in git history. An earlier exploratory TypeScript run (also removed on 2026-12-22; it stays in git history) adds two more TypeScript-only classes:
+The M0 error table in [kriv/spec/m0-errors.md](../../kriv/spec/m0-errors.md) now tracks the kept TypeScript baseline (`bench/results/m5/baseline-typescript-hy4-flash-nothinking.json`: `test:assertion` 7.0 and `TS2554` 1.0). M1 was frozen against an earlier M0 run that exposed more classes; those reports were removed from `bench/results/` on 2026-12-22 and stay in git history. An earlier exploratory TypeScript run (also removed on 2026-12-22; it stays in git history) adds two more TypeScript-only classes:
 
 | Real-run class | Runs | Kriv treatment | State |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ At M4, Kriv bench task files did not exist yet (M2/M3 debt), so there was no Kri
 
 ## New safe fixes (M4)
 
-Six new fix classes cover habitual errors from the TypeScript baseline and common Kriv drafts. Each patch is exact: it removes the error and adds no new error. Repair fixtures confirm a clean check after the patch. Each class has at least one fixture in [kriv/spec/repairs/](../kriv/spec/repairs/README.md).
+Six new fix classes cover habitual errors from the TypeScript baseline and common Kriv drafts. Each patch is exact: it removes the error and adds no new error. Repair fixtures confirm a clean check after the patch. Each class has at least one fixture in [kriv/spec/repairs/](../../kriv/spec/repairs/README.md).
 
 | Code | What it fixes | Patch | Why safe |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ The M1 rule for `KRV-E204` says one patch adds `needs { cap }` on every function
 
 ## Visible no-fix list
 
-- [kriv/spec/no-fix.md](../kriv/spec/no-fix.md) is generated from `errors.md` by `kriv/compiler/tools/gen_tables.mjs`: 56 rows, each with the code, the message template and the stored reason. `node kriv/spec/verify.mjs` fails if it drifts from the catalog.
+- [kriv/spec/no-fix.md](../../kriv/spec/no-fix.md) is generated from `errors.md` by `kriv/compiler/tools/gen_tables.mjs`: 56 rows, each with the code, the message template and the stored reason. `node kriv/spec/verify.mjs` fails if it drifts from the catalog.
 - `kriv spec` now prints a `# No-fix compile codes (generated from compiler tables)` section with the same 56 codes and reasons, after the catalog list.
 - The remaining high-cost classes are all no-fix on purpose, roughly in expected cost order: `KRV-E324` and `KRV-E323` (nullable and mismatched values), `KRV-E301`, `KRV-E302` and `KRV-E325` (wrong value type), `KRV-E106` (import cycle), `KRV-E320` (index must be Int), `KRV-E101` and `KRV-E105` (unknown name), `KRV-E317` and `KRV-E319` (operator or comparison operand), `KRV-E307`, `KRV-E309`, `KRV-E312` and `KRV-E313` (members, fields, variants, match arms), `KRV-E305` (condition must be Bool), and test feedback `KRV-T001` plus runtime failures. None has a single exact, safe patch: each needs the author to choose a value, a branch, or a check. Guessing would break the "no guess" rule (plan decision 4). M4 keeps them visible with reasons instead of hiding them.
 - Test failures (`KRV-Txxx`) and runtime failures (`KRV-Rxxx`) carry no patch: they are feedback, and a wrong value or environment state needs a semantic edit.

@@ -11,7 +11,7 @@
 | Kriv no-fix comparison | 2026-12-22 | 56.0% (14/25) | 88.0% (22/25) | 32.0% (8/25) | 1.60 | 40 | 45.0% (18/40) | [baseline-kriv-hy4-flash-nothinking-nofix.md](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking-nofix.md) |
 
 - Kriv failed two tasks at the limit with fix patches: `http-create-order` and `json-patch-apply`. With no-fix, it failed `http-create-order`, `mini-interpreter`, and `poker-eval`. TypeScript failed `json-patch-apply`.
-- The no-fix comparison keeps one-try at 56.0% and lowers final pass by one task (92.0% to 88.0%). First-draft passes differ (10/25 vs 8/25), so run variance is as large as the gap. Full analysis: [m5-decisions.md](../m5-decisions.md).
+- The no-fix comparison keeps one-try at 56.0% and lowers final pass by one task (92.0% to 88.0%). First-draft passes differ (10/25 vs 8/25), so run variance is as large as the gap. Full analysis: [m5-decisions.md](m5-decisions.md).
 
 ## Round causes
 
@@ -33,7 +33,7 @@
 | `KRV-E313` | compile-error-no-fix | 2.5 | 0 | 10 | 6 |
 | `KRV-E324` | compile-error-no-fix | 2.0 | 2 | 7 | 2 |
 
-The full class list and method notes are in [m5-decisions.md](../m5-decisions.md) and the [Kriv baseline report](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md).
+The full class list and method notes are in [m5-decisions.md](m5-decisions.md) and the [Kriv baseline report](../../bench/results/m5/baseline-kriv-hy4-flash-nothinking.md).
 
 ## Fix experiments
 

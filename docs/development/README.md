@@ -37,7 +37,7 @@ Each fact has one owner. Link to the owner instead of copying it.
 | Current state and next step | [docs/progress/README.md](../progress/README.md) |
 | Active plan and experiment history | [docs/progress/patch-plan.md](../progress/patch-plan.md), [docs/progress/dev-results.md](../progress/dev-results.md) |
 | Goal, settings, rules, commands, file map | [docs/progress/context.md](../progress/context.md) |
-| Stage plan, decisions, and M5 report | [docs/plan-visual.md](../plan-visual.md), [docs/core-plan.md](../core-plan.md), [docs/m5-report.md](../m5-report.md), and the M1-M5 decision records |
+| Archived stage records | [docs/archive/README.md](../archive/README.md): M1-M5 decisions and report, core plan, and visual stage plan |
 | Archived plans | [docs/archive/plans/README.md](../archive/plans/README.md): finished, replaced, or rejected plans and their index |
 | Spec, catalog, counts, fixtures, and spec checks | [kriv/spec/README.md](../../kriv/spec/README.md), [counts.md](../../kriv/spec/counts.md), [repairs/README.md](../../kriv/spec/repairs/README.md) |
 | Benchmark harness, task format, and reports | [bench/README.md](../../bench/README.md), [bench/results/README.md](../../bench/results/README.md) |
