@@ -17,7 +17,7 @@ Record results with [templates.md](templates.md). Each checklist in [File checkl
 
 ## 1. Pick one target
 
-Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs it names. Open [patch-plan.md](../progress/patch-plan.md) before any fix or diagnostic work. Check the branch and working tree (`git branch --show-current`, `git status --short`).
+Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs it names. Open [patch-plan.md](../progress/patch-plan.md) before any fix or diagnostic work. If the task changes frozen v0 (an existing v0 code, message, spec row, or test), check the active plan first: no new v0 work goes in unless the plan allows it. Check the branch and working tree (`git branch --show-current`, `git status --short`).
 
 Use the target rule in [Project context](../progress/context.md#rules-for-new-fixes). Reassess a low-cost class before spending work on it. Stop work on a class when it no longer appears at the top of round cost.
 
@@ -34,24 +34,7 @@ Classify the change before you edit files:
 
 ## 2. Scope the change
 
-Write the scope before code so the patch stays small.
-
-For a safe fix:
-
-- Name the exact code, message, place, `found`, `needed`, and edit.
-- List the cases in scope and the cases that stay `no-fix`.
-- Pick the next fixture number and the positive and negative tests.
-- Record the plan in [patch-plan.md](../progress/patch-plan.md).
-
-For a no-fix diagnostic:
-
-- Name the exact code, message, place, `found`, `needed`, and state `no-fix`.
-- Define the recovery boundary. The parser or checker must skip the bad construct and still parse the code after it.
-- List the forms that must not cascade, such as nested blocks, wrapped lines, or top-level use.
-- Add a test that checks the exact error set, not only the new error.
-- Record the plan in [patch-plan.md](../progress/patch-plan.md).
-
-For docs or benchmark work, name the reader, the files to add or change, and the links to update. Do not change language behavior in a docs PR.
+Write the scope before code so the patch stays small. For a safe fix, name the exact code, message, place, `found`, `needed`, and edit; list the cases in scope and the cases that stay `no-fix`; pick the next fixture number and the positive and negative tests. For a no-fix diagnostic, name the same data and state `no-fix`; define the recovery boundary so the parser or checker skips the bad construct and still parses the code after it; list the forms that must not cascade, such as nested blocks, wrapped lines, or top-level use; add a test that checks the exact error set, not only the new error. For both, record the plan in [patch-plan.md](../progress/patch-plan.md). For docs or benchmark work, name the reader, the files to add or change, and the links to update. Do not change language behavior in a docs PR.
 
 ## 3. Implement
 
@@ -174,19 +157,14 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 
 ### A. Safe fix class (`state: fix`)
 
-- [ ] The patch is exact and deterministic: it needs no author value, branch, or name choice.
-- [ ] The scope is narrow. Other cases stay in the broad class as `no-fix`.
-- [ ] Add the row to [errors.md](../../kriv/spec/errors.md) and run `node kriv/compiler/tools/gen_tables.mjs`.
-- [ ] Add at least one repair fixture `kriv/spec/repairs/NN-name/` with `broken/`, `fixed/`, and `error.json`. `error.json` has one error and one patch that gives a clean check; applying the edits to `broken/` gives `fixed/` exactly.
-- [ ] Update [repairs/README.md](../../kriv/spec/repairs/README.md).
-- [ ] Add positive and negative tests in `kriv/compiler/tests/m4.rs`.
-- [ ] Regenerate the generated files as in [Counts and generated files](#counts-and-generated-files); no test count edits are needed.
+- [ ] The patch is exact and deterministic (no author value, branch, or name choice) and the scope is narrow; other cases stay in the broad class as `no-fix`.
+- [ ] Follow [step 3](#3-implement) for the spec row, generator run, at least one repair fixture `kriv/spec/repairs/NN-name/` with `broken/`, `fixed/`, and `error.json` (`error.json` has one error and one patch that gives a clean check; applying the edits to `broken/` gives `fixed/` exactly), [repairs/README.md](../../kriv/spec/repairs/README.md), and positive and negative tests in `kriv/compiler/tests/m4.rs`. No test count edits are needed.
 - [ ] Run the checks in [When to run which check](#when-to-run-which-check).
-- [ ] Run the dev set at the fixed setting for the runs the keep rule needs, and apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
-- [ ] Record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md).
+- [ ] Run the dev set at the fixed setting for the runs the keep rule needs, apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates), and record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md).
 
 ### B. No-fix diagnostic (`state: no-fix`)
 
+- [ ] If the change touches frozen v0 (an existing v0 code or message, spec row, or test), check the active plan in [patch-plan.md](../progress/patch-plan.md) first and stop for a decision: no new v0 diagnostics go in unless the plan allows them.
 - [ ] The message, place, `found`, `needed`, and state are exact.
 - [ ] Add the row and stored reason to [errors.md](../../kriv/spec/errors.md) and run `node kriv/compiler/tools/gen_tables.mjs`.
 - [ ] Add the compiler diagnostic and recovery. The parser or checker skips the bad construct, not the rest of the file.
@@ -211,7 +189,7 @@ Use the checklist that matches the change. Each checklist ends with the checks a
 ### D. Benchmark or report change
 
 - [ ] Build the release compiler after the last code change.
-- [ ] Use the fixed setting from [Project context](../progress/context.md#benchmark-setting): `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, concurrency 4, fresh chat, 4 fix rounds, suite `dev`. The harness stops on any other model or thinking value; the held-out v2 rules are in the same section.
+- [ ] Use the fixed setting in [Project context](../progress/context.md#benchmark-setting): `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, concurrency 4, fresh chat, 4 fix rounds, suite `dev`; the held-out v2 rules are in the same section.
 - [ ] Run `node kriv/spec/verify.mjs`; it checks that `bench/reference/kriv.md` matches the spec reference and stdlib before new runs.
 - [ ] Use a new report name, work directory, and run ID. Keep raw data in `bench/runs/`.
 - [ ] Check the run manifest records the model, reasoning effort, concurrency, no-fix mode, and fix-round limit.
@@ -231,7 +209,7 @@ Follow [docs/archive/plans/README.md](../archive/plans/README.md) for scope, cop
 
 ### F. v1 language feature
 
-- [ ] Read the v1 plan, the locked spec delta, and the locked experiment for this feature in [patch-plan.md](../progress/patch-plan.md). v0 stays frozen: do not edit v0 spec rows, reference, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept v0 reports. The v1 file layout is in [patch-plan.md](../progress/v1-scope.md#v1-file-layout-locked).
+- [ ] Read the v1 plan in [patch-plan.md](../progress/patch-plan.md), the locked [v1 scope and spec delta](../progress/v1-scope.md), and the locked [v1 experiments](../progress/v1-experiments.md) for this feature. v0 stays frozen: do not edit v0 spec rows, reference, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept v0 reports. The v1 file layout is in [v1-scope.md](../progress/v1-scope.md#v1-file-layout-locked).
 - [ ] Add or change the feature only in v1 files: `kriv/spec/v1/`, `kriv/compiler/tools/gen_tables_v1.mjs`, the `kriv-v1` compiler target, and v1 test files. Run the v1 verifier and generator for v1 files; do not run the v0 spec-first steps in [Implement](#3-implement) for a v1 change.
 - [ ] Add the v1 tests listed in the spec delta. They assert exact error sets, runtime evaluation order, formatter output and idempotence, and v1 task validation.
 - [ ] Add the v1 spec check step to [routes.mjs](routes.mjs) when the v1 files exist in Phase 1, and update the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change) and [When to run which check](#when-to-run-which-check).
@@ -263,10 +241,8 @@ Change routes and check steps live in [routes.mjs](routes.mjs): each route has a
 Current counts live in [kriv/spec/counts.md](../../kriv/spec/counts.md): spec counts (error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens) and task-set sizes (dev, held-out, and held-out v2 tasks). Living docs link to it instead of repeating a current count. After you add or change a class, fixture, signature, reference text, or task:
 
 1. If `reference.md` changed, re-measure the token counts and update `kriv/spec/reference-tokens.json`.
-2. Run `node kriv/compiler/tools/gen_tables.mjs`. It regenerates the compiler tables, `no-fix.md`, and `counts.md` from the shared `kriv/spec/spec_sources.mjs` reader and ledger; the task rows count directories under `bench/tasks/dev/`, `bench/tasks/heldout/`, and `bench/tasks/heldout-v2/`.
-3. Run `cargo test --workspace --manifest-path kriv/Cargo.toml --offline`; the compiler tests read the generated tables and `kriv/spec/counts.md`, so no test count edits are needed.
-4. When you add a fixture, add its row and code to `kriv/spec/repairs/README.md`; the shared `kriv/spec/spec_sources.mjs` reader checks that the table lists every fixture directory with the right code.
-5. Run `node kriv/spec/verify.mjs`. It reports the repair-fixture problems from `spec_sources.mjs` and checks the counts ledger, the no-fix summary, living-doc ledger links, every link, anchor, and reachable doc.
+2. Follow [step 3](#3-implement); the generator counts task directories under `bench/tasks/dev/`, `bench/tasks/heldout/`, and `bench/tasks/heldout-v2/`, and when you add a fixture, add its row and code to `kriv/spec/repairs/README.md`. The compiler tests read the generated tables and `kriv/spec/counts.md`, so no test count edits are needed.
+3. Run `node kriv/spec/verify.mjs`. It reports repair-fixture problems from `spec_sources.mjs` and checks the counts ledger, the no-fix summary, living-doc ledger links, every link, anchor, and reachable doc.
 
 Frozen records keep the numbers they recorded: the archived stage records (`docs/archive/m1-decisions.md` through `docs/archive/m5-decisions.md`, `docs/archive/m5-report.md`, `docs/archive/core-plan.md`, and `docs/archive/plan-visual.md`), `docs/archive/plans/`, the archived log and results (`docs/archive/progress-log-2026-12.md` and `docs/archive/dev-results-m5.md`), past entries in `docs/progress/progress-log.md` and `docs/progress/dev-results.md`, and benchmark report files under `bench/results/`. Do not rewrite them to match new counts or facts; add a new dated entry or link to the counts ledger instead.
 
@@ -285,15 +261,9 @@ Run the smallest focused test while editing. Run the route before the dev run or
 ## Ready to ship
 
 - [ ] The request is checked item by item: paths, names, formats, counts, and links.
-- [ ] All required checks pass (`node check.mjs` passes, or `node check.mjs <route>` for this change).
-- [ ] CI passes on the pull request (and on push to `main` after merge): the spec checks, and for code paths the full `node check.mjs` set.
-- [ ] Progress files are updated: `README.md`, `dev-results.md` (if a run happened), `patch-plan.md` (if the active plan changed), `progress-log.md`.
-- [ ] Report files and their entries in benchmark READMEs are added (if a run was kept).
-- [ ] `git diff --check` is clean and `git status --short` shows only intended files.
-- [ ] No API key, secret, or raw run directory is staged.
-- [ ] The branch is fresh from `main`, with only this change.
-- [ ] The commit has a clear title and body.
-- [ ] The PR targets `main`, includes checks and caveats, and does not change another open PR branch.
+- [ ] The required checks pass (`node check.mjs`, or `node check.mjs <route>`); `git diff --check` is clean and `git status --short` shows only intended files.
+- [ ] CI passes on the PR (and after merge): the spec checks, and for code paths the full check set.
+- [ ] Records are updated (`docs/progress/README.md`, `dev-results.md` if a run happened, `patch-plan.md` if the plan changed, `progress-log.md`, and kept report entries), the branch is fresh from `main`, the commit has a clear title and body, the PR targets `main` with checks and caveats, no secret or raw run is staged, and no other open PR branch changed.
 
 ## Agent development needs
 

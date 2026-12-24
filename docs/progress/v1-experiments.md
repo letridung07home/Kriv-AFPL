@@ -1,6 +1,6 @@
 # v1 locked experiments (locked 2026-12-24)
 
-Status: locked in v1 Phase 0 (2026-12-24); moved from [patch-plan.md](patch-plan.md) without content changes on 2026-12-24. Gates and keep rule: [patch-plan.md](patch-plan.md#stage-goal-and-gates). Evidence, spec delta, and reference draft: [v1-scope.md](v1-scope.md).
+Status: locked in v1 Phase 0 (2026-12-24). Moved from [patch-plan.md](patch-plan.md) on 2026-12-24; the locked text is unchanged apart from link targets and heading levels. Gates and keep rule: [patch-plan.md](patch-plan.md#stage-goal-and-gates). Evidence, spec delta, and reference draft: [v1-scope.md](v1-scope.md).
 
 ## Locked experiments
 

@@ -1,6 +1,10 @@
 # v1 scope: evidence, spec delta, reference draft, and later phases (locked 2026-12-24)
 
-Status: locked in v1 Phase 0 (2026-12-24); moved from [patch-plan.md](patch-plan.md) without content changes on 2026-12-24. Current plan and gates: [patch-plan.md](patch-plan.md). Locked experiments: [v1-experiments.md](v1-experiments.md).
+Status: locked in v1 Phase 0 (2026-12-24). Moved from [patch-plan.md](patch-plan.md) on 2026-12-24; the locked text is unchanged apart from link targets and section headings.
+
+Phase 0 status: complete, docs-only (2026-12-24). Phase 0 changed planning docs only: it did not create v1 compiler, spec/reference, catalog, counts, fixture, task, benchmark, or report files. The held-out v2 tasks were not read for evidence and stay locked.
+
+Current plan and gates: [patch-plan.md](patch-plan.md). Locked experiments: [v1-experiments.md](v1-experiments.md).
 
 ## Why v1 — the M6 Phase 3 decision
 
@@ -190,7 +194,7 @@ No dev task note says `while` is absent, and no dev task note states rules for `
 
 ## Later features (planned; locked in Phase 0)
 
-These locked features stay after `while`. Run each only as its own pre-registered experiment in [v1-experiments.md](v1-experiments.md), one at a time.
+These locked features stay after `while`. Run each only as its own pre-registered experiment in [v1-experiments.md](v1-experiments.md), one at a time. Features 2 and 3 are Phase 1; feature 4 is Phase 2.
 
 ### 2. Bare statement `match` arms
 
@@ -208,6 +212,9 @@ These locked features stay after `while`. Run each only as its own pre-registere
 - **Tests:** the locked list in spec delta 3.
 - **Experiment:** pre-registered as Experiment 3 in [Locked experiments](v1-experiments.md) (target `KRV-E007` `from` name messages, L = 1, sequential plan).
 
+## Phase 2 — Familiar nullable and conditional forms (planned; locked in Phase 0)
+
+Goal: let agents write TypeScript-style null handling and conditionals while keeping explicit `T | Null` and no truthiness.
 
 ### 4. `?.`, `??`, and `?:`
 

@@ -222,7 +222,7 @@
 ## 2026-12-22 — Add structured development guide
 
 - **Goal:** make the day-to-day workflow straightforward with one structured guide, checklists, and templates.
-- **Done:** added `docs/development/` with [workflow.md](../development/workflow.md) (then also README.md and checklists.md, merged into it later) and [templates.md](../development/templates.md); linked it from the root README, progress README, project context, visual stage plan, and the `verify.mjs` link check list. The guide covers target selection, scope, implementation order, the M5 dev setting, fix and diagnostic decision gates, review, branch and PR steps, and close-out.
+- **Done:** added `docs/development/` with README.md, checklists.md, [workflow.md](../development/workflow.md), and [templates.md](../development/templates.md) (README.md and checklists.md later merged into workflow.md); linked it from the root README, progress README, project context, visual stage plan, and the `verify.mjs` link check list. The guide covers target selection, scope, implementation order, the M5 dev setting, fix and diagnostic decision gates, review, branch and PR steps, and close-out.
 - **Checks:** `node kriv/spec/verify.mjs` passed 21/21; `git diff --check` clean.
 - **Decision:** keep stable how-to guides in `docs/development/`, current state and results in `docs/progress/`, and stage history in the M1-M5 docs.
 - **Next:** use the development guide for the next E319 reassessment or other fix work.
