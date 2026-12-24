@@ -52,7 +52,7 @@ node cli.ts report --in results/m6/phase1/<name>.json
 npm test                                       # harness unit tests (rounds, classifier, metrics, base URL, Kriv parsing, manifest checks)
 ```
 
-The full run command and flags are in [workflow.md](../docs/development/workflow.md#4-run-and-judge-the-dev-set). Put each new report in the folder for its stage and phase (folders: [results/README.md](results/README.md#folder-layout)); the examples use `results/m6/phase1/<name>`. To reproduce a kept report, use its path under `results/` for `--out` and its name for `--work-dir` (`runs/<name>`); the `*.json` manifest records the model, reasoning effort, concurrency, and `noFix` mode.
+The full dev run command is in [workflow.md](../docs/development/workflow.md#4-run-and-judge-the-dev-set); flag usage text is in `cli.ts`. Put each new report in the folder for its stage and phase (folders: [results/README.md](results/README.md#folder-layout)); the examples use `results/m6/phase1/<name>`. To reproduce a kept report, use its path under `results/` for `--out` and its name for `--work-dir` (`runs/<name>`); the `*.json` manifest records the model, reasoning effort, concurrency, and `noFix` mode.
 
 ### External agent flow (`prepare` / `collect`)
 
