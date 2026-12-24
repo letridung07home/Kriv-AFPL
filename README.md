@@ -1,6 +1,10 @@
 # Kriv-AFPL
 Agent-first Programming Language
 
+## What Kriv is for
+
+Kriv-AFPL is an agent-first programming language. Its core value is that AI agents write correct programs in fewer fix rounds. Its goal is to raise the **one-try rate** ([definition](GLOSSARY.md)) on the same tasks and tests, measured against TypeScript at one fixed setting. Owner of the full goal and current stage: [Project context: Goal](docs/progress/context.md#goal).
+
 - [Agent guide](AGENTS.md): the entry point for AI agents — route by change type, guardrails, and links to the owner docs.
 - [Glossary](GLOSSARY.md): the domain terms — fix round, one-try rate, dev set, held-out and held-out v2 sets, and more.
 - [Development workflow](docs/development/workflow.md): the change loop, file checklists, check rules, and templates for fixes, diagnostics, v1 features, docs, and benchmark runs.
