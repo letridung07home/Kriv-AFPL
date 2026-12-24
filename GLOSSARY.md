@@ -35,4 +35,4 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 
 ## Development workflow
 
-- **Change route:** one kind of repository change: safe fix, no-fix diagnostic, docs or progress update, benchmark run or report, harness/check/CI files, or archive. Each route names its owner docs, guide links, checklist section, and required checks. Owner: [docs/development/routes.mjs](docs/development/routes.mjs).
+- **Change route:** one kind of repository change: safe fix, no-fix diagnostic, v1 language feature, docs or progress update, benchmark run or report, harness/check/CI files, or archive. Each route names its owner docs, guide links, checklist section, and required checks. Owner: [docs/development/routes.mjs](docs/development/routes.mjs).
