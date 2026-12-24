@@ -16,9 +16,10 @@ v0 stays frozen; M6 closed with no kept change. v1 is locked in Phase 0 and will
 - Pure code plus world capabilities (`console`, `fs`, `http`, `net`, `random`, `time`). No closures, user generics, threads, or servers in v0.
 - One loop form: `for x in list` and `for i in a..b`. There is no `while`.
 - Every compile error is structured data: code, place, found text, needed text, state, and one patch when state is `fix`. Every no-fix class stores a reason. If two repairs are plausible, the class is no-fix.
+- Design rule: a feature goes in only if it removes an error class or makes a fix possible; the question for every proposal is which fix rounds it saves. This is the core plan's one rule for design choices.
 - Current counts: [kriv/spec/counts.md](../../kriv/spec/counts.md) is the generated ledger for error codes, fix share, repair fixtures, stdlib signatures, reference size, token gate, measured tokens, and task-set counts. Every `fix` class has at least one fixture. `KRV-E344` is the `while` no-fix diagnostic with loop recovery.
 
-Spec links: [reference.md](../../kriv/spec/reference.md), [stdlib.md](../../kriv/spec/stdlib.md), [errors.md](../../kriv/spec/errors.md), [no-fix.md](../../kriv/spec/no-fix.md), [counts.md](../../kriv/spec/counts.md), and [repairs](../../kriv/spec/repairs/README.md).
+Spec links: [reference.md](../../kriv/spec/reference.md), [stdlib.md](../../kriv/spec/stdlib.md), [errors.md](../../kriv/spec/errors.md), [no-fix.md](../../kriv/spec/no-fix.md), [semantics.md](../../kriv/spec/semantics.md), [counts.md](../../kriv/spec/counts.md), and [repairs](../../kriv/spec/repairs/README.md).
 
 ## Benchmark setting
 
@@ -32,12 +33,12 @@ All kept runs use the fixed setting:
 
 The harness enforces the setting for hosted runs: `KRIV_BENCH_MODEL` must be `hy4-flash` (the default when unset) and `KRIV_BENCH_REASONING_EFFORT` must be `none` (the default when unset). Any other value stops the run before it starts, because another model or thinking setting can change results and increase cost. `OPENAI_MODEL` is ignored. There is no second model or second setting.
 
-The no-fix run removes the offered fix patch from compile feedback (`--no-fix`), so fix-class errors count as `compile-error-no-fix`. A resume must use the same model, reasoning effort, concurrency, and no-fix mode. Full details: [m5-report.md](../m5-report.md) and [m5-decisions.md](../m5-decisions.md).
+The no-fix run removes the offered fix patch from compile feedback (`--no-fix`), so fix-class errors count as `compile-error-no-fix`. A resume must use the same model, reasoning effort, concurrency, and no-fix mode. Full details: [m5-report.md](../archive/m5-report.md) and [m5-decisions.md](../archive/m5-decisions.md).
 
 ### M6 Phase 0 protocol (locked 2026-12-23)
 
 - **Dev repeat baseline:** three repeat runs per language on the dev set at the fixed setting: hosted `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, concurrency 4, fresh chat per task, 4 fix rounds, fix patches offered. Each run gets a new report name, work directory, and run ID: `repeat1-kriv-hy4-flash-nothinking`, `repeat2-kriv-hy4-flash-nothinking`, `repeat3-kriv-hy4-flash-nothinking` (run IDs `kriv-dev-repeat<N>-hy4-flash-nothinking`), and `repeat1-typescript-hy4-flash-nothinking` through `repeat3-typescript-hy4-flash-nothinking` (run IDs `typescript-dev-repeat<N>-hy4-flash-nothinking`).
-- **Held-out v2:** new suite directory `bench/tasks/heldout-v2/` with 12 tasks (the task budget; see [counts.md](../../kriv/spec/counts.md)). It uses the same 9-file task layout, test rules, and Kriv translation rules as held-out. The older held-out set and its reports stay as history. A TypeScript ceiling run at the fixed setting must show below-ceiling results before the task list is locked and frozen; the ceiling check uses report name and run ID `typescript-heldout-v2-hy4-flash-nothinking`. After dev improves, run held-out v2 once per language with a new report name, work directory, and run ID: `kriv-heldout-v2-hy4-flash-nothinking` for Kriv and `typescript-heldout-v2-confirm-hy4-flash-nothinking` for TypeScript (the ceiling check already holds the `typescript-heldout-v2-hy4-flash-nothinking` name).
+- **Held-out v2:** new suite directory `bench/tasks/heldout-v2/` with 12 tasks (the task budget; see [counts.md](../../kriv/spec/counts.md)). It uses the same 9-file task layout, test rules, and [Kriv translation rules](../../bench/translation.md) as held-out. The older held-out set and its reports stay as history. A TypeScript ceiling run at the fixed setting must show below-ceiling results before the task list is locked and frozen; the ceiling check uses report name and run ID `typescript-heldout-v2-hy4-flash-nothinking`. After dev improves, run held-out v2 once per language with a new report name, work directory, and run ID: `kriv-heldout-v2-hy4-flash-nothinking` for Kriv and `typescript-heldout-v2-confirm-hy4-flash-nothinking` for TypeScript (the ceiling check already holds the `typescript-heldout-v2-hy4-flash-nothinking` name).
 - **Reference sync:** `node kriv/spec/verify.mjs` checks that the body of `bench/reference/kriv.md`, from `# Kriv v0 reference` to the end, equals `kriv/spec/reference.md` plus a blank line and `kriv/spec/stdlib.md`. Run it before new benchmark runs.
 - **Stage gates:** the current v1 gates and keep rule are in [patch-plan.md](patch-plan.md#stage-goal-and-gates), and the locked experiments are in [v1-experiments.md](v1-experiments.md); the M6 baseline variance is in the [archived M6 plan](../archive/plans/2026-12-24-m6-translation-errors.md#stage-goal-and-gates).
 
@@ -119,6 +120,7 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`.github/workflows/spec.yml`](../../.github/workflows/spec.yml) | CI on pushes to `main` and pull requests: runs `node kriv/spec/verify.mjs`. |
 | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | CI on pushes to `main` and pull requests that change `kriv/`, `bench/`, `check.mjs`, `docs/development/routes.mjs`, or workflows: runs `node check.mjs`. |
 | [`kriv/spec/reference.md`](../../kriv/spec/reference.md) | Language reference given to the benchmarked agent; inside the token budget. |
+| [`kriv/spec/semantics.md`](../../kriv/spec/semantics.md) | Live v0 rules kept outside the reference: pinned grammar and semantics, CLI contract, runtime model, test runner, and real and fake providers. |
 | [`kriv/spec/stdlib.md`](../../kriv/spec/stdlib.md) | Stdlib signatures and rules, one line each; source for the generated compiler table. |
 | [`kriv/spec/errors.md`](../../kriv/spec/errors.md) | Source of truth for every error code, state, message, and reason. |
 | [`kriv/spec/m0-errors.md`](../../kriv/spec/m0-errors.md) | TypeScript baseline error classes and the Kriv answer for each. |
@@ -166,7 +168,7 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`bench/tasks/dev/`](../../bench/tasks/dev/), [`bench/tasks/heldout/`](../../bench/tasks/heldout/), [`bench/tasks/heldout-v2/`](../../bench/tasks/heldout-v2/) | Dev, held-out, and held-out v2 task sets, TypeScript and Kriv versions. |
 | [`bench/results/`](../../bench/results/README.md) | Kept report pairs in stage/phase folders and the report catalogue. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |
-| [`docs/`](../) | Stage plans, M1-M5 decisions and report, progress, development guide, and archived plans. |
+| [`docs/`](../) | Progress notes, development guide, and archive. |
 | [`docs/development/`](../development/README.md) | Workflow, checklists, templates, and change routes (`routes.mjs`). |
-| [`docs/archive/plans/`](../archive/plans/README.md) | Archived finished, replaced, or rejected plans and their index. |
-| [`docs/progress/`](README.md) | Current state, stable context, dev results, patch plan, and log. |
+| [`docs/archive/`](../archive/README.md) | Archived stage records (M1-M5 plans and reports), old logs and results, and the [plans index](../archive/plans/README.md). |
+| [`docs/progress/`](README.md) | Current state, stable context, dev results, v1 plan, scope, experiments, and log. |

@@ -1,6 +1,6 @@
 # Archived plans
 
-This folder holds finished, replaced, or rejected plans kept for history. Current plans stay in [core-plan.md](../../core-plan.md), [plan-visual.md](../../plan-visual.md), and the active [patch-plan.md](../../progress/patch-plan.md).
+This folder holds finished, replaced, or rejected plans kept for history. Current plans stay in the active [patch-plan.md](../../progress/patch-plan.md). Archived stage records, logs, and results are in the [archive index](../README.md).
 
 Do not edit archived plans to match new decisions. Add a short note at the top if you need to link to a newer plan.
 
@@ -13,7 +13,6 @@ Do not edit archived plans to match new decisions. Add a short note at the top i
 Do not archive:
 
 - current active plans;
-- dated logs, dev results, or decision records already kept in `docs/progress/` or the M1-M5 decision files;
 - raw benchmark data; keep runs in `bench/runs/` and kept reports in `bench/results/`.
 
 ## Naming and format
