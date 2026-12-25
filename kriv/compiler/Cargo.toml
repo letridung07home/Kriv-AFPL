@@ -8,6 +8,10 @@ build = "build.rs"
 name = "kriv"
 path = "src/main.rs"
 
+[[bin]]
+name = "kriv-v1"
+path = "src/main_v1.rs"
+
 [lib]
 name = "kriv"
 path = "src/lib.rs"

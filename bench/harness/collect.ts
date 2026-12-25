@@ -130,6 +130,8 @@ export async function collectRun(
   options: CollectOptions = {},
 ): Promise<BenchSummary> {
   const manifest = readManifest(workDir);
+  const metaLanguage = manifest.language ?? "typescript";
+  const krivV1 = metaLanguage === "kriv" && manifest.krivV1 === true;
   const sortedTasks = [...manifest.tasks].sort((a, b) => a.id.localeCompare(b.id));
   const tasks: TaskReport[] = [];
   for (const manifestTask of sortedTasks) {
@@ -138,7 +140,7 @@ export async function collectRun(
         `Workspace for task ${manifestTask.id} is missing: ${manifestTask.workspace}`,
       );
     }
-    const task = loadTask(manifestTask.taskDir, manifest.language ?? "typescript");
+    const task = loadTask(manifestTask.taskDir, metaLanguage, krivV1);
     const report = await collectTaskReport(task, manifestTask.workspace, manifestTask.preparedAt);
     tasks.push(report);
     console.log(
@@ -147,12 +149,13 @@ export async function collectRun(
       } checks=${report.checks} final=${report.finalCause ?? "pass"}`,
     );
   }
-  const metaLanguage = manifest.language ?? "typescript";
   const meta: ReportMeta = {
     title:
       options.title ??
       manifest.title ??
-      `Kriv ${metaLanguage === "kriv" ? "baseline" : "M0 baseline"} report - ${manifest.suite}`,
+      `Kriv ${
+        metaLanguage === "kriv" ? (krivV1 ? "v1 baseline" : "baseline") : "M0 baseline"
+      } report - ${manifest.suite}`,
     runId: manifest.runId,
     suite: manifest.suite,
     language: metaLanguage,
@@ -161,6 +164,7 @@ export async function collectRun(
     reasoningEffort: manifest.reasoningEffort,
     concurrency: manifest.concurrency,
     noFix: manifest.noFix ?? false,
+    ...(krivV1 ? { krivV1: true } : {}),
     maxFixRounds: manifest.maxFixRounds,
     createdAt: manifest.createdAt,
     collectedAt: new Date().toISOString(),

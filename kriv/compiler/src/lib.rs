@@ -2,6 +2,8 @@
 
 pub mod ast;
 pub mod catalog;
+pub mod catalog_v1;
+pub mod v1;
 pub mod checker;
 pub mod diagnostics;
 pub mod lexer;

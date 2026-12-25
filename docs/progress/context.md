@@ -4,13 +4,13 @@ Stable facts for day-to-day work. For current numbers and next steps, start at [
 
 ## Goal
 
-Kriv-AFPL is an agent-first programming language. Its core value is that AI agents write correct programs in fewer fix rounds. Its goal is to raise the **one-try rate** on the same tasks and tests, measured against TypeScript at one fixed setting; the definition is in [GLOSSARY.md](../../GLOSSARY.md). Kriv v0 is frozen and stays the baseline. M6 closed with no kept change. v1 is locked in Phase 0 (2026-12-24) around syntax familiarity and adaptation in [patch-plan.md](patch-plan.md); Phase 1 implementation is next, and no v1 code exists yet. Do not change v0 to fit the benchmark.
+Kriv-AFPL is an agent-first programming language. Its core value is that AI agents write correct programs in fewer fix rounds. Its goal is to raise the **one-try rate** on the same tasks and tests, measured against TypeScript at one fixed setting; the definition is in [GLOSSARY.md](../../GLOSSARY.md). Kriv v0 is frozen and stays the baseline. M6 closed with no kept change. v1 is locked in Phase 0 (2026-12-24) around syntax familiarity and adaptation in [patch-plan.md](patch-plan.md). The v1 scaffold (spec tree, `kriv-v1` binary, harness `--kriv-v1` mode) exists; all three Phase 1 experiments (`while`, bare statement `match` arms, `from` names) were rejected and reverted on 2026-12-25, so no v1 feature is kept and v0 stays unchanged. Do not change v0 to fit the benchmark.
 
 Use the dev set to find error classes and test fixes. Run held-out v2 once per language after the dev gates pass to confirm a gain; the older held-out set stays as history. Do not tune a fix to a task by name.
 
 ## Frozen v0 language
 
-v0 stays frozen; M6 closed with no kept change. v1 is locked in Phase 0 and will live in separate v1 files (`kriv/spec/v1/`, a v1 compiler binary, `bench/reference/kriv-v1.md`); no v1 file exists yet. v1 must not edit v0 spec, behavior, tasks, or reports to fit the benchmark.
+v0 stays frozen; M6 closed with no kept change. v1 is locked in Phase 0 and lives in separate v1 files (`kriv/spec/v1/`, the `kriv-v1` compiler binary, `bench/reference/kriv-v1.md`, `bench/results/v1/`); the default `kriv` binary and v0 behavior are unchanged. No v1 feature is kept yet, so the v1 reference, catalog, and `kriv-v1` binary currently apply the v0 rules. v1 must not edit v0 spec, behavior, tasks, or reports to fit the benchmark.
 
 - Rust compiler emits C; a Rust runtime supplies strings, lists, maps, JSON, HTTP, files, clock, random, and fakes.
 - Pure code plus world capabilities (`console`, `fs`, `http`, `net`, `random`, `time`). No closures, user generics, threads, or servers in v0.
@@ -40,8 +40,10 @@ Individual checks, from the repo root:
 
 ```bash
 node kriv/spec/verify.mjs
+node kriv/spec/v1/verify.mjs
 cargo test --workspace --manifest-path kriv/Cargo.toml
 node kriv/compiler/tools/gen_tables.mjs
+node kriv/compiler/tools/gen_tables_v1.mjs
 ```
 
 Route names, step commands, and check sets live in [routes.mjs](../development/routes.mjs); the full loop, checklists, and check list are in [workflow.md](../development/workflow.md).
@@ -55,6 +57,8 @@ cd kriv
 cargo build --release --offline
 ```
 
+This builds `kriv/target/release/kriv` (v0) and `kriv/target/release/kriv-v1` (v1).
+
 From `bench/`:
 
 ```bash
@@ -62,6 +66,7 @@ npm test
 node cli.ts validate --suite dev --lang kriv
 node cli.ts validate --suite heldout --lang kriv
 node cli.ts validate --suite heldout-v2 --lang kriv
+node cli.ts validate --suite dev --lang kriv --kriv-v1
 ```
 
 `collect` and `run` write a small summary `<name>.json` in git and a full `<name>.full.json` (gitignored). When `GITHUB_TOKEN` or `GH_TOKEN` is set with release write access, they upload the full file to the `bench-runs` GitHub release automatically before writing the summary. Publish a full file by hand after a token-less run from `bench/`:
@@ -79,7 +84,7 @@ KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   --out results/<stage-folder>/<name> --work-dir runs/<name> --run-id <id> --concurrency 4
 ```
 
-Use the folder for the run's stage and phase for `<stage-folder>` ([results/README.md](../../bench/results/README.md#folder-layout)). The harness runs v0 Kriv only, so a v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). See [bench/README.md](../../bench/README.md) for all run, resume, collect, and report commands. Raw run data stays in `bench/runs/`; report pairs go in the folder for their stage and phase under `bench/results/`.
+Use the folder for the run's stage and phase for `<stage-folder>` ([results/README.md](../../bench/results/README.md#folder-layout)). The harness runs Kriv v0 by default; add `--kriv-v1` with `--lang kriv` for a v1 run, which uses `bench/reference/kriv-v1.md` and the `kriv-v1` binary. A v0 run must not be saved under `results/v1/`. See [bench/README.md](../../bench/README.md) for all run, resume, collect, and report commands. Raw run data stays in `bench/runs/`; report pairs go in the folder for their stage and phase under `bench/results/`.
 
 ## File map
 
@@ -102,8 +107,11 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`kriv/spec/reference-tokens.json`](../../kriv/spec/reference-tokens.json) | Measured tokenizer counts for the reference; update with `reference.md`. |
 | [`kriv/spec/repairs/`](../../kriv/spec/repairs/README.md) | Repair fixtures: `broken/`, `fixed/`, and exact `error.json` data. |
 | [`kriv/spec/spec_sources.mjs`](../../kriv/spec/spec_sources.mjs) | Shared spec-source reader and ledger calculation for `gen_tables.mjs` and `verify.mjs`: parses the catalog and stdlib list, measures the reference, validates the repair fixtures (shape, templates, patches, coverage, README table, numbering), and lists the task sets once. |
+| [`kriv/spec/v1/`](../../kriv/spec/v1/README.md) | v1 spec tree: v1 reference, stdlib copy, v1 error catalog, generated v1 no-fix list and counts ledger, `spec_sources.mjs`, and `verify.mjs`. Frozen v0 spec files stay in the parent folder. |
 | [`kriv/spec/verify.mjs`](../../kriv/spec/verify.mjs) | Spec, fixture, and doc checks on top of `spec_sources.mjs` and `docs/development/routes.mjs`: bench reference sync, repair-fixture problems, counts ledger, links, anchors, reachability, and route/step data completeness. |
+| [`kriv/spec/v1/verify.mjs`](../../kriv/spec/v1/verify.mjs) | v1 checks on top of `kriv/spec/v1/spec_sources.mjs`: token gate, keywords, v1 catalog, stdlib copy, generated v1 files, v1 doc links and reachability, `bench/reference/kriv-v1.md` sync, and the built `kriv-v1 spec` output when a binary exists. |
 | [`kriv/compiler/tools/gen_tables.mjs`](../../kriv/compiler/tools/gen_tables.mjs) | Writes `catalog.rs`, `stdlib.rs`, `no-fix.md`, and `counts.md` from the shared spec-source reader and ledger. |
+| [`kriv/compiler/tools/gen_tables_v1.mjs`](../../kriv/compiler/tools/gen_tables_v1.mjs) | Writes the v1 `catalog_v1.rs`, `kriv/spec/v1/no-fix.md`, and `kriv/spec/v1/counts.md` from the v1 sources; v0 generated files are not touched. |
 | [`kriv/compiler/src/lexer.rs`](../../kriv/compiler/src/lexer.rs) | Tokens, keywords, and lex errors. |
 | [`kriv/compiler/src/ast.rs`](../../kriv/compiler/src/ast.rs) | Syntax tree, types, and the error and edit data shapes. |
 | [`kriv/compiler/src/parser.rs`](../../kriv/compiler/src/parser.rs) | Recursive-descent parser, syntax errors, and parser recovery. |
@@ -114,9 +122,11 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`kriv/compiler/src/formatter.rs`](../../kriv/compiler/src/formatter.rs) | Canonical formatter: one layout, no line wrap. |
 | [`kriv/compiler/src/codegen.rs`](../../kriv/compiler/src/codegen.rs) | Emits C11 that links the runtime static library. |
 | [`kriv/compiler/src/driver.rs`](../../kriv/compiler/src/driver.rs) | Commands `check`, `fix`, `fmt`, `test`, `build`, `run`, and `spec`; calls the C compiler. |
-| [`kriv/compiler/src/catalog.rs`](../../kriv/compiler/src/catalog.rs) | Generated error catalog tables (never edit by hand). |
+| [`kriv/compiler/src/catalog.rs`](../../kriv/compiler/src/catalog.rs) | Generated v0 error catalog tables (never edit by hand). |
+| [`kriv/compiler/src/catalog_v1.rs`](../../kriv/compiler/src/catalog_v1.rs) | Generated v1 error catalog tables (never edit by hand). |
 | [`kriv/compiler/src/stdlib.rs`](../../kriv/compiler/src/stdlib.rs) | Generated stdlib tables (never edit by hand). |
-| [`kriv/compiler/tests/`](../../kriv/compiler/tests/) | Integration tests: `m2.rs` repairs, sample, spec command, formatter; `m3.rs` world and fakes; `m4.rs` fix and no-fix classes. Totals come from the generated tables and `kriv/spec/counts.md`. |
+| [`kriv/compiler/src/v1.rs`](../../kriv/compiler/src/v1.rs), [`main_v1.rs`](../../kriv/compiler/src/main_v1.rs) | Runtime v1 mode switch and the `kriv-v1` binary entry; the default `kriv` binary runs with v1 mode off. |
+| [`kriv/compiler/tests/`](../../kriv/compiler/tests/) | Integration tests: `m2.rs` repairs, sample, spec command, formatter; `m3.rs` world and fakes; `m4.rs` fix and no-fix classes; `v1.rs` v1 scaffold baseline test (v1 spec and `KRV-E344` after the Phase 1 revert). Totals come from the generated tables and `kriv/spec/counts.md`. |
 | [`kriv/runtime/src/world.rs`](../../kriv/runtime/src/world.rs) | World capability ABI; real providers for run and build, fake providers for test. |
 | [`kriv/runtime/src/world_real.rs`](../../kriv/runtime/src/world_real.rs) | Real world providers for `kriv run` and `kriv build`. |
 | [`kriv/runtime/src/world_fake.rs`](../../kriv/runtime/src/world_fake.rs) | Deterministic fake world providers for `kriv test`. |
@@ -139,7 +149,7 @@ Use the folder for the run's stage and phase for `<stage-folder>` ([results/READ
 | [`bench/harness/check-entry.ts`](../../bench/harness/check-entry.ts) | Entry for workspace `./check.sh`. |
 | [`bench/harness/reporter.mjs`](../../bench/harness/reporter.mjs) | Custom `node --test` reporter. |
 | [`bench/harness/harness.test.ts`](../../bench/harness/harness.test.ts) | Harness unit tests. |
-| [`bench/reference/typescript.md`](../../bench/reference/typescript.md), [`kriv.md`](../../bench/reference/kriv.md) | Language references given to the benchmarked agent. |
+| [`bench/reference/typescript.md`](../../bench/reference/typescript.md), [`kriv.md`](../../bench/reference/kriv.md), [`kriv-v1.md`](../../bench/reference/kriv-v1.md) | Language references given to the benchmarked agent; `kriv.md` is v0 (default runs), `kriv-v1.md` is v1 (`--kriv-v1` runs). |
 | [`bench/tasks/dev/`](../../bench/tasks/dev/), [`bench/tasks/heldout/`](../../bench/tasks/heldout/), [`bench/tasks/heldout-v2/`](../../bench/tasks/heldout-v2/) | Dev, held-out, and held-out v2 task sets, TypeScript and Kriv versions. |
 | [`bench/results/`](../../bench/results/README.md) | Kept reports in stage/phase folders and the report catalogue: `.md` and small summary `.json` in git; full `.full.json` in the `bench-runs` GitHub release. |
 | `bench/runs/` | Raw benchmark workspaces, manifests, and check logs (ignored by git; created by a run). |

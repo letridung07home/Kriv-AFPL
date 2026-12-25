@@ -67,19 +67,31 @@ function languageArg(args: ParsedArgs): Language {
   return parseLanguage(one(args, "lang"));
 }
 
+function krivV1Arg(args: ParsedArgs, language: Language): boolean {
+  const krivV1 = args.bools.has("kriv-v1");
+  if (krivV1 && language !== "kriv") {
+    throw new Error("--kriv-v1 applies to Kriv runs only");
+  }
+  return krivV1;
+}
+
 function usage(): void {
   console.log(`kriv-bench (M0 harness)
 
 Commands:
   list
-  validate [--suite dev] [--lang typescript|kriv] [--task <id>]...
-  prepare --work-dir <dir> [--run-id <id>] [--suite dev] [--lang typescript|kriv] [--task <id>]...
+  validate [--suite dev] [--lang typescript|kriv] [--kriv-v1] [--task <id>]...
+  prepare --work-dir <dir> [--run-id <id>] [--suite dev] [--lang typescript|kriv] [--kriv-v1] [--task <id>]...
           [--max-fix-rounds N] [--agent <name>] [--no-fix] [--note <text>]...
   collect --work-dir <dir> --out <prefix> [--title <title>] [--note <text>]...
-  run --agent openai --suite dev [--lang typescript|kriv] [--task <id>]... [--work-dir <dir>]
+  run --agent openai --suite dev [--lang typescript|kriv] [--kriv-v1] [--task <id>]... [--work-dir <dir>]
       --out <prefix> [--max-fix-rounds N] [--concurrency N] [--no-fix] [--title <title>] [--note <text>]...
   report --in <summary.json | full.json> [--out <report.md>]
   publish-full <report.full.json>... [--replace]
+
+--kriv-v1 runs Kriv tasks with Kriv v1 rules: it uses bench/reference/kriv-v1.md and the
+kriv-v1 compiler binary (override with KRIV_V1_BIN), and it applies to --lang kriv only.
+Default Kriv runs stay v0.
 
 --out for run and collect uses the folder for the report's stage and phase under results/
 (for example results/m6/phase1/<name>). run and collect write the small summary <name>.json
@@ -105,7 +117,8 @@ async function cmdList(): Promise<void> {
 async function cmdValidate(args: ParsedArgs): Promise<number> {
   const suite = one(args, "suite") ?? "dev";
   const language = languageArg(args);
-  const tasks = selectTasks(suite, many(args, "task"), language);
+  const krivV1 = krivV1Arg(args, language);
+  const tasks = selectTasks(suite, many(args, "task"), language, krivV1);
   const { ok } = await validateTasks(tasks);
   return ok ? 0 : 1;
 }
@@ -115,6 +128,7 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
   if (!workDir) throw new Error("--work-dir is required");
   const suite = one(args, "suite") ?? "dev";
   const language = languageArg(args);
+  const krivV1 = krivV1Arg(args, language);
   const noFix = args.bools.has("no-fix");
   if (noFix && language !== "kriv") {
     throw new Error("--no-fix applies to Kriv runs only");
@@ -123,7 +137,7 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
   const maxFixRounds = maxFixRoundsArg(args);
   const agent = one(args, "agent") ?? "manual";
   const notes = many(args, "note");
-  const tasks = selectTasks(suite, many(args, "task"), language);
+  const tasks = selectTasks(suite, many(args, "task"), language, krivV1);
   const resolvedWorkDir = path.resolve(workDir);
   mkdirSync(resolvedWorkDir, { recursive: true });
   const manifestPath = path.join(resolvedWorkDir, "manifest.json");
@@ -148,6 +162,11 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
         `Work dir manifest noFix is ${manifest.noFix ?? false}, not ${noFix}`,
       );
     }
+    if ((manifest.krivV1 ?? false) !== krivV1) {
+      throw new Error(
+        `Work dir manifest krivV1 is ${manifest.krivV1 ?? false}, not ${krivV1}`,
+      );
+    }
     manifest.notes = [...new Set([...(manifest.notes ?? []), ...notes])];
   } else {
     manifest = {
@@ -156,6 +175,7 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
       language,
       agent,
       noFix,
+      ...(krivV1 ? { krivV1: true } : {}),
       maxFixRounds,
       createdAt: new Date().toISOString(),
       notes,
@@ -164,7 +184,7 @@ async function cmdPrepare(args: ParsedArgs): Promise<number> {
   }
   for (const task of tasks) {
     const workspace = path.join(resolvedWorkDir, "ws", task.config.id);
-    prepareWorkspace(task, workspace, maxFixRounds, { noFix });
+    prepareWorkspace(task, workspace, maxFixRounds, { noFix, krivV1 });
     const meta = JSON.parse(
       readFileSync(path.join(workspace, ".bench", "meta.json"), "utf8"),
     ) as { preparedAt: string };
@@ -205,11 +225,12 @@ async function cmdRun(args: ParsedArgs): Promise<number> {
   const out = requireOut(args);
   const suite = one(args, "suite") ?? "dev";
   const language = languageArg(args);
+  const krivV1 = krivV1Arg(args, language);
   const noFix = args.bools.has("no-fix");
   if (noFix && language !== "kriv") {
     throw new Error("--no-fix applies to Kriv runs only");
   }
-  const tasks = selectTasks(suite, many(args, "task"), language);
+  const tasks = selectTasks(suite, many(args, "task"), language, krivV1);
   const maxFixRounds = maxFixRoundsArg(args);
   const workDir = path.resolve(one(args, "work-dir") ?? defaultRunDir());
   const runId = one(args, "run-id") ?? path.basename(workDir);
@@ -229,6 +250,7 @@ async function cmdRun(args: ParsedArgs): Promise<number> {
     notes,
     concurrency,
     noFix,
+    krivV1,
   });
   printHeadline(summary);
   return 0;

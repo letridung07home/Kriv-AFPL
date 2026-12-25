@@ -4,6 +4,8 @@ This folder holds the frozen v0 language spec from milestone M1 of [docs/archive
 
 Paths in `reference.md` that start with `spec/` are relative to the `kriv/` folder. For example, `spec/stdlib.md` is `kriv/spec/stdlib.md` from the repository root.
 
+The separate v1 spec tree is in [v1/README.md](v1/README.md); the frozen v0 files here stay unchanged. No v1 feature is kept yet (all three Phase 1 experiments were rejected and reverted).
+
 | File | What it is |
 | --- | --- |
 | [reference.md](reference.md) | The language reference given to the agent in context. Within the token budget. |

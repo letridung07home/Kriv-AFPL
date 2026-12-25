@@ -53,7 +53,7 @@ KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   --title "<title>" --note "<scope and decision rule>"
 ```
 
-The harness runs v0 Kriv only. A v0 run must not be saved under `results/v1/`; a v1 run starts only after the harness v1 mode exists (v1 plan, Phase 1). Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). The report entry in its stage/phase folder under `bench/results/` is `<name>.md` plus the small summary `<name>.json`; `collect` and `run` also write the full `<name>.full.json` (gitignored), which goes to the `bench-runs` GitHub release. When `GITHUB_TOKEN` or `GH_TOKEN` is set with release write access, `collect` and `run` upload the full file automatically before they write the summary. Without a token, publish it later from `bench/`:
+The harness runs Kriv v0 by default. Add `--kriv-v1` with `--lang kriv` for a v1 run; it uses `bench/reference/kriv-v1.md` and the `kriv-v1` binary (build both binaries with `cargo build --release --offline --manifest-path kriv/Cargo.toml`), and the report records `krivV1: true` and the Kriv v1 baseline. A v0 run must not be saved under `results/v1/`. Set `KRIV_BENCH_API_KEY` and `KRIV_BENCH_BASE_URL` in the environment or project secrets. Keep raw workspaces in `bench/runs/` (ignored by git). The report entry in its stage/phase folder under `bench/results/` is `<name>.md` plus the small summary `<name>.json`; `collect` and `run` also write the full `<name>.full.json` (gitignored), which goes to the `bench-runs` GitHub release. When `GITHUB_TOKEN` or `GH_TOKEN` is set with release write access, `collect` and `run` upload the full file automatically before they write the summary. Without a token, publish it later from `bench/`:
 
 ```bash
 node cli.ts publish-full results/<stage-folder>/<name>.full.json
@@ -192,14 +192,15 @@ Run one route's checks from the repository root with `node check.mjs <route>`, o
 
 | Route ids | Required check steps |
 | --- | --- |
-| `safe-fix`, `no-fix`, `v1-feature` | `whitespace`, `rust-tests`, `release-build`, `spec` |
+| `safe-fix`, `no-fix` | `whitespace`, `rust-tests`, `release-build`, `spec` |
+| `v1-feature` | `whitespace`, `rust-tests`, `release-build`, `spec`, `spec-v1`, `validate-dev-kriv-v1` |
 | `docs`, `archive` | `whitespace`, `spec` |
-| `benchmark`, `harness` | all steps: `whitespace`, `rust-tests`, `release-build`, `spec`, `bench-tests`, `bench-typecheck`, and the six task validations (`validate-dev-typescript`, `validate-dev-kriv`, `validate-heldout-typescript`, `validate-heldout-kriv`, `validate-heldout-v2-typescript`, `validate-heldout-v2-kriv`) |
+| `benchmark`, `harness` | all steps: `whitespace`, `rust-tests`, `release-build`, `spec`, `spec-v1`, `bench-tests`, `bench-typecheck`, and the nine task validations (`validate-dev-typescript`, `validate-dev-kriv`, `validate-dev-kriv-v1`, `validate-heldout-typescript`, `validate-heldout-kriv`, `validate-heldout-kriv-v1`, `validate-heldout-v2-typescript`, `validate-heldout-v2-kriv`, `validate-heldout-v2-kriv-v1`) |
 
 Run the smallest focused test while editing. Run the route before the dev run or PR, and the full set before review. Record the exact check results in the progress log and PR.
 
 ## Agent development needs
 
 - **Entry point:** [AGENTS.md](../../AGENTS.md) routes by change type and links owner docs and guide sections; terms: [glossary](../../GLOSSARY.md); code: [file map](../progress/context.md#file-map).
-- **Drift feedback:** `verify.mjs` checks the generated counts ledger against spec sources, fixtures, and task sets; `bench/reference/kriv.md` against the spec and stdlib; living-doc ledger links and no copied spec counts; the repairs README table against the fixtures; every doc link, anchor, and reachable doc; and complete route and step data in [routes.mjs](routes.mjs). `gen_tables.mjs` and `verify.mjs` share `kriv/spec/spec_sources.mjs`; compiler tests read the generated tables and ledger.
+- **Drift feedback:** `verify.mjs` checks the generated counts ledger against spec sources, fixtures, and task sets; `bench/reference/kriv.md` against the spec and stdlib; living-doc ledger links and no copied spec counts; the repairs README table against the fixtures; every doc link, anchor, and reachable doc; and complete route and step data in [routes.mjs](routes.mjs). `gen_tables.mjs` and `verify.mjs` share `kriv/spec/spec_sources.mjs`; compiler tests read the generated tables and ledger. `kriv/spec/v1/verify.mjs` does the same for the v1 tree: token gate, keywords, v1 catalog, stdlib copy, generated v1 files, links, and `bench/reference/kriv-v1.md` sync.
 - **Blocked handoff:** when a tool, key, or other prerequisite is missing, run the checks you can, record what could not run, and give the exact command ([step 4](#4-run-and-judge-the-dev-set)). Open gaps: a dev run needs hosted secrets (`KRIV_BENCH_API_KEY`, `KRIV_BENCH_BASE_URL`), so an agent cannot finish the keep or reject gate alone; `verify.mjs` cannot check that owner docs stay true; CI and `check.mjs` do not run hosted benchmarks, so runs stay manual.

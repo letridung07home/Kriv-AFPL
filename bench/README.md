@@ -6,6 +6,7 @@ This folder holds the benchmark measurement kit:
 - `harness/`: task runner, checker, cause classifier, round counter, metrics, report writer, OpenAI-compatible agent driver.
 - [reference/typescript.md](reference/typescript.md): the language reference given to the agent in context for the TypeScript baseline.
 - [reference/kriv.md](reference/kriv.md): the Kriv v0 reference given to the agent in context for the Kriv baseline: a short bench preamble plus `kriv/spec/reference.md` and `kriv/spec/stdlib.md`. The prompt and protocol are the same as the TypeScript baseline. `node kriv/spec/verify.mjs` checks that the body from `# Kriv v0 reference` equals `reference.md` plus `stdlib.md`.
+- [reference/kriv-v1.md](reference/kriv-v1.md): the Kriv v1 reference for v1 benchmark runs: a v1 bench preamble plus `kriv/spec/v1/reference.md` and `kriv/spec/v1/stdlib.md`. Only the harness v1 mode (`--kriv-v1` with `--lang kriv`) uses it; default Kriv runs stay v0. `node kriv/spec/v1/verify.mjs` checks that the body from `# Kriv v1 reference` equals the v1 reference plus stdlib.
 - `tasks/dev/`, `tasks/heldout/`, and `tasks/heldout-v2/`: the dev, held-out, and harder held-out v2 task sets. Each task has a TypeScript version and a Kriv v0 version with the same test names and test counts: spec, starter code, fixed tests, and a hidden reference solution. The older held-out set stays as history; the held-out v2 set is the harder set built in M6 Phase 0 (run rules: [benchmark-protocol.md](../docs/progress/benchmark-protocol.md#benchmark-setting)). The final revised held-out set has three added tests: two in `http-list-items` (the 101st-page test queues 101 responses so an uncapped solution fails its assertion) and one in `notes-index`.
 - `results/`: kept reports in stage/phase folders: `*.md` and the small summary `*.json` in git; the full `*.full.json` is gitignored and published to the `bench-runs` GitHub release. See [results/README.md](results/README.md).
 
@@ -62,6 +63,17 @@ The full dev run command is in [workflow.md](../docs/development/workflow.md#4-r
 3. `node cli.ts collect --work-dir <run-dir> --out results/m6/phase1/<name>` runs a final verification on each workspace, counts fix rounds, classifies each round, writes the full `<name>.full.json` (gitignored), the small summary `<name>.json`, and `<name>.md`, and prints the headline numbers. When `GITHUB_TOKEN` or `GH_TOKEN` is set, `collect` uploads the full file to the `bench-runs` release before it writes the summary; if the upload fails, the command fails and does not write the summary (the full file and `.md` stay locally). Without a token, run `node cli.ts publish-full results/m6/phase1/<name>.full.json` later (see [results/README.md](results/README.md#full-reports-outside-git)).
 
 `prepare` can be called again on the same work dir to add tasks in batches; existing manifest entries are kept.
+
+### Kriv v1 mode
+
+Add `--kriv-v1` together with `--lang kriv` to `validate`, `prepare`, or `run` to measure Kriv v1 rules. It applies to Kriv only. All three Phase 1 experiments (`while`, bare statement `match` arms, `from` names) were rejected and reverted on 2026-12-25, so the v1 reference and `kriv-v1` currently apply v0 rules; the mode stays for the next locked v1 experiment. A v1 workspace copies `reference/kriv-v1.md` to `REFERENCE.md`, writes `TASK.md` with "Kriv v1 rules", and `./check.sh` runs the `kriv-v1` binary. Build it with `cargo build --release --offline --manifest-path kriv/Cargo.toml`; set `KRIV_V1_BIN` to use another path. The workspace `.bench/meta.json`, the run manifest, and the report `meta` record `krivV1: true`, and the report Run table shows the Kriv v1 language baseline. Default Kriv runs stay v0 with `reference/kriv.md` and the `kriv` binary (`KRIV_BIN` overrides it). A work directory cannot be resumed with a different `--kriv-v1` setting:
+
+```bash
+node cli.ts validate --suite dev --lang kriv --kriv-v1
+KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
+  node cli.ts run --agent openai --lang kriv --kriv-v1 --suite dev --concurrency 4 \
+  --out results/v1/phase2/<name> --work-dir runs/<name> --run-id <id>
+```
 
 ### Hosted model flow (`run --agent openai`)
 

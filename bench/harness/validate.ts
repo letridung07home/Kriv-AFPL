@@ -44,6 +44,7 @@ interface ValidationState {
 }
 
 function prepareValidationState(task: Task, starterWs: string, refWs: string): ValidationState {
+  const krivV1 = task.language === "kriv" && task.krivV1 === true;
   const state: ValidationState = {
     task,
     reasons: [],
@@ -64,11 +65,11 @@ function prepareValidationState(task: Task, starterWs: string, refWs: string): V
   if (!existsSync(solutionSrc)) state.reasons.push("solution/src/ is missing");
 
   if (existsSync(starterDir)) {
-    prepareWorkspace(task, starterWs, 4);
+    prepareWorkspace(task, starterWs, 4, { krivV1 });
     state.starterWs = starterWs;
   }
   if (existsSync(solutionSrc)) {
-    prepareWorkspace(task, refWs, 4);
+    prepareWorkspace(task, refWs, 4, { krivV1 });
     rmSync(path.join(refWs, "src"), { recursive: true, force: true });
     cpSync(solutionSrc, path.join(refWs, "src"), { recursive: true, force: true });
     state.refWs = refWs;
@@ -130,18 +131,19 @@ export async function validateTask(task: Task): Promise<ValidationResult> {
       path.join(tmpRoot, "starter"),
       path.join(tmpRoot, "reference"),
     );
+    const krivV1 = task.language === "kriv" && task.krivV1 === true;
     if (state.starterWs) {
       state.starter = (
-        await executeCheck(task, state.starterWs, { benchRoot: benchRoot(), checkNumber: 1 })
+        await executeCheck(task, state.starterWs, { benchRoot: benchRoot(), checkNumber: 1, krivV1 })
       ).result;
     }
     if (state.refWs) {
       state.first = (
-        await executeCheck(task, state.refWs, { benchRoot: benchRoot(), checkNumber: 1 })
+        await executeCheck(task, state.refWs, { benchRoot: benchRoot(), checkNumber: 1, krivV1 })
       ).result;
       if (state.first.pass) {
         state.second = (
-          await executeCheck(task, state.refWs, { benchRoot: benchRoot(), checkNumber: 1 })
+          await executeCheck(task, state.refWs, { benchRoot: benchRoot(), checkNumber: 1, krivV1 })
         ).result;
       }
     }

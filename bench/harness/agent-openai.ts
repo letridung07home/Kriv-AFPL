@@ -260,15 +260,17 @@ export async function runOpenAiTask(
   workspace: string,
   logPath: string,
   config: OpenAiConfig,
-  options: { maxFixRounds: number; maxSteps?: number; noFix?: boolean },
+  options: { maxFixRounds: number; maxSteps?: number; noFix?: boolean; krivV1?: boolean },
 ): Promise<OpenAiTaskOutcome> {
   assertFixedSetting(config);
   const maxFixRounds = options.maxFixRounds;
   const maxSteps = options.maxSteps ?? 30;
   const maxChecks = maxFixRounds + 1;
   const isKriv = task.language === "kriv";
+  // The explicit option wins; task.krivV1 is the fallback for direct calls.
+  const krivV1 = isKriv && (options.krivV1 ?? task.krivV1 === true);
   const solutionPath = isKriv ? "src/solution.kriv" : "src/solution.ts";
-  const referenceFile = isKriv ? "kriv.md" : "typescript.md";
+  const referenceFile = isKriv ? (krivV1 ? "kriv-v1.md" : "kriv.md") : "typescript.md";
   const languageRule = isKriv
     ? "- Do not define fn main(). Tests call your functions directly.\n"
     : "";
@@ -286,7 +288,7 @@ ${languageRule}- Check your work only with run_check. It compiles and tests the 
 - Do not read or write paths outside the workspace.
 
 # Task instructions
-${taskMarkdown(task, maxFixRounds)}
+${taskMarkdown(task, maxFixRounds, krivV1)}
 
 # Task spec
 ${task.spec}
@@ -382,6 +384,7 @@ ${reference}
           const outcome = await performLoggedCheck(task, workspace, logPath, maxFixRounds, {
             benchRootDir: benchRoot(),
             noFix: options.noFix,
+            krivV1,
           });
           output = outcome.message;
           if (outcome.entry?.pass) passed = true;
@@ -417,6 +420,7 @@ export interface ManifestExpectations {
   reasoningEffort: string | null;
   concurrency: number;
   noFix: boolean;
+  krivV1: boolean;
   maxFixRounds: number;
 }
 
@@ -448,7 +452,20 @@ export function manifestMismatches(prior: Manifest, current: ManifestExpectation
   if ((prior.noFix ?? false) !== current.noFix) {
     mismatches.push(`noFix ${prior.noFix ?? false} != ${current.noFix}`);
   }
+  if ((prior.krivV1 ?? false) !== current.krivV1) {
+    mismatches.push(`krivV1 ${prior.krivV1 ?? false} != ${current.krivV1}`);
+  }
   return mismatches;
+}
+
+// Normalize suite tasks for the requested Kriv mode so the manifest, workspace
+// and prompt cannot disagree. v1 mode applies to Kriv tasks only.
+export function normalizeSuiteTasks(tasks: Task[], krivV1: boolean): Task[] {
+  if (!krivV1) return tasks;
+  if (tasks.some((task) => task.language !== "kriv")) {
+    throw new Error("--kriv-v1 applies to Kriv runs only");
+  }
+  return tasks.map((task) => ({ ...task, krivV1: true }));
 }
 
 export interface OpenAiSuiteOptions {
@@ -463,6 +480,7 @@ export interface OpenAiSuiteOptions {
   maxSteps?: number;
   concurrency?: number;
   noFix?: boolean;
+  krivV1?: boolean;
 }
 
 export async function runOpenAiSuite(
@@ -475,6 +493,8 @@ export async function runOpenAiSuite(
     Number.isInteger(options.concurrency) && (options.concurrency ?? 1) > 0 ? options.concurrency! : 1;
   const reasoningEffort = config.reasoningEffort;
   const noFix = options.noFix === true;
+  const krivV1 = language === "kriv" && options.krivV1 === true;
+  const suiteTasks = normalizeSuiteTasks(tasks, krivV1);
   const manifestPath = path.join(options.workDir, "manifest.json");
   mkdirSync(options.workDir, { recursive: true });
   const priorTasks = new Map<string, ManifestTask>();
@@ -497,6 +517,7 @@ export async function runOpenAiSuite(
       reasoningEffort,
       concurrency: requestedWorkers,
       noFix,
+      krivV1,
       maxFixRounds: options.maxFixRounds,
     });
     if (mismatches.length > 0) {
@@ -515,14 +536,16 @@ export async function runOpenAiSuite(
     reasoningEffort,
     concurrency: requestedWorkers,
     noFix,
+    krivV1,
     maxFixRounds: options.maxFixRounds,
     createdAt: priorManifest?.createdAt ?? new Date().toISOString(),
     notes:
       options.notes && options.notes.length > 0 ? options.notes : priorManifest?.notes ?? [],
     tasks: [...(priorManifest?.tasks ?? [])],
   };
+  if (!krivV1) delete manifest.krivV1;
   const maxChecks = options.maxFixRounds + 1;
-  const queue = [...tasks];
+  const queue = [...suiteTasks];
   const workerCount = Math.max(1, Math.min(requestedWorkers, queue.length || 1));
   let failure: unknown = null;
 
@@ -543,7 +566,7 @@ export async function runOpenAiSuite(
         return;
       }
     }
-    prepareWorkspace(task, workspace, options.maxFixRounds, { noFix });
+    prepareWorkspace(task, workspace, options.maxFixRounds, { noFix, krivV1 });
     const meta = JSON.parse(
       readFileSync(path.join(workspace, ".bench", "meta.json"), "utf8"),
     ) as { preparedAt: string };
@@ -562,6 +585,7 @@ export async function runOpenAiSuite(
         maxFixRounds: options.maxFixRounds,
         maxSteps: options.maxSteps,
         noFix,
+        krivV1,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

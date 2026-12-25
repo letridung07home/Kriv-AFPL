@@ -29,6 +29,12 @@ export const CHECK_STEPS = [
     args: ["kriv/spec/verify.mjs"],
   },
   {
+    id: "spec-v1",
+    label: "v1 spec, catalog, generated tables, and reference checks",
+    cmd: "node",
+    args: ["kriv/spec/v1/verify.mjs"],
+  },
+  {
     id: "bench-tests",
     label: "Harness unit tests",
     cmd: "npm",
@@ -57,6 +63,13 @@ export const CHECK_STEPS = [
     cwd: "bench",
   },
   {
+    id: "validate-dev-kriv-v1",
+    label: "Validate dev tasks (Kriv v1)",
+    cmd: "node",
+    args: ["cli.ts", "validate", "--suite", "dev", "--lang", "kriv", "--kriv-v1"],
+    cwd: "bench",
+  },
+  {
     id: "validate-heldout-typescript",
     label: "Validate heldout tasks (TypeScript)",
     cmd: "node",
@@ -71,6 +84,13 @@ export const CHECK_STEPS = [
     cwd: "bench",
   },
   {
+    id: "validate-heldout-kriv-v1",
+    label: "Validate heldout tasks (Kriv v1)",
+    cmd: "node",
+    args: ["cli.ts", "validate", "--suite", "heldout", "--lang", "kriv", "--kriv-v1"],
+    cwd: "bench",
+  },
+  {
     id: "validate-heldout-v2-typescript",
     label: "Validate held-out v2 tasks (TypeScript)",
     cmd: "node",
@@ -82,6 +102,13 @@ export const CHECK_STEPS = [
     label: "Validate held-out v2 tasks (Kriv)",
     cmd: "node",
     args: ["cli.ts", "validate", "--suite", "heldout-v2", "--lang", "kriv"],
+    cwd: "bench",
+  },
+  {
+    id: "validate-heldout-v2-kriv-v1",
+    label: "Validate held-out v2 tasks (Kriv v1)",
+    cmd: "node",
+    args: ["cli.ts", "validate", "--suite", "heldout-v2", "--lang", "kriv", "--kriv-v1"],
     cwd: "bench",
   },
 ];
@@ -104,7 +131,14 @@ export const ROUTES = [
   {
     id: "v1-feature",
     change: "v1 language feature (new v1 files)",
-    checks: ["whitespace", "rust-tests", "release-build", "spec"],
+    checks: [
+      "whitespace",
+      "rust-tests",
+      "release-build",
+      "spec",
+      "spec-v1",
+      "validate-dev-kriv-v1",
+    ],
   },
   {
     id: "docs",
