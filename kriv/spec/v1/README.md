@@ -2,7 +2,7 @@
 
 This folder holds the v1 language spec scaffold. The scope and locked rules are in [v1-scope.md](../../../docs/progress/v1-scope.md); the plan is in [patch-plan.md](../../../docs/progress/patch-plan.md). v1 lives in separate files; the frozen v0 spec stays in the parent [spec folder](../README.md) and is not edited for v1.
 
-Status (2026-12-25): all three pre-registered Phase 1 experiments (`while`, bare statement `match` arms, and `from` names) and the Phase 2 experiment (`?.`, `??`, `?:`) were rejected under the keep rule, and their deltas are reverted from the v1 files. No v1 feature is kept yet, so the reference is the compressed v0 rules, the v1 catalog and stdlib mirror v0, and the `kriv-v1` binary applies the same language rules as v0. The v1 files, generator, verifier, `kriv-v1` binary, and harness `--kriv-v1` mode stay in place.
+Status (2026-12-25): all three pre-registered Phase 1 experiments (`while`, bare statement `match` arms, and `from` names) and the Phase 2 experiment (`?.`, `??`, `?:`) were rejected under the keep rule, and their deltas are reverted from the v1 files. No v1 feature is kept, so the reference is the compressed v0 rules, the v1 catalog and stdlib mirror v0, and the `kriv-v1` binary applies the same language rules as v0. Phase 4 confirmed this state and passed the token gate; the final v1 dev gate then failed all gates, held-out v2 was not run, and v1 closes with no accepted feature and no freeze. The v1 files, generator, verifier, `kriv-v1` binary, and harness `--kriv-v1` mode stay in place.
 
 | File | What it is |
 | --- | --- |
