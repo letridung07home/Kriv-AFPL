@@ -33,17 +33,23 @@ export function taskSourceRoot(task: Task): string {
   return task.language === "kriv" ? path.join(task.dir, "kriv") : task.dir;
 }
 
-export function taskMarkdown(task: Task, maxFixRounds: number): string {
+export function taskMarkdown(
+  task: Task,
+  maxFixRounds: number,
+  krivV1 = task.krivV1 === true,
+): string {
   const maxChecks = maxFixRounds + 1;
   if (task.language === "kriv") {
+    const version = krivV1 ? "v1" : "v0";
+    const command = krivV1 ? "kriv-v1" : "kriv";
     return `# Task: ${task.config.title}
 
-Read \`SPEC.md\`. Write the solution in \`src/solution.kriv\`. \`REFERENCE.md\` has the Kriv v0 rules.
+Read \`SPEC.md\`. Write the solution in \`src/solution.kriv\`. \`REFERENCE.md\` has the Kriv ${version} rules.
 
 - Edit only files under \`src/\`.
 - Do not edit tests. \`./check.sh\` restores \`tests/\` before every run.
 - Do not define \`fn main()\`. Tests call your functions directly.
-- Run \`./check.sh\` to check your work. It runs \`kriv check\` and then \`kriv test\`. Exit code 0 means pass. Exit code 1 means fail and prints the feedback.
+- Run \`./check.sh\` to check your work. It runs \`${command} check\` and then \`${command} test\`. Exit code 0 means pass. Exit code 1 means fail and prints the feedback.
 - Run \`./check.sh\` at most ${maxChecks} times: the first draft plus up to ${maxFixRounds} fix rounds.
 - Stop as soon as \`./check.sh\` passes. Do not run it again after a pass.
 - If \`./check.sh\` says the limit is reached, stop and report the failure.
@@ -82,19 +88,20 @@ function writeCheckScript(
   workspaceDir: string,
   task: Task,
   maxFixRounds: number,
-  language: "typescript" | "kriv",
   noFix: boolean,
+  krivV1: boolean,
 ): void {
   const root = benchRoot();
   const noFixFlag = noFix ? " --no-fix" : "";
-  const langFlag = language === "kriv" ? " \\\n  --lang kriv" : "";
+  const langFlag = task.language === "kriv" ? " \\\n  --lang kriv" : "";
+  const v1Flag = krivV1 ? " \\\n  --kriv-v1" : "";
   const checkScript = `#!/usr/bin/env bash
 set -u
 HERE="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 exec node ${JSON.stringify(path.join(root, "harness", "check-entry.ts"))} \\
   --task ${JSON.stringify(task.dir)} \\
   --workspace "$HERE" \\
-  --log "$HERE/.bench/checks.jsonl"${langFlag} \\
+  --log "$HERE/.bench/checks.jsonl"${langFlag}${v1Flag} \\
   --max-fix-rounds ${maxFixRounds}${noFixFlag}
 `;
   const checkPath = path.join(workspaceDir, "check.sh");
@@ -106,9 +113,11 @@ export function prepareWorkspace(
   task: Task,
   workspaceDir: string,
   maxFixRounds: number,
-  options: { noFix?: boolean } = {},
+  options: { noFix?: boolean; krivV1?: boolean } = {},
 ): string {
   const noFix = options.noFix === true;
+  // The explicit option wins; task.krivV1 is the fallback for direct calls.
+  const krivV1 = task.language === "kriv" && (options.krivV1 ?? (task.krivV1 === true));
   rmSync(workspaceDir, { recursive: true, force: true });
   mkdirSync(path.join(workspaceDir, "src"), { recursive: true });
   mkdirSync(path.join(workspaceDir, "tests"), { recursive: true });
@@ -127,12 +136,11 @@ export function prepareWorkspace(
 
   if (task.language === "kriv") {
     cpSync(
-      path.join(benchRoot(), "reference", "kriv.md"),
+      path.join(benchRoot(), "reference", krivV1 ? "kriv-v1.md" : "kriv.md"),
       path.join(workspaceDir, "REFERENCE.md"),
     );
     writeFileSync(path.join(workspaceDir, "SPEC.md"), task.spec, "utf8");
-    writeFileSync(path.join(workspaceDir, "TASK.md"), taskMarkdown(task, maxFixRounds), "utf8");
-    writeCheckScript(workspaceDir, task, maxFixRounds, "kriv", noFix);
+    writeFileSync(path.join(workspaceDir, "TASK.md"), taskMarkdown(task, maxFixRounds, krivV1), "utf8");
   } else {
     cpSync(
       path.join(benchRoot(), "reference", "typescript.md"),
@@ -155,12 +163,13 @@ export function prepareWorkspace(
     if (!existsSync(nodeModulesLink)) {
       symlinkSync(path.join(benchRoot(), "node_modules"), nodeModulesLink, "dir");
     }
-    writeCheckScript(workspaceDir, task, maxFixRounds, "typescript", noFix);
   }
+  writeCheckScript(workspaceDir, task, maxFixRounds, noFix, krivV1);
 
   const meta = {
     taskId: task.config.id,
     language: task.language,
+    krivV1,
     preparedAt: new Date().toISOString(),
     maxFixRounds,
     noFix,
@@ -171,6 +180,27 @@ export function prepareWorkspace(
     "utf8",
   );
   return workspaceDir;
+}
+
+// Effective v1 mode for a Kriv check. The explicit option wins; otherwise the
+// task and the workspace meta are read-only fallbacks for old workspaces and
+// direct callers.
+export function resolveKrivV1Mode(
+  task: Task,
+  workspaceDir: string,
+  explicit?: boolean,
+): boolean {
+  if (task.language !== "kriv") return false;
+  if (explicit !== undefined) return explicit;
+  if (task.krivV1 === true) return true;
+  const metaPath = path.join(workspaceDir, ".bench", "meta.json");
+  if (!existsSync(metaPath)) return false;
+  try {
+    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as { krivV1?: unknown };
+    return meta.krivV1 === true;
+  } catch {
+    return false;
+  }
 }
 
 export function restoreTests(task: Task, workspaceDir: string): boolean {

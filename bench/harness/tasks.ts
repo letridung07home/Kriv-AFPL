@@ -26,7 +26,11 @@ export function parseLanguage(raw: string | undefined): Language {
   throw new Error(`Unknown language "${raw}". Use "typescript" or "kriv".`);
 }
 
-export function loadTask(taskDir: string, language: Language = "typescript"): Task {
+export function loadTask(
+  taskDir: string,
+  language: Language = "typescript",
+  krivV1 = false,
+): Task {
   const configPath = path.join(taskDir, "task.json");
   if (!existsSync(configPath)) {
     throw new Error(`Missing task.json in ${taskDir}`);
@@ -39,29 +43,43 @@ export function loadTask(taskDir: string, language: Language = "typescript"): Ta
     ? path.join(taskDir, "kriv", "spec.md")
     : path.join(taskDir, "spec.md");
   const spec = existsSync(specPath) ? readFileSync(specPath, "utf8") : "";
-  return { config, dir: taskDir, spec, language };
+  return { config, dir: taskDir, spec, language, krivV1: language === "kriv" && krivV1 };
 }
 
-export function loadSuite(suite: string, language: Language = "typescript"): Task[] {
+export function loadSuite(
+  suite: string,
+  language: Language = "typescript",
+  krivV1 = false,
+): Task[] {
   const dir = suiteDir(suite);
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .map((name) => path.join(dir, name))
     .filter((p) => statSync(p).isDirectory())
     .sort()
-    .map((p) => loadTask(p, language));
+    .map((p) => loadTask(p, language, krivV1));
 }
 
-export function findTask(suite: string, id: string, language: Language = "typescript"): Task {
+export function findTask(
+  suite: string,
+  id: string,
+  language: Language = "typescript",
+  krivV1 = false,
+): Task {
   const dir = path.join(suiteDir(suite), id);
   if (!existsSync(dir)) {
     throw new Error(`Task ${id} not found in suite ${suite}`);
   }
-  return loadTask(dir, language);
+  return loadTask(dir, language, krivV1);
 }
 
-export function selectTasks(suite: string, ids: string[], language: Language = "typescript"): Task[] {
-  const all = loadSuite(suite, language);
+export function selectTasks(
+  suite: string,
+  ids: string[],
+  language: Language = "typescript",
+  krivV1 = false,
+): Task[] {
+  const all = loadSuite(suite, language, krivV1);
   if (ids.length === 0) return all;
   const byId = new Map(all.map((t) => [t.config.id, t]));
   return ids.map((id) => {

@@ -23,7 +23,7 @@ import {
   syntheticRuntimeFailure,
   type ReporterReport,
 } from "./classify.ts";
-import { restoreTests, solutionHash } from "./workspace.ts";
+import { resolveKrivV1Mode, restoreTests, solutionHash } from "./workspace.ts";
 
 interface ProcessResult {
   code: number | null;
@@ -210,15 +210,17 @@ export interface ExecutedCheck {
   testsRestored: boolean;
 }
 
-function resolveKrivBinary(root: string): { path: string | null; hint: string } {
-  const envBin = process.env.KRIV_BIN?.trim();
+function resolveKrivBinary(root: string, krivV1 = false): { path: string | null; hint: string } {
+  const envVar = krivV1 ? "KRIV_V1_BIN" : "KRIV_BIN";
+  const binary = krivV1 ? "kriv-v1" : "kriv";
+  const envBin = process.env[envVar]?.trim();
   if (envBin) {
-    return { path: existsSync(envBin) ? envBin : null, hint: `KRIV_BIN=${envBin}` };
+    return { path: existsSync(envBin) ? envBin : null, hint: `${envVar}=${envBin}` };
   }
   const repo = path.resolve(root, "..");
   const candidates = [
-    path.join(repo, "kriv", "target", "release", "kriv"),
-    path.join(repo, "kriv", "target", "debug", "kriv"),
+    path.join(repo, "kriv", "target", "release", binary),
+    path.join(repo, "kriv", "target", "debug", binary),
   ];
   const found = candidates.find((p) => existsSync(p));
   return { path: found ?? null, hint: candidates.join(" or ") };
@@ -232,6 +234,7 @@ async function executeKrivCheck(
   testsRestored: boolean,
   root: string,
   noFix: boolean,
+  krivV1: boolean,
 ): Promise<ExecutedCheck> {
   const srcRel = listFiles(path.join(workspaceDir, "src"))
     .filter((f) => f.endsWith(".kriv"))
@@ -242,7 +245,9 @@ async function executeKrivCheck(
   const entryRel = testRel.includes("tests/solution.test.kriv")
     ? "tests/solution.test.kriv"
     : testRel[0] ?? null;
-  const binary = resolveKrivBinary(root);
+  const binary = resolveKrivBinary(root, krivV1);
+  const binaryLabel = krivV1 ? "kriv-v1" : "kriv";
+  const binaryEnv = krivV1 ? "KRIV_V1_BIN" : "KRIV_BIN";
 
   let compile: CompileResult;
   if (srcRel.length === 0) {
@@ -262,7 +267,7 @@ async function executeKrivCheck(
       durationMs: 0,
     };
   } else if (!binary.path) {
-    const message = `Kriv compiler binary not found (${binary.hint}). Build it with "cargo build --release" in kriv/, or set KRIV_BIN.`;
+    const message = `${krivV1 ? "Kriv v1 compiler" : "Kriv compiler"} binary not found (${binary.hint}). Build it with "cargo build --release" in kriv/, or set ${binaryEnv}.`;
     compile = {
       ok: false,
       errors: [{ code: "KRIV-BIN", file: "<compiler>", line: 0, column: 0, message, fixState: "no-fix" }],
@@ -294,7 +299,7 @@ async function executeKrivCheck(
           file: "<compiler>",
           line: 0,
           column: 0,
-          message: trimText(raw, 800) || `kriv check exited with code ${proc.code}`,
+          message: trimText(raw, 800) || `${binaryLabel} check exited with code ${proc.code}`,
           fixState: "no-fix",
         },
       ];
@@ -358,13 +363,17 @@ async function executeKrivCheck(
       failures.push(
         syntheticRuntimeFailure(
           "TestRunner",
-          `kriv test exited with code ${proc.code}.\n${trimText(raw, 800)}`,
+          `${binaryLabel} test exited with code ${proc.code}.\n${trimText(raw, 800)}`,
         ),
       );
     }
     if (report && report.ok === false && failures.length === 0 && tests.total > 0) {
       failures.push(
-        syntheticRuntimeFailure("TestRunner", "kriv test reported a failure without a failing test.", "tests"),
+        syntheticRuntimeFailure(
+          "TestRunner",
+          `${binaryLabel} test reported a failure without a failing test.`,
+          "tests",
+        ),
       );
     }
     if (failures.length === 0 && report && proc.code === 0 && report.ok !== false && tests.total === 0) {
@@ -552,6 +561,8 @@ export interface ExecuteCheckOptions {
   benchRoot?: string;
   checkNumber?: number;
   noFix?: boolean;
+  // Explicit Kriv v1 mode; when omitted, the task and workspace meta are the fallback.
+  krivV1?: boolean;
   // Precomputed TypeScript compile result for this workspace; used by validation.
   compiled?: CompileResult;
 }
@@ -568,6 +579,7 @@ export async function executeCheck(
   const testsRestored = restoreTests(task, workspaceDir);
   if (task.language === "kriv") {
     const noFix = options.noFix ?? workspaceNoFix(workspaceDir);
+    const krivV1 = resolveKrivV1Mode(task, workspaceDir, options.krivV1);
     return executeKrivCheck(
       task,
       workspaceDir,
@@ -576,6 +588,7 @@ export async function executeCheck(
       testsRestored,
       root,
       noFix,
+      krivV1,
     );
   }
 
@@ -752,7 +765,7 @@ export async function performLoggedCheck(
   workspaceDir: string,
   logPath: string,
   maxFixRounds: number,
-  options: { benchRootDir?: string; noFix?: boolean } = {},
+  options: { benchRootDir?: string; noFix?: boolean; krivV1?: boolean } = {},
 ): Promise<LoggedCheckOutcome> {
   const existing = readCheckLog(logPath);
   if (existing.some((e) => e.pass)) {
@@ -776,6 +789,7 @@ export async function performLoggedCheck(
     benchRoot: options.benchRootDir,
     checkNumber,
     noFix: options.noFix,
+    krivV1: options.krivV1,
   });
   const entry: CheckLogEntry = {
     ...executed.result,

@@ -67,7 +67,7 @@ After the table, add a short analysis:
 
 Use a name that says what changed, and put the report in the folder for its stage and phase. Keep the report file name and the work directory name the same; do not rename a report when a stage closes. Put `dev`, `heldout`, or `heldout-v2` in the run ID.
 
-- Report folder: the folder for the run's stage and phase under `bench/results/`; see [Folder layout](../../bench/results/README.md#folder-layout). For example, `bench/results/m5/baseline-kriv-hy4-flash-nothinking` for a stage without phases, or the planned folder `bench/results/v1/phase1/<name>` for a v1 phase once the harness v1 mode exists.
+- Report folder: the folder for the run's stage and phase under `bench/results/`; see [Folder layout](../../bench/results/README.md#folder-layout). For example, `bench/results/m5/baseline-kriv-hy4-flash-nothinking` for a stage without phases, or `bench/results/v1/phase2/<name>` for a v1 phase run with `--kriv-v1` (harness v1 mode).
 - Report file name: `<name>-hy4-flash-nothinking`, with a `.md`, a small summary `.json` tracked in git, and a `.full.json` published to the `bench-runs` GitHub release (not in git). Include the language or suite when the change name alone is not clear (for example `repeat1-kriv-hy4-flash-nothinking`); the locked M6 Phase 0 names are in [benchmark-protocol.md](../progress/benchmark-protocol.md#benchmark-setting).
 - Work directory: `bench/runs/<report-name>` (raw runs stay ungrouped under `bench/runs/`).
 - Run IDs: `<language>-dev-<name>`, `<language>-heldout-<name>`, or `<language>-heldout-v2-<name>`, where `<language>` is `kriv` or `typescript` (for example `kriv-dev-repeat1-hy4-flash-nothinking`).

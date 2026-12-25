@@ -14,12 +14,23 @@ use crate::loader::{self, LoadResult};
 
 const RUNTIME_HEADER: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../runtime/src/kriv_runtime.h"));
 const REFERENCE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../spec/reference.md"));
+const REFERENCE_V1: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../spec/v1/reference.md"));
 const RUNTIME_A: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libkriv_runtime.a"));
 const RUNTIME_A_FAKE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libkriv_runtime_fake.a"));
 
 static BUILD_COUNTER: AtomicU32 = AtomicU32::new(1);
 
 pub fn run_cli(args: &[String]) -> u8 {
+    crate::v1::set_enabled(false);
+    run_cli_mode(args)
+}
+
+pub fn run_cli_v1(args: &[String]) -> u8 {
+    crate::v1::set_enabled(true);
+    run_cli_mode(args)
+}
+
+fn run_cli_mode(args: &[String]) -> u8 {
     if args.is_empty() {
         print_usage();
         return 2;
@@ -33,7 +44,7 @@ pub fn run_cli(args: &[String]) -> u8 {
         "run" => cmd_run(&args[1..]),
         "spec" => cmd_spec(&args[1..]),
         "version" | "--version" => {
-            println!("kriv {}", env!("CARGO_PKG_VERSION"));
+            println!("{} {}", binary_name(), env!("CARGO_PKG_VERSION"));
             0
         }
         "help" | "--help" | "-h" => {
@@ -48,9 +59,17 @@ pub fn run_cli(args: &[String]) -> u8 {
     }
 }
 
+fn binary_name() -> &'static str {
+    if crate::v1::enabled() {
+        "kriv-v1"
+    } else {
+        "kriv"
+    }
+}
+
 fn print_usage() {
     eprintln!(
-        "usage: kriv <command> [options]\n\
+        "usage: {} <command> [options]\n\
          \n\
          commands:\n\
          \x20 check [--json] <file>         type, name, effect and test checks\n\
@@ -59,7 +78,8 @@ fn print_usage() {
          \x20 test [--json] <file>          build and run all tests, twice in reverse order\n\
          \x20 build <file> [-o <out>]       compile to a native binary\n\
          \x20 run <file>                    compile and run main\n\
-         \x20 spec                          print the language reference and generated tables"
+         \x20 spec                          print the language reference and generated tables",
+        binary_name()
     );
 }
 
@@ -511,18 +531,23 @@ fn cmd_test(args: &[String]) -> u8 {
 }
 
 fn cmd_spec(_args: &[String]) -> u8 {
+    let (reference, catalog): (&str, &[crate::catalog::ErrorMeta]) = if crate::v1::enabled() {
+        (REFERENCE_V1, crate::catalog_v1::CATALOG)
+    } else {
+        (REFERENCE, crate::catalog::CATALOG)
+    };
     let mut out = String::new();
-    out.push_str(REFERENCE.trim_end());
+    out.push_str(reference.trim_end());
     out.push_str("\n\n# Stdlib (generated from compiler tables)\n\n");
     for (sig, rule) in crate::stdlib::STDLIB {
         out.push_str(&format!("- `{}` — {}\n", sig, rule));
     }
     out.push_str("\n# Error codes (generated from compiler tables)\n\n");
-    for m in crate::catalog::CATALOG {
+    for m in catalog {
         out.push_str(&format!("- `{}` {} — `{}`\n", m.code, m.state, m.template));
     }
     out.push_str("\n# No-fix compile codes (generated from compiler tables)\n\n");
-    for m in crate::catalog::CATALOG {
+    for m in catalog {
         if m.code.starts_with("KRV-E") && m.state == "no-fix" {
             out.push_str(&format!("- `{}` — {}\n", m.code, m.rule));
         }

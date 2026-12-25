@@ -76,6 +76,7 @@ export interface ReportMeta {
   reasoningEffort?: string | null;
   concurrency?: number;
   noFix?: boolean;
+  krivV1?: boolean;
   maxFixRounds: number;
   createdAt: string;
   collectedAt: string;
@@ -275,10 +276,15 @@ export function renderMarkdown(summary: BenchSummary | ReportSummary): string {
   lines.push(
     `| Language baseline | ${
       language === "kriv"
-        ? "Kriv v0 (kriv check + kriv test, gcc backend)"
+        ? meta.krivV1 === true
+          ? "Kriv v1 (kriv-v1 check + kriv-v1 test, gcc backend)"
+          : "Kriv v0 (kriv check + kriv test, gcc backend)"
         : "TypeScript (Node.js 24, tsc strict)"
     } |`,
   );
+  if (meta.krivV1 === true) {
+    lines.push(`| Kriv rules | v1 |`);
+  }
   lines.push(`| Agent | ${tableCell(meta.agent)}${meta.model ? ` (${tableCell(meta.model)})` : ""} |`);
   const reasoning =
     meta.reasoningEffort === undefined

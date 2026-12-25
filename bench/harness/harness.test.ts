@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -9,6 +10,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { analyzeRun } from "./rounds.ts";
@@ -36,9 +38,10 @@ import {
   loadOpenAiConfig,
   manifestMismatches,
   normalizeBaseUrl,
+  normalizeSuiteTasks,
 } from "./agent-openai.ts";
 import { executeCheck } from "./checker.ts";
-import { benchRoot, loadTask } from "./tasks.ts";
+import { benchRoot, loadTask, selectTasks } from "./tasks.ts";
 import { prepareWorkspace } from "./workspace.ts";
 import type { Cause, CheckLogEntry } from "./types.ts";
 
@@ -640,6 +643,7 @@ test("manifestMismatches enforces run settings and accepts old manifests without
     reasoningEffort: "none",
     concurrency: 4,
     noFix: false,
+    krivV1: false,
     maxFixRounds: 4,
   };
   assert.deepEqual(manifestMismatches(prior, current), []);
@@ -650,6 +654,68 @@ test("manifestMismatches enforces run settings and accepts old manifests without
   assert.deepEqual(manifestMismatches(prior, { ...current, noFix: true }), ["noFix false != true"]);
   const legacy = { ...prior, reasoningEffort: undefined, concurrency: undefined, noFix: undefined };
   assert.deepEqual(manifestMismatches(legacy, { ...current, reasoningEffort: null }), []);
+});
+
+test("manifestMismatches enforces the Kriv v1 mode and defaults legacy manifests to v0", () => {
+  const prior = {
+    runId: "r",
+    suite: "dev",
+    language: "kriv" as const,
+    agent: "openai-compatible",
+    model: "hy4-flash",
+    reasoningEffort: "none",
+    concurrency: 4,
+    maxFixRounds: 4,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    tasks: [],
+  };
+  const current = {
+    runId: "r",
+    suite: "dev",
+    language: "kriv" as const,
+    model: "hy4-flash",
+    reasoningEffort: "none",
+    concurrency: 4,
+    noFix: false,
+    krivV1: false,
+    maxFixRounds: 4,
+  };
+  assert.deepEqual(manifestMismatches(prior, current), []);
+  assert.deepEqual(manifestMismatches(prior, { ...current, krivV1: true }), [
+    "krivV1 false != true",
+  ]);
+  const v1Prior = { ...prior, krivV1: true };
+  assert.deepEqual(manifestMismatches(v1Prior, { ...current, krivV1: true }), []);
+  assert.deepEqual(manifestMismatches(v1Prior, current), ["krivV1 true != false"]);
+});
+
+test("renderMarkdown records Kriv v1 rules and keeps v0 output unchanged", () => {
+  const task = makeTaskReport("a", {});
+  const baseMeta = {
+    title: "k",
+    runId: "r",
+    suite: "dev",
+    language: "kriv" as const,
+    agent: "a",
+    maxFixRounds: 4,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    collectedAt: "2026-01-01T00:00:01.000Z",
+    notes: [],
+  };
+  const v1 = renderMarkdown({
+    meta: { ...baseMeta, krivV1: true },
+    metrics: computeMetrics([task]),
+    tasks: [task],
+  });
+  assert.match(v1, /\| Language baseline \| Kriv v1 \(kriv-v1 check \+ kriv-v1 test, gcc backend\) \|/);
+  assert.match(v1, /\| Kriv rules \| v1 \|/);
+  const v0 = renderMarkdown({
+    meta: baseMeta,
+    metrics: computeMetrics([task]),
+    tasks: [task],
+  });
+  assert.match(v0, /\| Language baseline \| Kriv v0 \(kriv check \+ kriv test, gcc backend\) \|/);
+  assert.doesNotMatch(v0, /\| Kriv rules \|/);
 });
 
 test("stripKrivFixes removes the fix state and patch from every error", () => {
@@ -1005,10 +1071,196 @@ test("kept result JSON files are small summaries that point to the full report r
   }
 });
 
+test("prepareWorkspace with krivV1 uses the v1 reference, task text, and metadata", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "kriv-v1-ws-test-"));
+  try {
+    const selected = selectTasks("dev", ["eval-expr"], "kriv", true);
+    assert.equal(selected[0].krivV1, true);
+    const v1Ws = path.join(tmp, "v1");
+    prepareWorkspace(selected[0], v1Ws, 4);
+    const ref = readFileSync(path.join(v1Ws, "REFERENCE.md"), "utf8");
+    assert.ok(ref.startsWith("# Kriv reference (benchmark v1)\n"), "v1 REFERENCE.md preamble");
+    assert.ok(ref.includes("# Kriv v1 reference\n"), "v1 REFERENCE.md body");
+    const taskMd = readFileSync(path.join(v1Ws, "TASK.md"), "utf8");
+    assert.match(taskMd, /Kriv v1 rules/);
+    assert.match(taskMd, /`kriv-v1 check` and then `kriv-v1 test`/);
+    const v1Script = readFileSync(path.join(v1Ws, "check.sh"), "utf8");
+    assert.match(v1Script, /--lang kriv/);
+    assert.match(v1Script, /--kriv-v1/);
+    const v1Meta = JSON.parse(readFileSync(path.join(v1Ws, ".bench", "meta.json"), "utf8")) as {
+      krivV1?: boolean;
+    };
+    assert.equal(v1Meta.krivV1, true);
+
+    // The explicit option applies v1 mode to a task loaded without it, and
+    // explicit false overrides a v1 task.
+    const plainTask = loadTask(path.join(benchRoot(), "tasks", "dev", "eval-expr"), "kriv");
+    assert.equal(plainTask.krivV1, false);
+    const explicitWs = path.join(tmp, "explicit-v1");
+    prepareWorkspace(plainTask, explicitWs, 4, { krivV1: true });
+    assert.ok(
+      readFileSync(path.join(explicitWs, "REFERENCE.md"), "utf8").startsWith(
+        "# Kriv reference (benchmark v1)\n",
+      ),
+      "explicit krivV1 must use the v1 reference",
+    );
+    assert.match(readFileSync(path.join(explicitWs, "TASK.md"), "utf8"), /Kriv v1 rules/);
+    assert.match(readFileSync(path.join(explicitWs, "check.sh"), "utf8"), /--kriv-v1/);
+    const explicitMeta = JSON.parse(
+      readFileSync(path.join(explicitWs, ".bench", "meta.json"), "utf8"),
+    ) as { krivV1?: boolean };
+    assert.equal(explicitMeta.krivV1, true);
+    const forcedV0Ws = path.join(tmp, "forced-v0");
+    prepareWorkspace(selected[0], forcedV0Ws, 4, { krivV1: false });
+    assert.ok(
+      readFileSync(path.join(forcedV0Ws, "REFERENCE.md"), "utf8").startsWith(
+        "# Kriv reference (benchmark baseline)\n",
+      ),
+      "explicit krivV1 false must use the v0 reference",
+    );
+    assert.doesNotMatch(readFileSync(path.join(forcedV0Ws, "check.sh"), "utf8"), /--kriv-v1/);
+
+    const v0Task = loadTask(path.join(benchRoot(), "tasks", "dev", "eval-expr"), "kriv");
+    const v0Ws = path.join(tmp, "v0");
+    prepareWorkspace(v0Task, v0Ws, 4);
+    assert.ok(
+      readFileSync(path.join(v0Ws, "REFERENCE.md"), "utf8").startsWith(
+        "# Kriv reference (benchmark baseline)\n",
+      ),
+      "v0 REFERENCE.md preamble",
+    );
+    const v0Md = readFileSync(path.join(v0Ws, "TASK.md"), "utf8");
+    assert.match(v0Md, /Kriv v0 rules/);
+    assert.doesNotMatch(v0Md, /Kriv v1 rules/);
+    assert.doesNotMatch(readFileSync(path.join(v0Ws, "check.sh"), "utf8"), /--kriv-v1/);
+    const v0Meta = JSON.parse(readFileSync(path.join(v0Ws, ".bench", "meta.json"), "utf8")) as {
+      krivV1?: boolean;
+    };
+    assert.equal(v0Meta.krivV1, false);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("normalizeSuiteTasks applies v1 mode to Kriv tasks only", () => {
+  const krivTask = loadTask(path.join(benchRoot(), "tasks", "dev", "eval-expr"), "kriv");
+  assert.equal(krivTask.krivV1, false);
+  const normalized = normalizeSuiteTasks([krivTask], true);
+  assert.equal(normalized[0].krivV1, true);
+  assert.equal(normalized[0].language, "kriv");
+  assert.equal(krivTask.krivV1, false, "the input task must not be mutated");
+  assert.deepEqual(normalizeSuiteTasks([krivTask], false), [krivTask]);
+  const tsTask = loadTask(path.join(benchRoot(), "tasks", "dev", "eval-expr"), "typescript");
+  assert.throws(() => normalizeSuiteTasks([tsTask], true), /--kriv-v1 applies to Kriv runs only/);
+});
+
 const krivRepo = path.resolve(benchRoot(), "..");
 const krivBuilt =
   existsSync(path.join(krivRepo, "kriv", "target", "release", "kriv")) ||
   existsSync(path.join(krivRepo, "kriv", "target", "debug", "kriv"));
+
+test("executeCheck uses the v1 binary label and explicit v1 mode when meta is missing", async () => {
+  const task = loadTask(path.join(benchRoot(), "tasks", "dev", "eval-expr"), "kriv");
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "kriv-v1-label-test-"));
+  const prevV1 = process.env.KRIV_V1_BIN;
+  const prevV0 = process.env.KRIV_BIN;
+  try {
+    const fakeV1 = path.join(tmp, "fake-v1.sh");
+    const fakeV0 = path.join(tmp, "fake-v0.sh");
+    writeFileSync(fakeV1, "#!/usr/bin/env bash\nexit 7\n", "utf8");
+    writeFileSync(fakeV0, "#!/usr/bin/env bash\nexit 9\n", "utf8");
+    chmodSync(fakeV1, 0o755);
+    chmodSync(fakeV0, 0o755);
+    process.env.KRIV_V1_BIN = fakeV1;
+    process.env.KRIV_BIN = fakeV0;
+
+    const wsV1 = path.join(tmp, "v1");
+    prepareWorkspace(task, wsV1, 4, { krivV1: true });
+    rmSync(path.join(wsV1, ".bench", "meta.json"), { force: true });
+    const v1 = await executeCheck(task, wsV1, {
+      benchRoot: benchRoot(),
+      checkNumber: 1,
+      krivV1: true,
+    });
+    assert.equal(v1.result.compile.ok, false);
+    assert.match(v1.result.compile.errors[0].message, /kriv-v1 check exited with code 7/);
+
+    const wsV0 = path.join(tmp, "v0");
+    prepareWorkspace(task, wsV0, 4, { krivV1: false });
+    rmSync(path.join(wsV0, ".bench", "meta.json"), { force: true });
+    const v0 = await executeCheck(task, wsV0, { benchRoot: benchRoot(), checkNumber: 1 });
+    assert.equal(v0.result.compile.ok, false);
+    assert.match(v0.result.compile.errors[0].message, /^kriv check exited with code 9/);
+  } finally {
+    if (prevV1 === undefined) delete process.env.KRIV_V1_BIN;
+    else process.env.KRIV_V1_BIN = prevV1;
+    if (prevV0 === undefined) delete process.env.KRIV_BIN;
+    else process.env.KRIV_BIN = prevV0;
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+const krivV1Binary = [
+  path.join(krivRepo, "kriv", "target", "release", "kriv-v1"),
+  path.join(krivRepo, "kriv", "target", "debug", "kriv-v1"),
+].find((p) => existsSync(p));
+
+test(
+  "check-entry honors --kriv-v1 without workspace meta",
+  { skip: krivV1Binary ? false : "kriv-v1 binary is not built" },
+  () => {
+    const task = loadTask(path.join(benchRoot(), "tasks", "dev", "eval-expr"), "kriv");
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "kriv-v1-entry-test-"));
+    try {
+      const ws = path.join(tmp, "ws");
+      prepareWorkspace(task, ws, 4, { krivV1: true });
+      rmSync(path.join(ws, ".bench", "meta.json"), { force: true });
+      const marker = path.join(tmp, "v1-called.txt");
+      const wrapper = path.join(tmp, "v1-wrapper.sh");
+      writeFileSync(
+        wrapper,
+        `#!/usr/bin/env bash\necho called >> ${JSON.stringify(marker)}\nexec ${JSON.stringify(krivV1Binary)} "$@"\n`,
+        "utf8",
+      );
+      chmodSync(wrapper, 0o755);
+      const logPath = path.join(ws, ".bench", "checks.jsonl");
+      const res = spawnSync(
+        process.execPath,
+        [
+          path.join(benchRoot(), "harness", "check-entry.ts"),
+          "--task",
+          task.dir,
+          "--workspace",
+          ws,
+          "--log",
+          logPath,
+          "--lang",
+          "kriv",
+          "--kriv-v1",
+          "--max-fix-rounds",
+          "1",
+        ],
+        {
+          cwd: benchRoot(),
+          encoding: "utf8",
+          env: { ...process.env, KRIV_V1_BIN: wrapper, KRIV_BIN: path.join(tmp, "missing-kriv") },
+        },
+      );
+      assert.ok(
+        existsSync(marker),
+        `check-entry must call the v1 binary: ${res.stdout ?? ""}${res.stderr ?? ""}`,
+      );
+      const entries = readFileSync(logPath, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { checkNumber: number });
+      assert.equal(entries.length, 1);
+      assert.equal(entries[0].checkNumber, 1);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+);
 
 test(
   "executeCheck reads noFix from workspace meta and strips fixes in verification",

@@ -1,10 +1,26 @@
 //! Error construction helpers. Every compile error is data.
 
 use crate::ast::{Edit, Error, Sources, Span};
-use crate::catalog;
+use crate::{catalog, catalog_v1, v1};
+
+fn catalog_template(code: &str) -> &'static str {
+    if v1::enabled() {
+        catalog_v1::template(code)
+    } else {
+        catalog::template(code)
+    }
+}
+
+fn catalog_state(code: &str) -> &'static str {
+    if v1::enabled() {
+        catalog_v1::state(code)
+    } else {
+        catalog::state(code)
+    }
+}
 
 pub fn fill_template(code: &str, args: &[(&str, &str)]) -> String {
-    let mut msg = catalog::template(code).to_string();
+    let mut msg = catalog_template(code).to_string();
     for (k, v) in args {
         msg = msg.replace(&format!("{{{}}}", k), v);
     }
@@ -34,7 +50,7 @@ pub fn make_error(
         file,
         line,
         column,
-        state: catalog::state(code).to_string(),
+        state: catalog_state(code).to_string(),
         message: fill_template(code, args),
         found: found.to_string(),
         needed: needed.to_string(),

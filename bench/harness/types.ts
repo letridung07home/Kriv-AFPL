@@ -79,6 +79,7 @@ export interface Task {
   dir: string;
   spec: string;
   language: Language;
+  krivV1?: boolean;
 }
 
 export interface ManifestTask {
@@ -98,6 +99,7 @@ export interface Manifest {
   reasoningEffort?: string | null;
   concurrency?: number;
   noFix?: boolean;
+  krivV1?: boolean;
   maxFixRounds: number;
   createdAt: string;
   notes?: string[];
