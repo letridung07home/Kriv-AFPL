@@ -130,3 +130,87 @@ Experiment 4 tests `?.`, `??`, and `?:` from [v1-later-features.md](v1-later-fea
 - **Run 2:** missed the keep rule. The run was stopped by a runner restart during workspace setup and resumed with the same command and work directory; finished tasks were skipped, and the report keeps the original manifest settings. One-try 12/25 is below 17/25, final pass 19/25 is below 23/25, and three stable-pass tasks failed: `chess-move-validator` (3 rounds, final `runtime-error`, `KRV-R001`/`KRV-T001`), `next-birthday` (4 rounds, final `compile-error-no-fix`, `KRV-E319`/`KRV-E350`), and `read-config` (3 rounds, final `compile-error-no-fix`, `KRV-E007`/`KRV-E313`/`KRV-E101`/`KRV-E303`). Other failures: `json-patch-apply` (4 rounds, `compile-error-no-fix`), `mini-interpreter` (4 rounds, `compile-error-no-fix`, `KRV-E324`), `sql-select` (4 rounds, final `runtime-error`, `KRV-R001`/`KRV-T003`).
 - **Rounds:** Run 1 causes: 38 `compile-error-no-fix`, 7 `test-failure`, 1 `runtime-error`, 1 `compile-error-with-fix`. Run 2 causes: 36 `compile-error-no-fix`, 4 `runtime-error`, 2 `test-failure`.
 - **Decision:** reject the null forms feature under the keep rule. Neither run passes (both miss one-try and final pass and fail stable-pass tasks), so no third run. Both runs meet the target-class bar, but `KRV-E324` is low while agents write `??` on non-nullable values instead, which adds the large `KRV-E350` cost; `?.` and `?:` barely appear in final solutions. The delta is reverted from the v1 files (lexer, parser, AST, checker, formatter, codegen, tests, v1 reference, catalog rows `KRV-E349`-`KRV-E352`, token counts, generated tables, and `bench/reference/kriv-v1.md` sync); the v1 scaffold stays, the v0 Phase 0 baseline stays current, and held-out v2 was not run. All four locked experiments are complete with no kept feature; Phase 3 from [v1-later-phases.md](v1-later-phases.md) is next.
+
+## v1 Phase 3 adaptation audit (2026-12-25)
+
+The audit uses the eight v1 dev reports (200 task-runs): the six Phase 1 runs (`v1-while`, `v1-match-arms`, `v1-from-name`, and repeats) and the two Phase 2 runs (`v1-null-forms`, and repeat). Each run had one feature delta active; all four deltas are rejected and reverted, so the current v1 rules equal v0. Numbers come from the full report JSON (`checkLog` compile errors, round records, and final solutions). No run was made.
+
+Headline over the eight runs: one-try 60.0% (120/200), final pass 84.0% (168/200), first draft 34.5% (69/200), mean fix rounds 1.48 (295/200), fix success 44.7% (132/295). Of the 131 first-draft misses, the primary classes are `KRV-E344` 47, `KRV-E007` 44, `KRV-T001` 9, `KRV-E324` 7, `KRV-E332` 6, `KRV-E001` 4, `KRV-E319` 3, `KRV-E317` 3, `KRV-E006` 2, `KRV-E350` 2, and `KRV-E316`, `KRV-E303`, `KRV-R003`, `KRV-R001` 1 each. `KRV-E344` appears only in the six runs without the `while` delta; `KRV-E350` only in the two null-forms runs.
+
+Class costs over the eight reports (mean, range, failed-check occurrences, report-task runs with the class in a failed check, first-draft primary):
+
+| Class | Mean cost | Range | Occurrences | Task-runs | First-draft primary |
+| --- | ---: | --- | ---: | ---: | ---: |
+| `KRV-E007` | 5.28 | 3.26–6.81 | 143 | 72 | 44 |
+| `KRV-E344` | 4.37 | 0.00–7.27 | 54 | 53 | 47 |
+| `KRV-T001` | 4.19 | 0.50–7.00 | 42 | 28 | 9 |
+| `KRV-E303` | 3.35 | 1.65–5.20 | 104 | 55 | 1 |
+| `KRV-E319` | 2.62 | 1.00–4.70 | 44 | 25 | 3 |
+| `KRV-E350` | 2.55 | 0.00–11.08 | 45 | 14 | 2 |
+| `KRV-E324` | 2.40 | 0.00–5.50 | 37 | 19 | 7 |
+| `KRV-E101` | 1.79 | 0.78–3.87 | 73 | 42 | 0 |
+| `KRV-E313` | 1.72 | 0.25–3.08 | 68 | 36 | 0 |
+| `KRV-E332` | 0.75 | 0.00–1.00 | 6 | 6 | 6 |
+
+Occurrences count failed checks that contain the class. `KRV-E350` costs 11.08 and 9.29 in the two null-forms runs and 0 elsewhere; `KRV-E344` costs 0 in the two `while` runs.
+
+### Arrow functions and closures — no closures in v1
+
+- Actual `=>` tokens (`expected newline, found =>`): 140 error-message occurrences in 66 failed checks across all eight reports (128 in 59 checks before the final check); 52 in first checks, across 25 first-check task-runs in six tasks (`chess-move-validator`, `read-config`, `sql-select`, `validate-user`, `http-get-user`, `json-patch-apply`).
+- All 66 failed checks with a `=>` token across all rounds trace to match-arm or pattern syntax: 40 statement `match` arms with bare `return`/`fail`/`if`, 14 assignments used as a match-arm expression (`pat => x = ...`), 12 unqualified named-variant patterns (`Found { ... }`); 0 other. First checks split 16/6/3. The 34 later non-final checks are 26 statement or assignment arm cascades in seven tasks and 8 `json-patch-apply` pattern or arm errors.
+- No first draft, later round, or passing final solution has a genuine arrow function. The 684 final-solution lines with `=>` follow match-arm syntax; seven failed final solutions still end with match-arm or pattern `=>` errors (12 messages in 7 final checks). This matches the M6 Phase 1 `KRV-E346` diagnostic (two hits in run 1, both statement-arm cascades; none in run 2).
+- One first-draft task-run (`sql-select`, `while` run 1) wrote a parenthesized type (`expected type, found (` four times); it cleared after one edit.
+- **Decision:** record "no closures in v1." No arrow functions, function values, or partial closure syntax; do not scope a closure change.
+
+### Unchecked `as` casts — keep out
+
+- `found as` messages: 85 error-message occurrences in 32 failed checks in 13 task-runs across all eight reports; 29 first-check occurrences in 11 task-runs across three tasks (`mini-interpreter` in all eight runs, `eval-expr` in two, `rle-codec` in one).
+- `as` is the first error in 4 first-draft misses (`mini-interpreter` in both `while` runs, `eval-expr` `while` repeat 2, `rle-codec` `while` run 1). It sits inside `KRV-E007` and is not a top class cost.
+- Three failed final solutions still contain an `as` cast (`eval-expr` from-name run 1; `mini-interpreter` from-name repeat 2 and match-arms repeat 2); no passing final solution uses `as`.
+- **Decision:** keep unchecked `as` casts out. `match` and narrowing express these cases. Revisit only if a later log shows a top cost that checked conversion cannot express.
+
+### Library adaptation — no comparator sort or special helper
+
+- `KRV-E332` (`sort is not available on [[Int]]`): 6 failed-check occurrences in 6 first-check task-runs, all in one task (`merge-intervals`), in 6 of 8 reports; first-draft primary in all 6; cost 1.0 in each affected run (mean 0.75 over 8).
+- `merge-intervals` passes in all eight runs and clears `KRV-E332` in 1–2 rounds.
+- **Decision:** no v1 list helper and no `[[Int]]` special case. A comparator sort needs function values, and closures are out; keep the current rule and loop recovery.
+
+### Other TypeScript forms — measured; add none
+
+| Form | Measured in v1 first drafts | Decision |
+| --- | --- | --- |
+| C-style `for` | 0 (no `expected loop variable` messages; the `found for` messages are `expected top-level declaration, found for` cascades in `http-create-order` (six runs) and `chess-move-validator` (null-forms repeat 2)) | Add none |
+| Destructuring | 0 (no `expected variable`, `parameter`, or `field name, found {` or `[`) | Add none |
+| `switch`, `const` | 0 | Add none |
+| `&&`, `||`, `++` | 0 | Add none |
+| `+=` / `-=` (message `expected expression, found =`) | 2 task-runs (`diff-lines`, both `while` runs; 12 first-check occurrences, on the `=` after the operator; the same lines end as `x = x + 1` or `j = j - 1`) | Add none |
+| `===` / `!==` | 0 | Add none |
+| `!` | 1 task-run (`eval-expr`, match-arms run 1; 11 first-check occurrences; first error `KRV-E001`) | Add none |
+| Template strings | 0 (no backtick `KRV-E001`) | Add none |
+| `?` (rejected null forms) | 3 task-runs (`eval-expr` `while` run 32, `json-patch-apply` match-arms repeat 2 7, `chess-move-validator` `while` repeat 2 3; 42 first-check occurrences) | Stays with rejected Experiment 4 |
+
+Other root forms seen, all cleared after one edit: `[a..b]` slice syntax in 2 task-runs (`json-patch-apply`, null-forms run and `while` repeat 2; 3 occurrences each); `loop { ... }` in 1 task-run (`eval-expr`, null-forms repeat 2; 2 occurrences plus `break`); ``expected function body `{`, found fn`` in 2 task-runs (`mini-interpreter`, from-name and match-arms repeat 2; 4 occurrences each).
+
+**Decision:** no new form and no alias layer. The named forms measure 0 or 1 task-run, and no named target class or cost supports a pre-registered experiment. Add a form only with a named target class and a pre-registered experiment.
+
+### Remaining type-rule costs — keep the explicit rules
+
+| Class | v1 mean (range) | Phase 0 mean | First-draft primary | v1 reference rule | Decision |
+| --- | --- | ---: | ---: | --- | --- |
+| `KRV-E303` missing return paths | 3.35 (1.65–5.20) | 4.2 | 1 | "result functions return on every path (KRV-E303)" | Keep the explicit-return rule; no implicit returns |
+| `KRV-E313` match coverage | 1.72 (0.25–3.08) | 2.4 | 0 | "Union match covers every variant; literal match needs `_` or a binding." | Keep exhaustive `match`; no default arm |
+| `KRV-E324` nullable checks | 2.40 (0.00–5.50) | 4.3 | 7 | Null narrowing paragraph | Keep explicit checks and narrowing; no weak null checks or truthiness |
+| `KRV-E319` nullable compares | 2.62 (1.00–4.70) | 2.8 | 3 | "`==` needs matching types (or `T \| Null` against `Null`)." | Keep; compare with `null` or `match` |
+| `KRV-T001` test failures | 4.19 (0.50–7.00) | 2.7 | 9 | `expect` reports name, line, expected, actual (KRV-T001) | Does not dominate (below `KRV-E007` 5.28 and `KRV-E344` 4.37); record as the next separate problem if syntax costs fall |
+
+All four type rules already have one concise line in the v1 reference. The null-forms runs cut `KRV-E324` to 0.00 and 1.33 but were rejected under the keep rule, so null forms stay rejected. No new language adaptation, and no extra reference prose (the reference is at the token gate; the Phase 2 guide failed the keep rule).
+
+### Task adaptation check — findings recorded; no task change
+
+- **Interface and `Clock` to capability translations (11 tasks):** `log-summary-write`, `rate-limiter`, `retry-backoff`, `seeded-shuffle`, and `ttl-cache` pass the first draft in all eight runs. `cron-next`, `http-create-order`, `http-get-user`, `lru-ttl-cache`, `next-birthday`, and `read-config` miss first drafts on `while`, statement match arms, nullable or type rules, test failures, or string arithmetic; no capability or interface error is a first-draft primary. One secondary `KRV-E205` (unused `time` in `next-birthday`) appears in one first check; it is a fix class. The interface translations cause no measured first-draft errors.
+- **`from` renames:** `json-patch-apply` and `shortest-path` have no `found from` messages in any run; the model follows their notes. `chess-move-validator` (not in the Phase 0 `from` note list) uses `from` and `to` in its spec text, and first drafts write `from` as a parameter, local, or field in all six runs without the rejected `from` feature (55 first-check occurrences; first error in four runs). The two `from`-feature runs have none.
+- **`ledger-engine` `kind` rename:** no `found type` messages; its 7 first-draft misses are `KRV-E324` (6) and `KRV-E319` (1) nullable costs, not the rename.
+- **`merge-intervals`:** the `KRV-E332` `sort` cost above; final pass in all eight runs.
+- **Locked held-out v2:** the `unified-diff-apply` note still says Kriv has no `while` loops; record the caveat in Phase 4 and do not edit the suite.
+
+**Phase 3 decision:** no closures in v1; `as` stays out; no comparator sort or special list helper; no new form or alias layer; keep the explicit type rules; record the task adaptation findings with no task, note, test, or held-out change. No code, spec, task, or run changed; v0 stays frozen. Next: Phase 4 (confirm v1 and close), starting with the v1 dev gate in [v1-later-phases.md](v1-later-phases.md#phase-4-confirm-v1-and-close-planned).

@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-25 — v1 Phase 3: adaptation audit and closures decision
+
+- **Goal:** run the Phase 3 adaptation audit over the v1 dev results and decide on closures, `as`, `KRV-E332`, other TypeScript forms, remaining type-rule costs, and task adaptation, following [v1-later-phases.md](v1-later-phases.md#phase-3-adaptation-audit-and-closures-decision-planned).
+- **Done:** measured the eight v1 dev reports (200 task-runs) from their full report JSON: first-draft primary classes, class costs, root `=>` uses and match/pattern cascades, `as` casts, `KRV-E332`, the named TypeScript forms, type-rule costs, and task-translation errors. Added the audit section to [dev-results.md](dev-results.md#v1-phase-3-adaptation-audit-2026-12-25); updated [patch-plan.md](patch-plan.md), [README.md](README.md), and this log. No compiler, spec, task, report, or v1 file changed; no dev run.
+- **Checks:** `node check.mjs docs` passed (2 checks; `node kriv/spec/verify.mjs` 29/29); `git diff --check` clean.
+- **Decision:** no closures in v1: all 25 first-check task-runs with a `=>` token (66 failed checks across all rounds) are match-arm or pattern cascades and no genuine arrow function appears. Unchecked `as` casts stay out. No comparator sort or `[[Int]]` helper (`KRV-E332`: 6 task-runs, one task, cost 1.0, final pass 8/8). No new form or alias layer (the named forms measure 0 first-draft task-runs, plus `!` in 1 task-run and `+=`/`-=` in 2; `?` belongs to the rejected null forms). Keep the explicit `KRV-E303`, `KRV-E313`, `KRV-E324`, and `KRV-E319` rules; `KRV-T001` does not dominate and is recorded as the next separate problem if syntax costs fall. Task adaptation findings recorded: interface and `Clock` translations cause no measured first-draft errors; `chess-move-validator` writes `from` in the 6 runs without the rejected feature; no task, note, test, or held-out change. Held-out v2 stays locked.
+- **Next:** Phase 4 (confirm v1 and close) from [v1-later-phases.md](v1-later-phases.md#phase-4-confirm-v1-and-close-planned): confirm the v1 reference, catalog, tables, and counts and the token gate, then run the v1 dev gate (`v1-final-repeat1` through `repeat3`); held-out v2 only after the dev gates pass.
+
 ## 2026-12-25 — v1 Phase 2 Experiment 4: null forms rejected and reverted
 
 - **Goal:** implement the locked Phase 2 `?.`, `??`, and `?:` delta in the v1 files, update the v1 reference and catalog, validate the v1 tasks, run the two pre-registered dev runs, and decide by the keep rule.
