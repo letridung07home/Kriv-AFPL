@@ -66,13 +66,13 @@ The full dev run command is in [workflow.md](../docs/development/workflow.md#4-r
 
 ### Kriv v1 mode
 
-Add `--kriv-v1` together with `--lang kriv` to `validate`, `prepare`, or `run` to measure Kriv v1 rules. It applies to Kriv only. All three Phase 1 experiments (`while`, bare statement `match` arms, `from` names) were rejected and reverted on 2026-12-25, so the v1 reference and `kriv-v1` currently apply v0 rules; the mode stays for the next locked v1 experiment. A v1 workspace copies `reference/kriv-v1.md` to `REFERENCE.md`, writes `TASK.md` with "Kriv v1 rules", and `./check.sh` runs the `kriv-v1` binary. Build it with `cargo build --release --offline --manifest-path kriv/Cargo.toml`; set `KRIV_V1_BIN` to use another path. The workspace `.bench/meta.json`, the run manifest, and the report `meta` record `krivV1: true`, and the report Run table shows the Kriv v1 language baseline. Default Kriv runs stay v0 with `reference/kriv.md` and the `kriv` binary (`KRIV_BIN` overrides it). A work directory cannot be resumed with a different `--kriv-v1` setting:
+Add `--kriv-v1` together with `--lang kriv` to `validate`, `prepare`, or `run` to measure Kriv v1 rules. It applies to Kriv only. All four experiments (`while`, bare statement `match` arms, `from` names, and `?.`/`??`/`?:`) were rejected and reverted on 2026-12-25, so the v1 reference and `kriv-v1` apply v0 rules; the v1 Phase 4 final dev gate failed and held-out v2 was not run, so the mode stays for the v1 scaffold. A v1 workspace copies `reference/kriv-v1.md` to `REFERENCE.md`, writes `TASK.md` with "Kriv v1 rules", and `./check.sh` runs the `kriv-v1` binary. Build it with `cargo build --release --offline --manifest-path kriv/Cargo.toml`; set `KRIV_V1_BIN` to use another path. The workspace `.bench/meta.json`, the run manifest, and the report `meta` record `krivV1: true`, and the report Run table shows the Kriv v1 language baseline. Default Kriv runs stay v0 with `reference/kriv.md` and the `kriv` binary (`KRIV_BIN` overrides it). A work directory cannot be resumed with a different `--kriv-v1` setting:
 
 ```bash
 node cli.ts validate --suite dev --lang kriv --kriv-v1
 KRIV_BENCH_MODEL=hy4-flash KRIV_BENCH_REASONING_EFFORT=none \
   node cli.ts run --agent openai --lang kriv --kriv-v1 --suite dev --concurrency 4 \
-  --out results/v1/phase2/<name> --work-dir runs/<name> --run-id <id>
+  --out results/v1/phase4/<name> --work-dir runs/<name> --run-id <id>
 ```
 
 ### Hosted model flow (`run --agent openai`)

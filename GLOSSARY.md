@@ -4,7 +4,7 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 
 ## Project and language
 
-- **Kriv-AFPL:** the project: an agent-first programming language. Core value and goal: [Project context: Goal](docs/progress/context.md#goal). Kriv v0 is the frozen baseline; v1 scope is locked in Phase 0 in [patch-plan.md](docs/progress/patch-plan.md).
+- **Kriv-AFPL:** the project: an agent-first programming language. Core value and goal: [Project context: Goal](docs/progress/context.md#goal). Kriv v0 is the frozen baseline; v1 scope is locked in Phase 0 in [patch-plan.md](docs/progress/patch-plan.md), and v1 Phase 4 closed v1 with no accepted feature after the final dev gate failed.
 - **Kriv v0:** the frozen first language version: pure code plus the closed world capabilities `console`, `fs`, `http`, `net`, `random`, and `time`. Rules: [context.md](docs/progress/context.md#frozen-v0-language).
 - **Fix:** a compile error state with one exact, safe patch that `kriv fix` can apply. The error carries the edit.
 - **No-fix:** an error class state with no safe patch. Compile classes store a reason; test and runtime failures are `no-fix` too and carry no patch.
@@ -20,7 +20,7 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 - **Benchmark setting:** the fixed model and run settings used for kept runs. Owner: [benchmark-protocol.md](docs/progress/benchmark-protocol.md#benchmark-setting).
 - **Dev set:** the tasks in `bench/tasks/dev/`, used to find error classes and test changes.
 - **Held-out set:** the tasks in `bench/tasks/heldout/`, kept as history after M6 Phase 0. It is not the confirmation set. Do not tune a fix to it.
-- **Held-out v2 set:** the harder tasks in `bench/tasks/heldout-v2/`, built in M6 Phase 0 where TypeScript does not hit the ceiling; the confirmation set for the current stage. M6 did not run it; v1 uses it only after its dev gates pass. Run rules: [benchmark-protocol.md](docs/progress/benchmark-protocol.md#benchmark-setting). Do not tune a fix to it.
+- **Held-out v2 set:** the harder tasks in `bench/tasks/heldout-v2/`, built in M6 Phase 0 where TypeScript does not hit the ceiling; the confirmation set for the current stage. M6 did not run it; v1 did not pass its dev gates, so it was not run and stays locked. Run rules: [benchmark-protocol.md](docs/progress/benchmark-protocol.md#benchmark-setting). Do not tune a fix to it.
 - **Baseline:** the comparison run on the same tasks. The TypeScript baseline shows the result in a language we already have; the Kriv baseline shows Kriv v0 at the same setting.
 - **No-fix comparison:** a Kriv run with `--no-fix`, which removes the offered patch from compile feedback. The gap to full Kriv shows what the fixes themselves give.
 - **Reference:** the short language manual in the agent context: `kriv/spec/reference.md` with `kriv/spec/stdlib.md` (the bench prompt adds a short preamble). `kriv spec` prints the reference plus the generated stdlib and error lists. In a task, the hidden **reference solution** (`solution/`) is the known-good answer used by validation only.
