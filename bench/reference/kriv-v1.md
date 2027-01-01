@@ -10,9 +10,9 @@ Kriv compiles to C and a native binary. Pure unless `needs`. Stdlib: `spec/stdli
 
 ## Lexical
 
-UTF-8, LF; comments `#` to line end. Names `[A-Za-z_][A-Za-z0-9_]*` (`_` wildcard). Keywords are reserved. Int literals decimal digits. Strings: double quotes, escapes `\" \\ \n \t \r`; single quotes not strings (KRV-E002). No semicolons (KRV-E006); one statement per line.
+UTF-8, LF; comments `#` to line end. Names `[A-Za-z_][A-Za-z0-9_]*` (`_` wildcard). Keywords are reserved except `from`: field, parameter or local name (not top-level). Int literals decimal digits. Strings: double quotes, escapes `\" \\ \n \t \r`; single quotes not strings (KRV-E002). No semicolons (KRV-E006); one statement per line.
 
-Keywords: `fn` `type` `import` `from` `test` `needs` `let` `if` `else` `for` `in` `break` `continue` `return` `fail` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail`
+Keywords: `fn` `type` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail`
 
 ## Types
 
@@ -28,17 +28,20 @@ Int/Bool/Null/String are immutable. List/Map/struct/union are ref-counted heap v
 
 ## Expressions
 
-Precedence low→high: `or`; `and`; `== !=`; `< <= > >=`; `+ -`; `* / %`; unary `-` `not`; postfix `.name`, `(args)`, `[i]`; primary. `+` adds Ints or joins Strings, never mixed. `and`/`or` short-circuit. Conditions are Bool; no truthiness.
+Precedence low→high: `?:` (right); `??` (right); `or`; `and`; `== !=`; `< <= > >=`; `+ -`; `* / %`; unary `-` `not`; postfix `.name`, `?.name`, `(args)`, `?.name(args)`, `[i]`, `?.[i]`; primary. `+` adds Ints or joins Strings, never mixed. `and`/`or` short-circuit. Conditions are Bool; no truthiness.
+
+`a?.f`, `a?.[i]`, `a?.m(args)`: nullable `a` evaluated once; if `null`, skip index/args and rest of chain, yield `null`; else `U | Null`. `a ?? b`: `a` (`T | Null`/`Null`) once; if not `null` return `a`, else evaluate `b` (`T`/`T | Null`/`Null`, same `T`); type `T` if `b` is `T`, else `T | Null` for nullable `a`, else `b`'s type. `cond ? x : y`: Bool `cond`; one branch runs; one type (same, `T | Null` for a `Null`/`T | Null` branch, or expected); no conversion.
 
 Literals: `42`, `"hi"`, `true`, `false`, `null`, `[1, 2]`, `{ "a": 1 }` (Map, string-literal keys), struct/variant forms above. Elements/arguments/map values use context type; `[]`/`{}` need an expected type; one element type per literal (KRV-E336).
 
 `let name = expr` infers; `let name: Type = expr` checks. Assignment `lvalue = expr` (name with `.field`/`[i]` steps).
 
-`match expr { pat => expr, ... }`: expression; as a statement, arms may be blocks. Value arms: one expression type. Patterns: `_`, binding `x`, literal, `Type.Variant`, `Type.Variant(p, ...)`, `Type.Variant { f, g: pat }` (`f` binds `f`). Union match covers every variant; literal match needs `_` or a binding. In `if`/`for`/`match` headers, `{` starts the block; parenthesize struct literals.
+`match expr { pat => expr, ... }`: expression; as a statement, arms: expressions, blocks, or one `return`/`fail`/`if` statement (a block arm, optional comma). Value arms: one expression type. Patterns: `_`, binding `x`, literal, `Type.Variant`, `Type.Variant(p, ...)`, `Type.Variant { f, g: pat }` (`f` binds `f`). Union match covers every variant; literal match needs `_` or a binding. In `if`/`for`/`while`/`match` headers, `{` starts the block; parenthesize struct literals.
 
 ## Statements
 
 - `for x in list { }`, `for i in a..b { }`: half-open ascending range; both ends evaluate once; list length read once; `break`/`continue` to nearest loop; `_` drops the variable.
+- `while cond { }`: Bool `cond` before each iteration; return paths, `needs` as `for`.
 - `if cond { } else if cond { } else { }`.
 - `return expr` returns a value; bare `return` exits a no-result function; result functions return on every path (KRV-E303).
 - `fail expr`: runtime error (KRV-R001), String message.
@@ -60,7 +63,7 @@ One file, one module. Imports first: `import { a, B } from "./util.kriv"`; path 
 
 ## Tests
 
-A test is a root: `test "name" { ... }` holds setup, `expect expr` (Bool; for `actual == expected` a failure reports test name, line, expected, actual, first difference path (KRV-T001, no fix)) and `expect_fail expr, "message"` (exact message). Setup (`spec/stdlib.md`, test blocks only): `fake.clock(ms)` (`time.sleep` advances it), `fake.seed(n)`, `fake.file`, `fake.http` routes, `fake.output`, `fake.requests`, `fake.sleeps`, `fake.random` script. Isolation: clock 0, seed 0, empty temp fs, no routes, empty console/call logs. `net` has no fake; a test needing `net` fails to compile (KRV-E401). `kriv test` runs the entry file's tests and imports, twice, in reverse order; results must match.
+A test is a root: `test "name" { ... }` holds setup, `expect expr` (Bool; `actual == expected` failures report test name, line, expected, actual, first difference path (KRV-T001, no fix)), `expect_fail expr, "message"` (exact message). Setup (test blocks only): `fake.clock(ms)` (`time.sleep` advances it), `fake.seed(n)`, `fake.file`, `fake.http` routes, `fake.output`, `fake.requests`, `fake.sleeps`, `fake.random` script. Isolation: clock 0, seed 0, empty temp fs, no routes, empty console/call logs. `net` has no fake; a test needing `net` fails to compile (KRV-E401). `kriv test` runs the entry file's tests and imports, twice, in reverse order; results must match.
 
 ## Errors as data
 
@@ -68,7 +71,7 @@ Compile errors: `code`, `file`, `line`, `column`, `state` (`fix`/`no-fix`), `mes
 
 ## Formatter
 
-`kriv fmt`: 2-space indent; one statement per line; `{` ends line; `} else {`; match arms one per line, trailing comma; single spaces around binary operators and after `,` `:`; parameter/argument/list/map/struct/needs lists never wrap; type declarations one line; no column alignment; one blank line between top-level items, none in blocks; LF, final newline; statement order kept. Formatting twice is identical.
+`kriv fmt`: 2-space indent; one statement per line; `{` ends line; `} else {`; `while cond {`; match arms one per line, trailing comma; bare statement arms become blocks; single spaces around binary operators, `??`, `?`/`:` in `?:`, after `,`/`:`; none in `?.`, `?.[i]`; parameter/argument/list/map/struct/needs lists never wrap; type declarations one line; no column alignment; one blank line between top-level items, none in blocks; LF, final newline; statement order kept. Formatting twice is identical.
 
 # Kriv v0 stdlib
 

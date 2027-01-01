@@ -421,6 +421,27 @@ impl<'a> Cg<'a> {
                     }
                 }
             }
+            StmtKind::While { cond, body } => {
+                out.push_str("  for (;;) {\n");
+                let mut cond_code = String::new();
+                let c = self.emit_expr(cond, &mut cond_code);
+                for l in cond_code.lines() {
+                    out.push_str("    ");
+                    out.push_str(l);
+                    out.push('\n');
+                }
+                let _ = writeln!(out, "    if (!k_b({})) {{ break; }}", c);
+                for st in &body.stmts {
+                    let mut inner = String::new();
+                    self.emit_stmt(st, &mut inner);
+                    for l in inner.lines() {
+                        out.push_str("    ");
+                        out.push_str(l);
+                        out.push('\n');
+                    }
+                }
+                out.push_str("  }\n");
+            }
             StmtKind::Break => out.push_str("  break;\n"),
             StmtKind::Continue => out.push_str("  continue;\n"),
             StmtKind::Return(v) => {
@@ -819,6 +840,167 @@ impl<'a> Cg<'a> {
                 self.emit_match(scrutinee, arms, Some(&t.clone()), false, out);
                 t
             }
+            ExprKind::SafeField { base, .. } => {
+                let b = self.emit_expr(base, out);
+                let t = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = {};", t, b);
+                let inner = match &base.ty {
+                    Type::Nullable(inner) => (**inner).clone(),
+                    other => other.clone(),
+                };
+                match &e.res {
+                    Res::FieldGet(idx, _) => {
+                        let _ = writeln!(out, "  if ({}.tag != K_NULL) {{", t);
+                        let _ = writeln!(out, "    {} = {};", t, self.keep(&format!("kriv_struct_get({}, {})", t, idx)));
+                        out.push_str("  }\n");
+                    }
+                    Res::Method(_) => {
+                        let call = match &inner {
+                            Type::String => format!("kriv_str_len({})", t),
+                            Type::List(_) => format!("kriv_list_len({})", t),
+                            Type::Map(_) => format!("kriv_map_len({})", t),
+                            _ => "KInt(0)".to_string(),
+                        };
+                        let _ = writeln!(out, "  if ({}.tag != K_NULL) {{", t);
+                        let _ = writeln!(out, "    {} = {};", t, call);
+                        out.push_str("  }\n");
+                    }
+                    _ => {
+                        let _ = writeln!(out, "  {} = KNull();", t);
+                    }
+                }
+                t
+            }
+            ExprKind::SafeIndex { base, index } => {
+                let b = self.emit_expr(base, out);
+                let t = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = {};", t, b);
+                let _ = writeln!(out, "  if ({}.tag != K_NULL) {{", t);
+                let iv = self.emit_expr(index, out);
+                match &e.res {
+                    Res::ListGet => {
+                        let _ = writeln!(out, "    {} = {};", t, self.keep(&format!("kriv_list_get({}, {}, {})", t, iv, line)));
+                    }
+                    Res::StrIndex => {
+                        let _ = writeln!(out, "    {} = {};", t, self.keep(&format!("kriv_str_index({}, {}, {})", t, iv, line)));
+                    }
+                    _ => {
+                        let _ = writeln!(out, "    {} = KNull();", t);
+                    }
+                }
+                out.push_str("  }\n");
+                t
+            }
+            ExprKind::SafeCall { base, name, args, .. } => {
+                let b = self.emit_expr(base, out);
+                let t = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = {};", t, b);
+                let inner = match &base.ty {
+                    Type::Nullable(inner) => (**inner).clone(),
+                    other => other.clone(),
+                };
+                let _ = writeln!(out, "  if ({}.tag != K_NULL) {{", t);
+                let mut arg_vals = Vec::new();
+                for a in args {
+                    arg_vals.push(self.emit_expr(a, out));
+                }
+                let path = match &e.res {
+                    Res::Method(p) => p.clone(),
+                    _ => String::new(),
+                };
+                let res = if path.is_empty() {
+                    "KNull()".to_string()
+                } else {
+                    self.emit_method_on(&inner, &t, name, &path, &arg_vals, line, out)
+                };
+                let _ = writeln!(out, "    {} = {};", t, res);
+                out.push_str("  }\n");
+                t
+            }
+            ExprKind::Coalesce { left, right } => {
+                let l = self.emit_expr(left, out);
+                let t = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = {};", t, l);
+                let _ = writeln!(out, "  if ({}.tag == K_NULL) {{", t);
+                let r = self.emit_expr(right, out);
+                let _ = writeln!(out, "    {} = {};", t, r);
+                out.push_str("  }\n");
+                t
+            }
+            ExprKind::Cond { cond, then_expr, else_expr } => {
+                let c = self.emit_expr(cond, out);
+                let t = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = KNull();", t);
+                let _ = writeln!(out, "  if (k_b({})) {{", c);
+                let tv = self.emit_expr(then_expr, out);
+                let _ = writeln!(out, "    {} = {};", t, tv);
+                out.push_str("  } else {\n");
+                let ev = self.emit_expr(else_expr, out);
+                let _ = writeln!(out, "    {} = {};", t, ev);
+                out.push_str("  }\n");
+                t
+            }
+        }
+    }
+
+    fn emit_method_on(&mut self, base_ty: &Type, b: &str, mname: &str, path: &str, a: &[String], line: u32, out: &mut String) -> String {
+        if mname == "len" || path == "len" {
+            return match base_ty {
+                Type::String => format!("kriv_str_len({})", b),
+                Type::List(_) => format!("kriv_list_len({})", b),
+                Type::Map(_) => format!("kriv_map_len({})", b),
+                _ => "KInt(0)".to_string(),
+            };
+        }
+        match path {
+            "String.contains" => self.temp_keep(out, &format!("kriv_str_contains({}, {})", b, a[0])),
+            "String.starts_with" => self.temp_keep(out, &format!("kriv_str_starts_with({}, {})", b, a[0])),
+            "String.ends_with" => self.temp_keep(out, &format!("kriv_str_ends_with({}, {})", b, a[0])),
+            "String.index_of" => self.temp_keep(out, &format!("kriv_str_index_of({}, {})", b, a[0])),
+            "String.slice" => self.temp_keep(out, &format!("kriv_str_slice({}, {}, {}, {})", b, a[0], a[1], line)),
+            "String.split" => self.temp_keep(out, &format!("kriv_str_split({}, {}, {})", b, a[0], line)),
+            "String.trim" => self.temp_keep(out, &format!("kriv_str_trim({})", b)),
+            "String.to_lower" => self.temp_keep(out, &format!("kriv_str_to_lower({})", b)),
+            "String.to_upper" => self.temp_keep(out, &format!("kriv_str_to_upper({})", b)),
+            "List.push" => {
+                let _ = writeln!(out, "  kriv_list_push({}, {});", b, a[0]);
+                "KNull()".to_string()
+            }
+            "List.pop" => self.temp_keep(out, &format!("kriv_list_pop({}, {})", b, line)),
+            "List.insert" => {
+                let _ = writeln!(out, "  kriv_list_insert({}, {}, {}, {});", b, a[0], a[1], line);
+                "KNull()".to_string()
+            }
+            "List.remove" => self.temp_keep(out, &format!("kriv_list_remove({}, {}, {})", b, a[0], line)),
+            "List.sort" => {
+                if let Type::List(elem) = base_ty {
+                    if matches!(**elem, Type::Int) {
+                        let _ = writeln!(out, "  kriv_list_sort_int({});", b);
+                    } else {
+                        let _ = writeln!(out, "  kriv_list_sort_str({});", b);
+                    }
+                }
+                "KNull()".to_string()
+            }
+            "List.join" => self.temp_keep(out, &format!("kriv_list_join({}, {})", b, a[0])),
+            "Map.get" => self.temp_keep(out, &format!("kriv_map_get({}, {})", b, a[0])),
+            "Map.set" => {
+                let _ = writeln!(out, "  kriv_map_set({}, {}, {});", b, a[0], a[1]);
+                "KNull()".to_string()
+            }
+            "Map.has" => self.temp_keep(out, &format!("kriv_map_has({}, {})", b, a[0])),
+            "Map.remove" => self.temp_keep(out, &format!("kriv_map_remove({}, {})", b, a[0])),
+            "Map.keys" => self.temp_keep(out, &format!("kriv_map_keys({})", b)),
+            "Tcp.send" => {
+                let _ = writeln!(out, "  kriv_tcp_send({}, {}, {});", b, a[0], line);
+                "KNull()".to_string()
+            }
+            "Tcp.recv_line" => self.temp_keep(out, &format!("kriv_tcp_recv_line({}, {})", b, line)),
+            "Tcp.close" => {
+                let _ = writeln!(out, "  kriv_tcp_close({}, {});", b, line);
+                "KNull()".to_string()
+            }
+            other => panic!("unhandled method call {}", other),
         }
     }
 

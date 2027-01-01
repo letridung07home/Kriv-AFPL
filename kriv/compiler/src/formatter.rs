@@ -290,6 +290,15 @@ impl<'a> Formatter<'a> {
                 self.fmt_block_lines(body, level + 1, out);
                 out.push_str("}\n");
             }
+            StmtKind::While { cond, body } => {
+                out.push_str(&pad);
+                out.push_str("while ");
+                self.fmt_expr(cond, level, out);
+                out.push_str(" {");
+                self.append_trailing(self.start_line(&stmt.span), out);
+                self.fmt_block_lines(body, level + 1, out);
+                out.push_str("}\n");
+            }
             StmtKind::Break => {
                 out.push_str(&pad);
                 out.push_str("break");
@@ -355,9 +364,19 @@ impl<'a> Formatter<'a> {
                     out.push_str(",\n");
                 }
                 ArmBody::Block(b) => {
-                    out.push_str("{\n");
-                    self.fmt_block_lines(b, level + 1, out);
-                    out.push_str("},\n");
+                    if crate::v1::enabled() {
+                        out.push_str("{");
+                        if b.lbrace.start != b.lbrace.end {
+                            let line = self.start_line(&arm.span);
+                            self.append_trailing(line, out);
+                        }
+                        self.fmt_block_lines(b, level + 1, out);
+                        out.push_str("},\n");
+                    } else {
+                        out.push_str("{\n");
+                        self.fmt_block_lines(b, level + 1, out);
+                        out.push_str("},\n");
+                    }
                 }
             }
         }
@@ -423,6 +442,17 @@ impl<'a> Formatter<'a> {
                 ps.join(" | ")
             }
             TypeExprKind::Error => "?".to_string(),
+        }
+    }
+
+    fn fmt_safe_base(&mut self, base: &Expr, level: usize, out: &mut String) {
+        let wrap = matches!(base.kind, ExprKind::Coalesce { .. } | ExprKind::Cond { .. });
+        if wrap {
+            out.push('(');
+        }
+        self.fmt_expr(base, level, out);
+        if wrap {
+            out.push(')');
         }
     }
 
@@ -501,6 +531,70 @@ impl<'a> Formatter<'a> {
                 self.fmt_expr(base, level, out);
                 out.push('.');
                 out.push_str(name);
+            }
+            ExprKind::SafeField { base, name, .. } => {
+                self.fmt_safe_base(base, level, out);
+                out.push_str("?.");
+                out.push_str(name);
+            }
+            ExprKind::SafeIndex { base, index } => {
+                self.fmt_safe_base(base, level, out);
+                out.push_str("?.[");
+                self.fmt_expr(index, level, out);
+                out.push(']');
+            }
+            ExprKind::SafeCall { base, name, args, .. } => {
+                self.fmt_safe_base(base, level, out);
+                out.push_str("?.");
+                out.push_str(name);
+                out.push('(');
+                for (i, a) in args.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    self.fmt_expr(a, level, out);
+                }
+                out.push(')');
+            }
+            ExprKind::Coalesce { left, right } => {
+                let wrap_left = matches!(left.kind, ExprKind::Coalesce { .. } | ExprKind::Cond { .. });
+                if wrap_left {
+                    out.push('(');
+                }
+                self.fmt_expr(left, level, out);
+                if wrap_left {
+                    out.push(')');
+                }
+                out.push_str(" ?? ");
+                let wrap_right = matches!(right.kind, ExprKind::Cond { .. });
+                if wrap_right {
+                    out.push('(');
+                }
+                self.fmt_expr(right, level, out);
+                if wrap_right {
+                    out.push(')');
+                }
+            }
+            ExprKind::Cond { cond, then_expr, else_expr } => {
+                let wrap_cond = matches!(cond.kind, ExprKind::Cond { .. });
+                if wrap_cond {
+                    out.push('(');
+                }
+                self.fmt_expr(cond, level, out);
+                if wrap_cond {
+                    out.push(')');
+                }
+                out.push_str(" ? ");
+                let wrap_then = matches!(then_expr.kind, ExprKind::Cond { .. });
+                if wrap_then {
+                    out.push('(');
+                }
+                self.fmt_expr(then_expr, level, out);
+                if wrap_then {
+                    out.push(')');
+                }
+                out.push_str(" : ");
+                self.fmt_expr(else_expr, level, out);
             }
             ExprKind::StructLit { name, fields, .. } => {
                 out.push_str(name);

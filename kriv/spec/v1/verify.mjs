@@ -89,7 +89,7 @@ check("v1 reference budget: <= 1500 words", () => {
 // ---------------------------------------------------------------------------
 
 const EXPECTED_KEYWORDS = [
-  "fn", "type", "import", "from", "test", "needs", "let", "if", "else", "for", "in",
+  "fn", "type", "import", "from", "test", "needs", "let", "if", "else", "for", "while", "in",
   "break", "continue", "return", "fail", "match", "true", "false", "null", "and", "or", "not",
   "expect", "expect_fail",
 ];
@@ -132,18 +132,26 @@ check("v1 error catalog: compile classes have fix or no-fix state", () => {
 });
 
 check("v1 error catalog: retired code numbers are not reused", () => {
-  for (const code of ["KRV-E343", "KRV-E345", "KRV-E346", "KRV-E347", "KRV-E348"]) {
+  for (const code of ["KRV-E343", "KRV-E344", "KRV-E345", "KRV-E346", "KRV-E347", "KRV-E348"]) {
     assert(!catalog.has(code), `${code} is retired and must not be reused`);
   }
-  return "E343 and E345-E348 absent";
+  return "E343-E348 absent";
 });
 
-check("v1 error catalog: KRV-E344 stays for the v0 while no-fix rule", () => {
-  const row = catalog.get("KRV-E344");
-  assert(row, "KRV-E344 missing");
-  assert(row.state === "no-fix", `KRV-E344 state is ${row.state}`);
-  assert(row.template === "Kriv uses for loops, not while", "E344 message template changed");
-  return "E344 present with the v0 template and no-fix state";
+check("v1 error catalog: KRV-E349-E352 are present as no-fix rows", () => {
+  const expected = [
+    ["KRV-E349", "?. needs a nullable base, found {found}"],
+    ["KRV-E350", "?? needs a nullable left, found {found}"],
+    ["KRV-E351", "?? right has type {found}, expected {needed}"],
+    ["KRV-E352", "?: branch has type {found}, expected {needed}"],
+  ];
+  for (const [code, template] of expected) {
+    const row = catalog.get(code);
+    assert(row, `${code} missing`);
+    assert(row.state === "no-fix", `${code} state is ${row.state}`);
+    assert(row.template === template, `${code} message template changed`);
+  }
+  return "E349-E352 present with no-fix state";
 });
 
 check("v1 catalog: reference cites only v1 catalog codes", () => {

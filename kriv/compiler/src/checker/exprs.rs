@@ -95,6 +95,30 @@ impl<'a> Checker<'a> {
                 return ty;
             }
         }
+        if matches!(e.kind, ExprKind::SafeField { .. }) {
+            let kind = std::mem::replace(&mut e.kind, ExprKind::Error);
+            if let ExprKind::SafeField { mut base, name, member_span } = kind {
+                let ty = self.check_safe_field(e, &mut base, &name, &member_span);
+                e.kind = ExprKind::SafeField { base, name, member_span };
+                return ty;
+            }
+        }
+        if matches!(e.kind, ExprKind::SafeIndex { .. }) {
+            let kind = std::mem::replace(&mut e.kind, ExprKind::Error);
+            if let ExprKind::SafeIndex { mut base, mut index } = kind {
+                let ty = self.check_safe_index(e, &mut base, &mut index);
+                e.kind = ExprKind::SafeIndex { base, index };
+                return ty;
+            }
+        }
+        if matches!(e.kind, ExprKind::SafeCall { .. }) {
+            let kind = std::mem::replace(&mut e.kind, ExprKind::Error);
+            if let ExprKind::SafeCall { mut base, name, member_span, mut args } = kind {
+                let ty = self.check_safe_call(e, &mut base, &name, &member_span, &mut args);
+                e.kind = ExprKind::SafeCall { base, name, member_span, args };
+                return ty;
+            }
+        }
         let ty = match &mut e.kind {
             ExprKind::Error => Type::Error,
             ExprKind::Int(_) => Type::Int,
@@ -376,6 +400,149 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Field { .. } => Type::Error,
             ExprKind::Call { .. } => Type::Error,
+            ExprKind::SafeField { .. } | ExprKind::SafeIndex { .. } | ExprKind::SafeCall { .. } => Type::Error,
+            ExprKind::Coalesce { left, right } => {
+                let lt = self.check_expr(left, None);
+                if lt.is_error() {
+                    self.check_expr(right, None);
+                    return Type::Error;
+                }
+                match lt.clone() {
+                    Type::Null => {
+                        let rt = self.check_expr(right, None);
+                        if rt.is_error() {
+                            return Type::Error;
+                        }
+                        rt
+                    }
+                    Type::Nullable(t) => {
+                        let expected = Type::Nullable(t.clone());
+                        let rt = self.check_expr(right, Some(&expected));
+                        if rt.is_error() {
+                            return Type::Error;
+                        }
+                        if !fits(&rt, &expected) {
+                            let found = self.type_name(&rt);
+                            let needed = self.type_name(&expected);
+                            let err = make_error(
+                                self.sources,
+                                "KRV-E351",
+                                &right.span,
+                                &found,
+                                &needed,
+                                &[("found", &found), ("needed", &needed)],
+                            );
+                            self.errors.push(err);
+                            return Type::Error;
+                        }
+                        if matches!(rt, Type::Null) || is_nullable(&rt) {
+                            expected
+                        } else {
+                            (*t).clone()
+                        }
+                    }
+                    other => {
+                        let found = self.type_name(&other);
+                        let needed = "T | Null or Null";
+                        let err = make_error(
+                            self.sources,
+                            "KRV-E350",
+                            &left.span,
+                            &found,
+                            needed,
+                            &[("found", &found)],
+                        );
+                        self.errors.push(err);
+                        self.check_expr(right, None);
+                        Type::Error
+                    }
+                }
+            }
+            ExprKind::Cond { cond, then_expr, else_expr } => {
+                // The locked delta narrows only in boolean expressions and
+                // if/else blocks, not in `?:` branches.
+                let _ = self.check_cond_expr(cond);
+                let tt = self.check_expr(then_expr, expected);
+                let et = self.check_expr(else_expr, expected);
+                if let Some(exp) = expected {
+                    let needed = self.type_name(exp);
+                    if !tt.is_error() && !fits(&tt, exp) {
+                        let found = self.type_name(&tt);
+                        let err = make_error(
+                            self.sources,
+                            "KRV-E352",
+                            &then_expr.span,
+                            &found,
+                            &needed,
+                            &[("found", &found), ("needed", &needed)],
+                        );
+                        self.errors.push(err);
+                    }
+                    if !et.is_error() && !fits(&et, exp) {
+                        let found = self.type_name(&et);
+                        let err = make_error(
+                            self.sources,
+                            "KRV-E352",
+                            &else_expr.span,
+                            &found,
+                            &needed,
+                            &[("found", &found), ("needed", &needed)],
+                        );
+                        self.errors.push(err);
+                    }
+                    if tt.is_error() && et.is_error() {
+                        return Type::Error;
+                    }
+                    return exp.clone();
+                }
+                if tt.is_error() && et.is_error() {
+                    return Type::Error;
+                }
+                if tt.is_error() {
+                    return et;
+                }
+                if et.is_error() {
+                    return tt;
+                }
+                if tt == et {
+                    return tt;
+                }
+                if matches!(tt, Type::Null) {
+                    return match &et {
+                        Type::Nullable(inner) => Type::Nullable(inner.clone()),
+                        _ => Type::Nullable(Box::new(et)),
+                    };
+                }
+                if matches!(et, Type::Null) {
+                    return match &tt {
+                        Type::Nullable(inner) => Type::Nullable(inner.clone()),
+                        _ => Type::Nullable(Box::new(tt)),
+                    };
+                }
+                let (tb, tn) = match &tt {
+                    Type::Nullable(inner) => ((**inner).clone(), true),
+                    other => (other.clone(), false),
+                };
+                let (eb, en) = match &et {
+                    Type::Nullable(inner) => ((**inner).clone(), true),
+                    other => (other.clone(), false),
+                };
+                if tb == eb && (tn || en) {
+                    return Type::Nullable(Box::new(tb));
+                }
+                let found = self.type_name(&et);
+                let needed = self.type_name(&tt);
+                let err = make_error(
+                    self.sources,
+                    "KRV-E352",
+                    &else_expr.span,
+                    &found,
+                    &needed,
+                    &[("found", &found), ("needed", &needed)],
+                );
+                self.errors.push(err);
+                Type::Error
+            }
             ExprKind::StructLit { name, name_span, fields } => {
                 let name_c = name.clone();
                 let found_ty = self.type_lookup(&name_c);
@@ -728,52 +895,163 @@ impl<'a> Checker<'a> {
             e.res = Res::Error;
             return Type::Error;
         }
-        if matches!(bt, Type::String | Type::List(_) | Type::Map(_)) {
+        let (res, ty) = self.field_on_type(&bt, name, member_span);
+        e.res = res;
+        ty
+    }
+
+    fn nullable_result(t: Type) -> Type {
+        match t {
+            Type::Error | Type::Null | Type::Nullable(_) => t,
+            other => Type::Nullable(Box::new(other)),
+        }
+    }
+
+    fn e349(&mut self, span: &Span, base_ty: &Type) -> Type {
+        let found = self.type_name(base_ty);
+        let needed = match base_ty {
+            Type::Null => "`T | Null` (where `T` is a value type)".to_string(),
+            other => format!("{} | Null", self.type_name(other)),
+        };
+        let err = make_error(self.sources, "KRV-E349", span, &found, &needed, &[("found", &found)]);
+        self.errors.push(err);
+        Type::Error
+    }
+
+    /// Resolve a field or built-in property on the underlying value type of a
+    /// safe field access (`?.`). Reuses the member diagnostics of plain access.
+    fn field_on_type(&mut self, inner: &Type, name: &str, member_span: &Span) -> (Res, Type) {
+        if matches!(inner, Type::String | Type::List(_) | Type::Map(_)) {
             if name == "len" {
-                e.res = Res::Method("len".to_string());
-                return Type::Int;
+                return (Res::Method("len".to_string()), Type::Int);
             }
             if name == "length" {
                 let err = make_error(self.sources, "KRV-E308", member_span, ".length", ".len", &[]);
                 let edit = make_edit(self.sources, member_span.file, member_span.start, member_span.end, ".len");
                 self.errors.push(with_fix(err, vec![edit]));
-                e.res = Res::Error;
-                return Type::Int;
+                return (Res::Error, Type::Int);
             }
-            if matches!(bt, Type::Map(_)) && name == "size" {
-                let td = self.type_name(&bt);
+            if matches!(inner, Type::Map(_)) && name == "size" {
+                let td = self.type_name(inner);
                 self.member_fix(member_span, member_span, &td, ".size", ".len");
-                e.res = Res::Error;
-                return Type::Int;
+                return (Res::Error, Type::Int);
             }
-            let td = self.type_name(&bt);
+            let td = self.type_name(inner);
             let found = format!(".{}", name);
             let err = make_error(self.sources, "KRV-E307", member_span, &found, "existing field or method", &[("type", &td), ("name", name)]);
             self.errors.push(err);
-            e.res = Res::Error;
-            return Type::Error;
+            return (Res::Error, Type::Error);
         }
-        if let Some(id) = type_id_of(&bt) {
+        if let Some(id) = type_id_of(inner) {
             let def = self.type_defs[id as usize].clone();
             if def.kind == TypeKind::Struct {
                 if let Some(idx) = def.fields.iter().position(|(f, _)| f == name) {
-                    let fty = def.fields[idx].1.clone();
-                    e.res = Res::FieldGet(idx as i32, false);
-                    return fty;
+                    return (Res::FieldGet(idx as i32, false), def.fields[idx].1.clone());
                 }
             }
-            let td = self.type_name(&bt);
+            let td = self.type_name(inner);
             let found = format!(".{}", name);
             let err = make_error(self.sources, "KRV-E307", member_span, &found, "existing field or method", &[("type", &td), ("name", name)]);
             self.errors.push(err);
-            e.res = Res::Error;
-            return Type::Error;
+            return (Res::Error, Type::Error);
         }
-        let td = self.type_name(&bt);
+        let td = self.type_name(inner);
         let found = format!(".{}", name);
         let err = make_error(self.sources, "KRV-E307", member_span, &found, "existing field or method", &[("type", &td), ("name", name)]);
         self.errors.push(err);
-        e.res = Res::Error;
-        Type::Error
+        (Res::Error, Type::Error)
+    }
+
+    fn check_safe_field(&mut self, e: &mut Expr, base: &mut Expr, name: &str, member_span: &Span) -> Type {
+        let bt = self.check_expr(base, None);
+        if bt.is_error() {
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        let inner = match &bt {
+            Type::Nullable(inner) => (**inner).clone(),
+            other => {
+                let other = other.clone();
+                self.e349(&base.span, &other);
+                e.res = Res::Error;
+                return Type::Error;
+            }
+        };
+        let (res, ty) = self.field_on_type(&inner, name, member_span);
+        e.res = res;
+        if ty.is_error() {
+            Type::Error
+        } else {
+            Self::nullable_result(ty)
+        }
+    }
+
+    fn check_safe_index(&mut self, e: &mut Expr, base: &mut Expr, index: &mut Expr) -> Type {
+        let bt = self.check_expr(base, None);
+        let it = self.check_expr(index, Some(&Type::Int));
+        if !matches!(it, Type::Int | Type::Error) {
+            let fd = self.type_name(&it);
+            let err = make_error(self.sources, "KRV-E320", &index.span, &fd, "Int", &[("found", &fd)]);
+            self.errors.push(err);
+        }
+        if bt.is_error() {
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        let inner = match &bt {
+            Type::Nullable(inner) => (**inner).clone(),
+            other => {
+                let other = other.clone();
+                self.e349(&base.span, &other);
+                e.res = Res::Error;
+                return Type::Error;
+            }
+        };
+        match inner {
+            Type::List(elem) => {
+                e.res = Res::ListGet;
+                Self::nullable_result((*elem).clone())
+            }
+            Type::String => {
+                e.res = Res::StrIndex;
+                Self::nullable_result(Type::String)
+            }
+            other => {
+                let fd = self.type_name(&other);
+                let err = make_error(self.sources, "KRV-E321", &base.span, &fd, "[T] or String", &[("found", &fd)]);
+                self.errors.push(err);
+                e.res = Res::Error;
+                Type::Error
+            }
+        }
+    }
+
+    fn check_safe_call(&mut self, e: &mut Expr, base: &mut Expr, name: &str, member_span: &Span, args: &mut Vec<Expr>) -> Type {
+        let bt = self.check_expr(base, None);
+        if bt.is_error() {
+            for a in args.iter_mut() {
+                self.check_expr(a, None);
+            }
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        let inner = match &bt {
+            Type::Nullable(inner) => (**inner).clone(),
+            other => {
+                let other = other.clone();
+                self.e349(&base.span, &other);
+                for a in args.iter_mut() {
+                    self.check_expr(a, None);
+                }
+                e.res = Res::Error;
+                return Type::Error;
+            }
+        };
+        let ty = self.check_method_call(e, &inner, name, member_span, args);
+        if ty.is_error() {
+            Type::Error
+        } else {
+            Self::nullable_result(ty)
+        }
     }
 }

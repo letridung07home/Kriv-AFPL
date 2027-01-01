@@ -2,6 +2,22 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2027-01-01 — Resolve the G1 no-result safe-method wording
+
+- **Goal:** resolve the open no-result safe-method point in the G1 Phase 1 change without adding an unlocked diagnostic.
+- **Done:** recorded an explicit plan wording change in [patch-plan.md](patch-plan.md) and [v1-later-features.md](v1-later-features.md): as in v0, a no-result method call has type `Null`, so a safe call to one has type `Null` and may be used wherever `Null` is allowed, including expression statements. This replaces the locked sentence "A no-result method is allowed only as an expression statement." Updated the test list and the Phase 2 summary bullet in [v1-later-features.md](v1-later-features.md), and added compile/runtime coverage in `kriv/compiler/tests/v1_core_syntax.rs` for no-result safe calls used as `Null` values (including `List.push`, `List.sort`, `List.insert`, and `Map.set`), while keeping statement coverage. No compiler, catalog, or reference change.
+- **Checks:** `cargo test --offline --manifest-path kriv/Cargo.toml --test v1_core_syntax` passed (35 tests); `node kriv/spec/verify.mjs` passed; `node kriv/spec/v1/verify.mjs` passed; `node check.mjs` passed.
+- **Decision:** wording change recorded; no new error code; the set stays Phase 1 implemented and not kept; v0 stays frozen.
+- **Next:** Phase 2 design review, three pre-registered dev repeats, and the growth-gate keep/revert decision.
+
+## 2027-01-01 — Implement the G1 core syntax set in v1 files (Phase 1)
+
+- **Goal:** implement the G1 core syntax set growth plan (Phase 1) in the v1 files with tests, example, and cost checks; keep v0 frozen.
+- **Done:** wrote the v1 reference from the locked draft (6,790 characters, 1,042 words, gate estimate 1,998; measured `cl100k_base` 2,041 and `o200k_base` 2,045 in `reference-tokens.json`), updated the v1 catalog (`KRV-E344` removed; `KRV-E107` and `KRV-E333` updated; `KRV-E349`-`KRV-E352` no-fix rows added), generated `catalog_v1.rs`, `no-fix.md`, and `counts.md` with `gen_tables_v1.mjs`, and synced `bench/reference/kriv-v1.md`. Implemented `while`, bare statement `match` arms, `from` names, and `?.`/`??`/`?:` in the v1 parser, checker, formatter, and codegen with v1 gating so v0 remains frozen; added 35 focused tests in `kriv/compiler/tests/v1_core_syntax.rs` and rewrote the `v1.rs` baseline test. Added and linked `kriv/examples/v1-core-syntax/{app,route}.kriv`, updated `kriv/spec/v1/README.md`, root `README.md`, and progress docs; updated `verify.mjs` checks for the v1 keyword/catalog delta. Example draft fix (rules unchanged): binding patterns on a nullable scrutinee do not narrow, so `require_edge` uses `e => if e != null { return e },` plus a trailing `fail`, and `find_plan` uses `found != null and found.cost > 100`. Measured compiler cost: 873 hand-written changed lines (820 added, 53 deleted; 880 with generated `catalog_v1.rs`); 36 v1 tests total. Example passes 3/3 tests; both files are formatter-canonical and idempotent. Audit pass (2027-01-01): threaded `no_struct` through `?:` branch parsing so unparenthesized `?:` works in `if`/`for`/`while`/`match` headers, removed unlisted `?:` branch narrowing, reused `field_on_type` for plain field access, and added runtime checks for base-once and skipped safe-call arguments. The no-result safe-method wording was resolved in the next entry.
+- **Checks:** `node kriv/spec/verify.mjs` passed; `node kriv/spec/v1/verify.mjs` passed (21/21); `cargo test --workspace --manifest-path kriv/Cargo.toml --offline` passed; `node check.mjs v1-feature` passed; `node check.mjs` passed.
+- **Decision:** Phase 1 done; the set is not kept yet; v0 stays frozen; held-out v2 stays locked. No dev run yet.
+- **Next:** Phase 2 — design review, three pre-registered dev repeats, and the growth-gate keep/revert decision.
+
 ## 2027-01-01 — Review the G1 core syntax set growth draft
 
 - **Goal:** review the G1 core syntax set growth draft in [patch-plan.md](patch-plan.md) against the growth gate before any code starts, and fix gaps and contradictions.

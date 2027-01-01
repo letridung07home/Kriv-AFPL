@@ -2,7 +2,7 @@
 
 Generated from [errors.md](errors.md) by `kriv/compiler/tools/gen_tables_v1.mjs`. Do not edit by hand.
 
-Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-patch repair: 56, each with a stored reason. v1 reuses the frozen v0 repair fixtures under [repairs/](../repairs/README.md) read-only. `kriv-v1 spec` prints the same list.
+Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-patch repair: 59, each with a stored reason. v1 reuses the frozen v0 repair fixtures under [repairs/](../repairs/README.md) read-only. `kriv-v1 spec` prints the same list.
 
 | Code | Message template | Why there is no safe patch |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E104` | `cannot import {path}` | The path must be relative, end in `.kriv`, and exist. A path that only misses `./` or `.kriv` and names an existing file is reported as KRV-E342 with a fix. |
 | `KRV-E105` | `{name} is not declared in {path}` | The imported module has no such top-level name. |
 | `KRV-E106` | `import cycle: {chain}` | Modules must form a DAG; restructure imports. |
-| `KRV-E107` | `{name} is reserved` | Keywords, built-in type names, `min`, `max` and stdlib namespaces cannot be declared; `main` is reserved for the entry function. |
+| `KRV-E107` | `{name} is reserved` | Reserved keywords (`from` is allowed as a field, parameter, local, binding, or literal or pattern field name), built-in type names, `min`, `max`, and stdlib namespaces cannot be declared; `main` is reserved for the entry function. |
 | `KRV-E108` | `duplicate name {name}` | Parameters and imported names in one scope must be unique. |
 | `KRV-E110` | `unknown type {type}` | The type is not built in, declared, or imported. The TypeScript names `number`, `string` and `boolean` are reported as KRV-E341 with a fix. |
 | `KRV-E111` | `only T \| Null unions are allowed` | Kriv has nullable types; general unions must be named tagged unions. |
@@ -57,7 +57,10 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E334` | `{name} is not a struct` | Struct literals need a struct type; variants use `Type.Variant { ... }`. |
 | `KRV-E335` | `duplicate binding {name} in pattern` | One pattern cannot bind the same name twice. |
 | `KRV-E336` | `{kind} literal needs one type, found {first} and {second}` | All elements of a list literal and all values of a map literal must share one type; the right type or conversion needs the author. |
-| `KRV-E344` | `Kriv uses for loops, not while` | Kriv has no `while` loop. Rewriting the condition and loop state with `for` needs the author's logic. |
+| `KRV-E349` | `?. needs a nullable base, found {found}` | Safe access needs a nullable base with an underlying value type. |
+| `KRV-E350` | `?? needs a nullable left, found {found}` | Coalescing is only for nullable values. |
+| `KRV-E351` | `?? right has type {found}, expected {needed}` | The right must fit `T \| Null`, with no conversion. |
+| `KRV-E352` | `?: branch has type {found}, expected {needed}` | The branches need one type, with no conversion. |
 | `KRV-E401` | `test needs {cap}, which has no fake provider` | Test mode links only fake providers; `net` is real-only in v0. |
 | `KRV-E402` | `fake.{fn} is only allowed in a test block` | Test setup does not exist at run time. |
 | `KRV-E403` | `expect needs Bool, found {found}` | Write `expect actual == expected` or another Bool condition. |

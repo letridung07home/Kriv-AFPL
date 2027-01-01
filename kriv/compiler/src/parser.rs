@@ -124,6 +124,19 @@ impl<'a> Parser<'a> {
             None
         }
     }
+
+    /// Accept a name in a position where v1 allows the keyword `from` as an
+    /// ordinary field, parameter, local, or binding name. Top-level names,
+    /// imports, union variants, and type positions use `expect_ident` instead.
+    fn expect_name(&mut self, needed: &str) -> Option<(String, Span)> {
+        if crate::v1::enabled() && self.at_kw(Kw::From) {
+            let t = self.cur().clone();
+            let span = self.span_tok(&t);
+            self.advance();
+            return Some(("from".to_string(), span));
+        }
+        self.expect_ident(needed)
+    }
     fn new_expr(&mut self, kind: ExprKind, span: Span) -> Expr {
         let id = self.next_id;
         self.next_id += 1;
@@ -332,7 +345,7 @@ impl<'a> Parser<'a> {
             self.expected("field");
         }
         while !self.at_punct("}") && !self.at_eof() {
-            let Some((fname, fspan)) = self.expect_ident("field name") else {
+            let Some((fname, fspan)) = self.expect_name("field name") else {
                 break;
             };
             if !self.eat_punct(":") {
@@ -367,7 +380,7 @@ impl<'a> Parser<'a> {
         let mut params = Vec::new();
         if self.expect_punct("(", "`(`") {
             while !self.at_punct(")") && !self.at_eof() {
-                let Some((pname, pspan)) = self.expect_ident("parameter name") else {
+                let Some((pname, pspan)) = self.expect_name("parameter name") else {
                     break;
                 };
                 if !self.eat_punct(":") {
@@ -579,6 +592,7 @@ impl<'a> Parser<'a> {
             Tok::Kw(Kw::Let) => self.parse_let(&start)?,
             Tok::Kw(Kw::If) => self.parse_if(&start)?,
             Tok::Kw(Kw::For) => self.parse_for(&start)?,
+            Tok::Kw(Kw::While) => self.parse_while(&start)?,
             Tok::Kw(Kw::Break) => {
                 self.advance();
                 Stmt { kind: StmtKind::Break, span: self.span_from(&start) }
@@ -637,7 +651,7 @@ impl<'a> Parser<'a> {
 
     fn parse_let(&mut self, start: &Token) -> Option<Stmt> {
         self.advance(); // let
-        let (name, name_span) = self.expect_ident("variable name")?;
+        let (name, name_span) = self.expect_name("variable name")?;
         let ty = if self.eat_punct(":") {
             self.parse_type()
         } else {
@@ -695,6 +709,11 @@ impl<'a> Parser<'a> {
                 self.advance();
                 Some((name, span, 0u32))
             }
+            Tok::Kw(Kw::From) if crate::v1::enabled() => {
+                let span = self.span_tok(&self.cur().clone());
+                self.advance();
+                Some(("from".to_string(), span, 0u32))
+            }
             _ => {
                 self.expected("loop variable");
                 None
@@ -721,6 +740,19 @@ impl<'a> Parser<'a> {
         let body = self.parse_block();
         Some(Stmt {
             kind: StmtKind::For { var, iter, body },
+            span: self.span_from(start),
+        })
+    }
+
+    fn parse_while(&mut self, start: &Token) -> Option<Stmt> {
+        self.advance(); // while
+        let cond = self.parse_expr_no_struct();
+        if !self.at_punct("{") {
+            self.expected("`{`");
+        }
+        let body = self.parse_block();
+        Some(Stmt {
+            kind: StmtKind::While { cond, body },
             span: self.span_from(start),
         })
     }
@@ -801,11 +833,11 @@ impl<'a> Parser<'a> {
         if !self.eat_punct("{") {
             self.expected("`{`");
         }
-        let arms = self.parse_match_arms();
+        let arms = self.parse_match_arms(crate::v1::enabled());
         Some(Stmt { kind: StmtKind::Match { scrutinee, arms }, span: self.span_from(start) })
     }
 
-    fn parse_match_arms(&mut self) -> Vec<MatchArm> {
+    fn parse_match_arms(&mut self, in_stmt: bool) -> Vec<MatchArm> {
         let mut arms = Vec::new();
         while !self.at_punct("}") && !self.at_eof() {
             let arm_start = self.cur().clone();
@@ -818,7 +850,7 @@ impl<'a> Parser<'a> {
                 }
                 continue;
             }
-            let body = self.parse_arm_body();
+            let body = self.parse_arm_body(in_stmt);
             let span = self.span_from(&arm_start);
             arms.push(MatchArm { pat, body, span });
             if self.eat_punct(",") {
@@ -840,7 +872,13 @@ impl<'a> Parser<'a> {
         arms
     }
 
-    fn parse_arm_body(&mut self) -> ArmBody {
+    fn parse_arm_body(&mut self, in_stmt: bool) -> ArmBody {
+        if in_stmt
+            && crate::v1::enabled()
+            && (self.at_kw(Kw::Return) || self.at_kw(Kw::Fail) || self.at_kw(Kw::If))
+        {
+            return self.parse_match_arm_stmt();
+        }
         if self.at_punct("{") {
             // A map literal starts with '{' followed by a string and ':'; otherwise it is a block.
             let looks_map = matches!(self.peek(1).kind, Tok::Str(_)) && self.peek_punct(2, ":");
@@ -849,6 +887,41 @@ impl<'a> Parser<'a> {
             }
         }
         ArmBody::Expr(self.parse_expr())
+    }
+
+    fn parse_match_arm_stmt(&mut self) -> ArmBody {
+        let start = self.cur().clone();
+        let stmt = match &start.kind {
+            Tok::Kw(Kw::If) => self.parse_if(&start),
+            Tok::Kw(Kw::Fail) => {
+                self.advance();
+                let e = self.parse_expr();
+                Some(Stmt { kind: StmtKind::Fail(e), span: self.span_from(&start) })
+            }
+            _ => {
+                self.advance(); // return
+                let val = if !self.at_punct(",")
+                    && !self.at_punct("}")
+                    && !self.at_eof()
+                    && self.cur().line == self.last_line
+                {
+                    Some(self.parse_expr())
+                } else {
+                    None
+                };
+                Some(Stmt { kind: StmtKind::Return(val), span: self.span_from(&start) })
+            }
+        };
+        let span = match &stmt {
+            Some(s) => s.span.clone(),
+            None => self.span_from(&start),
+        };
+        ArmBody::Block(Block {
+            stmts: stmt.into_iter().collect(),
+            lbrace: Span::new(self.file, span.start, span.start),
+            rbrace: Span::new(self.file, span.end, span.end),
+            span,
+        })
     }
 
     fn parse_pat(&mut self) -> Pat {
@@ -887,7 +960,7 @@ impl<'a> Parser<'a> {
                     } else if self.eat_punct("{") {
                         let mut fields = Vec::new();
                         while !self.at_punct("}") && !self.at_eof() {
-                            let Some((fname, fspan)) = self.expect_ident("field name") else {
+                            let Some((fname, fspan)) = self.expect_name("field name") else {
                                 break;
                             };
                             if self.eat_punct(":") {
@@ -952,6 +1025,10 @@ impl<'a> Parser<'a> {
                 self.advance();
                 Pat { kind: PatKind::Null, span }
             }
+            Tok::Kw(Kw::From) if crate::v1::enabled() => {
+                self.advance();
+                Pat { kind: PatKind::Binding { name: "from".to_string(), binding: 0 }, span }
+            }
             Tok::Punct(p) if p == "-" => {
                 self.advance();
                 if let Tok::Int(n) = self.cur().kind {
@@ -991,6 +1068,18 @@ impl<'a> Parser<'a> {
                 // Ranges exist only in for headers; handled by parse_for.
                 break;
             }
+            if crate::v1::enabled() && self.at_punct("??") {
+                // Right-associative, below `or`.
+                let (l_bp, r_bp) = (2u8, 2u8);
+                if l_bp < min_bp {
+                    break;
+                }
+                self.advance();
+                let rhs = self.parse_bp(r_bp, no_struct);
+                let span = Span::new(self.file, lhs.span.start, rhs.span.end);
+                lhs = self.new_expr(ExprKind::Coalesce { left: Box::new(lhs), right: Box::new(rhs) }, span);
+                continue;
+            }
             let Some((op, l_bp, r_bp)) = self.infix_op() else { break };
             if l_bp < min_bp {
                 break;
@@ -1000,24 +1089,48 @@ impl<'a> Parser<'a> {
             let span = Span::new(self.file, lhs.span.start, rhs.span.end);
             lhs = self.new_expr(ExprKind::Binary { op, left: Box::new(lhs), right: Box::new(rhs) }, span);
         }
+        if crate::v1::enabled() && min_bp == 0 && self.at_punct("?") {
+            // `cond := coalesce ( "?" expr ":" cond )?`; the then branch is a
+            // full expression and the else branch is a conditional.
+            let q = self.cur().clone();
+            self.advance();
+            let then_expr = self.parse_bp(0, no_struct);
+            let else_expr = if self.eat_punct(":") {
+                self.parse_bp(0, no_struct)
+            } else {
+                self.expected("`:`");
+                let s = self.prev_end(q.end);
+                self.new_expr(ExprKind::Error, Span::new(self.file, s, s))
+            };
+            let end = else_expr.span.end.max(then_expr.span.end).max(q.end);
+            let span = Span::new(self.file, lhs.span.start, end);
+            lhs = self.new_expr(
+                ExprKind::Cond {
+                    cond: Box::new(lhs),
+                    then_expr: Box::new(then_expr),
+                    else_expr: Box::new(else_expr),
+                },
+                span,
+            );
+        }
         lhs
     }
 
     fn infix_op(&self) -> Option<(BinOp, u8, u8)> {
         let (op, prec) = match &self.cur().kind {
-            Tok::Kw(Kw::Or) => (BinOp::Or, 1),
-            Tok::Kw(Kw::And) => (BinOp::And, 2),
-            Tok::Punct(p) if p == "==" => (BinOp::Eq, 3),
-            Tok::Punct(p) if p == "!=" => (BinOp::Ne, 3),
-            Tok::Punct(p) if p == "<" => (BinOp::Lt, 4),
-            Tok::Punct(p) if p == "<=" => (BinOp::Le, 4),
-            Tok::Punct(p) if p == ">" => (BinOp::Gt, 4),
-            Tok::Punct(p) if p == ">=" => (BinOp::Ge, 4),
-            Tok::Punct(p) if p == "+" => (BinOp::Add, 5),
-            Tok::Punct(p) if p == "-" => (BinOp::Sub, 5),
-            Tok::Punct(p) if p == "*" => (BinOp::Mul, 6),
-            Tok::Punct(p) if p == "/" => (BinOp::Div, 6),
-            Tok::Punct(p) if p == "%" => (BinOp::Mod, 6),
+            Tok::Kw(Kw::Or) => (BinOp::Or, 2),
+            Tok::Kw(Kw::And) => (BinOp::And, 3),
+            Tok::Punct(p) if p == "==" => (BinOp::Eq, 4),
+            Tok::Punct(p) if p == "!=" => (BinOp::Ne, 4),
+            Tok::Punct(p) if p == "<" => (BinOp::Lt, 5),
+            Tok::Punct(p) if p == "<=" => (BinOp::Le, 5),
+            Tok::Punct(p) if p == ">" => (BinOp::Gt, 5),
+            Tok::Punct(p) if p == ">=" => (BinOp::Ge, 5),
+            Tok::Punct(p) if p == "+" => (BinOp::Add, 6),
+            Tok::Punct(p) if p == "-" => (BinOp::Sub, 6),
+            Tok::Punct(p) if p == "*" => (BinOp::Mul, 7),
+            Tok::Punct(p) if p == "/" => (BinOp::Div, 7),
+            Tok::Punct(p) if p == "%" => (BinOp::Mod, 7),
             _ => return None,
         };
         Some((op, prec * 2, prec * 2 + 1))
@@ -1046,10 +1159,58 @@ impl<'a> Parser<'a> {
     fn parse_postfix(&mut self, no_struct: bool) -> Expr {
         let mut e = self.parse_primary(no_struct);
         loop {
-            if self.at_punct(".") {
+            if crate::v1::enabled() && self.at_punct("?.") {
+                let q = self.cur().clone();
+                self.advance();
+                let member = match &self.cur().kind {
+                    Tok::Ident(name) => Some(name.clone()),
+                    Tok::Kw(Kw::From) if crate::v1::enabled() => Some("from".to_string()),
+                    _ => None,
+                };
+                if let Some(name) = member {
+                    let name_tok = self.cur().clone();
+                    self.advance();
+                    let member_span = Span::new(self.file, q.start + 1, name_tok.end);
+                    if self.at_punct("(") {
+                        self.advance();
+                        let args = self.parse_args();
+                        let end = self.prev_end(name_tok.end);
+                        let span = Span::new(self.file, e.span.start, end);
+                        e = self.new_expr(
+                            ExprKind::SafeCall { base: Box::new(e), name, member_span, args },
+                            span,
+                        );
+                    } else {
+                        let span = Span::new(self.file, e.span.start, name_tok.end);
+                        e = self.new_expr(
+                            ExprKind::SafeField { base: Box::new(e), name, member_span },
+                            span,
+                        );
+                    }
+                } else if self.at_punct("[") {
+                    self.advance();
+                    let idx = self.parse_bp(0, false);
+                    let close_span_end = if self.at_punct("]") {
+                        let t = self.cur().clone();
+                        self.advance();
+                        t.end
+                    } else {
+                        self.expected("`]`");
+                        self.prev_end(q.end)
+                    };
+                    let span = Span::new(self.file, e.span.start, close_span_end);
+                    e = self.new_expr(
+                        ExprKind::SafeIndex { base: Box::new(e), index: Box::new(idx) },
+                        span,
+                    );
+                } else {
+                    self.expected("member name or `[`");
+                    break;
+                }
+            } else if self.at_punct(".") {
                 let dot = self.cur().clone();
                 self.advance();
-                let Some((name, name_span)) = self.expect_ident("member name") else {
+                let Some((name, name_span)) = self.expect_name("member name") else {
                     break;
                 };
                 let member_span = Span::new(self.file, dot.start, name_span.end);
@@ -1164,6 +1325,10 @@ impl<'a> Parser<'a> {
                 }
                 self.new_expr(ExprKind::Name(name), span)
             }
+            Tok::Kw(Kw::From) if crate::v1::enabled() => {
+                self.advance();
+                self.new_expr(ExprKind::Name("from".to_string()), span)
+            }
             Tok::Punct(p) if p == "(" => {
                 self.advance();
                 let inner = self.parse_bp(0, false);
@@ -1246,7 +1411,7 @@ impl<'a> Parser<'a> {
                 if !self.eat_punct("{") {
                     self.expected("`{`");
                 }
-                let arms = self.parse_match_arms();
+                let arms = self.parse_match_arms(false);
                 let end = self.prev_end(span.end);
                 self.new_expr(
                     ExprKind::Match { scrutinee: Box::new(scrutinee), arms },
@@ -1270,7 +1435,7 @@ impl<'a> Parser<'a> {
             self.expected("field");
         }
         while !self.at_punct("}") && !self.at_eof() {
-            let Some((fname, fspan)) = self.expect_ident("field name") else {
+            let Some((fname, fspan)) = self.expect_name("field name") else {
                 break;
             };
             if !self.eat_punct(":") {
@@ -1305,7 +1470,7 @@ impl<'a> Parser<'a> {
             self.expected("field");
         }
         while !self.at_punct("}") && !self.at_eof() {
-            let Some((fname, fspan)) = self.expect_ident("field name") else {
+            let Some((fname, fspan)) = self.expect_name("field name") else {
                 break;
             };
             if !self.eat_punct(":") {

@@ -297,7 +297,7 @@ impl<'a> Checker<'a> {
         ret
     }
 
-    fn check_method_call(&mut self, e: &mut Expr, bt: &Type, name: &str, member_span: &Span, args: &mut Vec<Expr>) -> Type {
+    pub(super) fn check_method_call(&mut self, e: &mut Expr, bt: &Type, name: &str, member_span: &Span, args: &mut Vec<Expr>) -> Type {
         let mut len_like = false;
         // A TypeScript member name resolves to the Kriv member it is renamed to,
         // so the call keeps that member's argument and capability checks.

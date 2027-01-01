@@ -205,15 +205,32 @@ impl<'a> Checker<'a> {
                 self.in_loop -= 1;
                 self.pop_scope();
             }
+            StmtKind::While { cond, body } => {
+                let _ = self.check_cond_expr(cond);
+                self.push_scope();
+                self.in_loop += 1;
+                self.test_depth += 1;
+                for s in body.stmts.iter_mut() {
+                    self.check_stmt(s);
+                }
+                self.test_depth -= 1;
+                self.in_loop -= 1;
+                self.pop_scope();
+            }
             StmtKind::Break | StmtKind::Continue => {
                 if self.in_loop == 0 {
                     let kw = if matches!(stmt.kind, StmtKind::Break) { "break" } else { "continue" };
+                    let needed = if crate::v1::enabled() {
+                        "inside `for` or `while`"
+                    } else {
+                        "inside `for`"
+                    };
                     let e = make_error(
                         self.sources,
                         "KRV-E333",
                         &span,
                         kw,
-                        "inside `for`",
+                        needed,
                         &[("keyword", kw)],
                     );
                     self.errors.push(e);
