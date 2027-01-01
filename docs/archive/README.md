@@ -1,6 +1,6 @@
 # Archive
 
-Finished, replaced, or rejected material kept for history. Current state: [docs/progress/README.md](../progress/README.md). Plan pointer: [docs/progress/patch-plan.md](../progress/patch-plan.md) (no active plan; the G3 generics, interfaces, and type aliases growth plan finished and is archived at [2027-01-01-g3-generics-interfaces-and-aliases.md](plans/2027-01-01-g3-generics-interfaces-and-aliases.md)).
+Finished, replaced, or rejected material kept for history. Current state: [docs/progress/README.md](../progress/README.md). Plan pointer: [docs/progress/patch-plan.md](../progress/patch-plan.md) (active G4 numbers and text growth plan draft; the G3 generics, interfaces, and type aliases growth plan finished and is archived at [2027-01-01-g3-generics-interfaces-and-aliases.md](plans/2027-01-01-g3-generics-interfaces-and-aliases.md)).
 
 Do not edit archived records to match new decisions. Add a short note at the top if you need to link to a newer record.
 
