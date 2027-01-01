@@ -4,7 +4,7 @@ This folder holds the frozen v0 language spec from milestone M1 of [docs/archive
 
 Paths in `reference.md` that start with `spec/` are relative to the `kriv/` folder. For example, `spec/stdlib.md` is `kriv/spec/stdlib.md` from the repository root.
 
-The separate v1 spec tree is in [v1/README.md](v1/README.md); the frozen v0 files here stay unchanged. The v1 files carry the kept G1 core syntax set (2027-01-01; [archived plan](../../docs/archive/plans/2027-01-01-g1-core-syntax-set.md)) and the kept G2 functions and closures set (2027-01-01; [archived plan](../../docs/archive/plans/2027-01-01-g2-functions-and-closures.md)); the earlier single-form v1 experiments were rejected and reverted.
+The separate v1 spec tree is in [v1/README.md](v1/README.md); the frozen v0 files here stay unchanged. The v1 files carry the kept G1 core syntax set (2027-01-01; [archived plan](../../docs/archive/plans/2027-01-01-g1-core-syntax-set.md)), the kept G2 functions and closures set (2027-01-01; [archived plan](../../docs/archive/plans/2027-01-01-g2-functions-and-closures.md)), and the kept G3 generics, interfaces, and type aliases set (2027-01-01; [archived plan](../../docs/archive/plans/2027-01-01-g3-generics-interfaces-and-aliases.md)); the earlier single-form v1 experiments were rejected and reverted.
 
 | File | What it is |
 | --- | --- |
