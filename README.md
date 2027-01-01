@@ -3,11 +3,12 @@ Agent-first Programming Language
 
 ## What Kriv is for
 
-Kriv-AFPL is an agent-first programming language. Its core value is that AI agents write correct programs in fewer fix rounds. Its goal is to raise the **one-try rate** ([definition](GLOSSARY.md)) on the same tasks and tests, measured against TypeScript at one fixed setting. Owner of the full goal and current stage: [Project context: Goal](docs/progress/context.md#goal).
+Kriv-AFPL is an agent-first programming language. It has two goals. **Growth:** Kriv can express the programs its users need; see the [language target](docs/progress/language-target.md). **Performance:** AI agents write correct programs in fewer fix rounds; the main number is the **one-try rate** ([definition](GLOSSARY.md)) on the same tasks and tests, measured against TypeScript at one fixed setting. Owner of the full goal and current stage: [Project context: Goal](docs/progress/context.md#goal).
 
 - [Agent guide](AGENTS.md): the entry point for AI agents — route by change type, guardrails, and links to the owner docs.
 - [Glossary](GLOSSARY.md): the domain terms — fix round, one-try rate, dev set, held-out and held-out v2 sets, and more.
-- [Development workflow](docs/development/workflow.md): the change loop, file checklists, check rules, and templates for fixes, diagnostics, v1 features, docs, and benchmark runs.
+- [Development workflow](docs/development/workflow.md): the change loop, the growth and performance gates, file checklists, check rules, and templates for fixes, diagnostics, language features, docs, and benchmark runs.
+- [Language target](docs/progress/language-target.md): the growth goal, the feature sets Kriv needs in order, and the growth gate.
 - [Project progress](docs/progress/README.md): current state, next steps, and the v1 plan (complete; kept active pending a new plan; v1 closed with no accepted feature).
 - [Benchmark harness](bench/README.md): how the dev, held-out, and held-out v2 tasks, checks, and run commands work; [benchmark reports](bench/results/README.md) lists the report pairs and results by stage and phase.
 - [Kriv v0 spec](kriv/spec/README.md): the frozen language reference, error catalog, semantics notes, TypeScript baseline error list, broken programs with repairs, the visible no-fix list, and the generated [counts ledger](kriv/spec/counts.md).
