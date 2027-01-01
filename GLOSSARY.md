@@ -4,7 +4,7 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 
 ## Project and language
 
-- **Kriv-AFPL:** the project: an agent-first programming language. Core value and goal: [Project context: Goal](docs/progress/context.md#goal). Kriv v0 is the frozen baseline; the G1 core syntax set is kept in the v1 files (plan archived at [2027-01-01-g1-core-syntax-set.md](docs/archive/plans/2027-01-01-g1-core-syntax-set.md)); growth set 2 (functions and closures) is in plan in [patch-plan.md](docs/progress/patch-plan.md) (Phase 1 implemented; Phase 2 next).
+- **Kriv-AFPL:** the project: an agent-first programming language. Core value and goal: [Project context: Goal](docs/progress/context.md#goal). Kriv v0 is the frozen baseline; the G1 core syntax set and G2 functions and closures set are kept in the v1 files (plans archived at [2027-01-01-g1-core-syntax-set.md](docs/archive/plans/2027-01-01-g1-core-syntax-set.md) and [2027-01-01-g2-functions-and-closures.md](docs/archive/plans/2027-01-01-g2-functions-and-closures.md)); there is no active plan.
 - **Kriv v0:** the frozen first language version: pure code plus the closed world capabilities `console`, `fs`, `http`, `net`, `random`, and `time`. Rules: [context.md](docs/progress/context.md#frozen-v0-language).
 - **Fix:** a compile error state with one exact, safe patch that `kriv fix` can apply. The error carries the edit.
 - **No-fix:** an error class state with no safe patch. Compile classes store a reason; test and runtime failures are `no-fix` too and carry no patch.
