@@ -4,7 +4,7 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 
 ## Project and language
 
-- **Kriv-AFPL:** the project: an agent-first programming language. Core value and goal: [Project context: Goal](docs/progress/context.md#goal). Kriv v0 is the frozen baseline; v1 closed with no accepted feature after the final dev gate failed (plan archived at [2027-01-01-v1-syntax-familiarity.md](docs/archive/plans/2027-01-01-v1-syntax-familiarity.md)), and the active growth plan is the [G1 core syntax set draft](docs/progress/patch-plan.md).
+- **Kriv-AFPL:** the project: an agent-first programming language. Core value and goal: [Project context: Goal](docs/progress/context.md#goal). Kriv v0 is the frozen baseline; the G1 core syntax set is kept in the v1 files (plan archived at [2027-01-01-g1-core-syntax-set.md](docs/archive/plans/2027-01-01-g1-core-syntax-set.md)), and there is no active plan.
 - **Kriv v0:** the frozen first language version: pure code plus the closed world capabilities `console`, `fs`, `http`, `net`, `random`, and `time`. Rules: [context.md](docs/progress/context.md#frozen-v0-language).
 - **Fix:** a compile error state with one exact, safe patch that `kriv fix` can apply. The error carries the edit.
 - **No-fix:** an error class state with no safe patch. Compile classes store a reason; test and runtime failures are `no-fix` too and carry no patch.
@@ -40,4 +40,4 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 - **Performance track:** language work whose goal is fewer fix rounds or first-draft errors: safe fixes, no-fix diagnostics, and score-driven changes. Gate: the keep rule.
 - **Growth set:** one group of related features from the language target, scoped, tested, measured, and kept or reverted as one unit.
 - **Growth gate:** acceptance rule for a growth set: exact spec delta, tests, an example program, reference cost, design review, and no clear performance regression. Owner: [language-target.md](docs/progress/language-target.md#growth-gate).
-- **Keep rule:** the performance-track acceptance rule for a change. Numeric bars and run plan: [patch-plan.md](docs/progress/patch-plan.md#stage-goal-and-gates); gates: [workflow.md](docs/development/workflow.md#decision-gates).
+- **Keep rule:** the performance-track acceptance rule for a change. Numeric bars and run plan: [archived stage gates](docs/archive/plans/2027-01-01-v1-syntax-familiarity.md#stage-goal-and-gates); gates: [workflow.md](docs/development/workflow.md#decision-gates).

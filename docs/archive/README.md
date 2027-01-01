@@ -1,6 +1,6 @@
 # Archive
 
-Finished, replaced, or rejected material kept for history. Current state: [docs/progress/README.md](../progress/README.md). Active plan: [docs/progress/patch-plan.md](../progress/patch-plan.md).
+Finished, replaced, or rejected material kept for history. Current state: [docs/progress/README.md](../progress/README.md). Plan pointer: [docs/progress/patch-plan.md](../progress/patch-plan.md) (no active plan).
 
 Do not edit archived records to match new decisions. Add a short note at the top if you need to link to a newer record.
 
