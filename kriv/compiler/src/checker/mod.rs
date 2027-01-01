@@ -75,19 +75,27 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
     // Reserve ids 0..3.
     type_defs.push(builtin_def(0, "", TypeKind::Struct, Vec::new(), Vec::new()));
     let json = Type::Json;
+    let mut json_variants = vec![
+        VariantInfo { name: "Null".into(), payload: 0, fields: vec![] },
+        VariantInfo { name: "Bool".into(), payload: 1, fields: vec![("0".into(), Type::Bool)] },
+        VariantInfo { name: "Int".into(), payload: 1, fields: vec![("0".into(), Type::Int)] },
+    ];
+    if crate::v1::enabled() {
+        json_variants.push(VariantInfo {
+            name: "Float".into(),
+            payload: 1,
+            fields: vec![("0".into(), Type::Float)],
+        });
+    }
+    json_variants.push(VariantInfo { name: "Str".into(), payload: 1, fields: vec![("0".into(), Type::String)] });
+    json_variants.push(VariantInfo { name: "Arr".into(), payload: 1, fields: vec![("0".into(), Type::List(Box::new(json.clone())))] });
+    json_variants.push(VariantInfo { name: "Obj".into(), payload: 1, fields: vec![("0".into(), Type::Map(Box::new(json)))] });
     type_defs.push(builtin_def(
         JSON_TYPE_ID,
         "Json",
         TypeKind::Union,
         Vec::new(),
-        vec![
-            VariantInfo { name: "Null".into(), payload: 0, fields: vec![] },
-            VariantInfo { name: "Bool".into(), payload: 1, fields: vec![("0".into(), Type::Bool)] },
-            VariantInfo { name: "Int".into(), payload: 1, fields: vec![("0".into(), Type::Int)] },
-            VariantInfo { name: "Str".into(), payload: 1, fields: vec![("0".into(), Type::String)] },
-            VariantInfo { name: "Arr".into(), payload: 1, fields: vec![("0".into(), Type::List(Box::new(json.clone())))] },
-            VariantInfo { name: "Obj".into(), payload: 1, fields: vec![("0".into(), Type::Map(Box::new(json)))] },
-        ],
+        json_variants,
     ));
     type_defs.push(builtin_def(
         HTTP_REQUEST_ID,
@@ -765,11 +773,13 @@ pub fn is_reserved_name(name: &str, type_decl: bool) -> bool {
     let builtin = matches!(
         name,
         "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
-    );
+    ) || (crate::v1::enabled() && name == "Float");
     if builtin {
         return true;
     }
-    if matches!(name, "min" | "max" | "console" | "fs" | "http" | "json" | "net" | "random" | "str" | "time" | "fake") {
+    if matches!(name, "min" | "max" | "console" | "fs" | "http" | "json" | "net" | "random" | "str" | "time" | "fake")
+        || (crate::v1::enabled() && name == "math")
+    {
         return true;
     }
     if type_decl && name == "main" {

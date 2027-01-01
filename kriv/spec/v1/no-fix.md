@@ -2,7 +2,7 @@
 
 Generated from [errors.md](errors.md) by `kriv/compiler/tools/gen_tables_v1.mjs`. Do not edit by hand.
 
-Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-patch repair: 68, each with a stored reason. v1 reuses the frozen v0 repair fixtures under [repairs/](../repairs/README.md) read-only. `kriv-v1 spec` prints the same list.
+Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-patch repair: 69, each with a stored reason. v1 reuses the frozen v0 repair fixtures under [repairs/](../repairs/README.md) read-only. `kriv-v1 spec` prints the same list.
 
 | Code | Message template | Why there is no safe patch |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E104` | `cannot import {path}` | The path must be relative, end in `.kriv`, and exist. A path that only misses `./` or `.kriv` and names an existing file is reported as KRV-E342 with a fix. |
 | `KRV-E105` | `{name} is not declared in {path}` | The imported module has no such top-level name. |
 | `KRV-E106` | `import cycle: {chain}` | Modules must form a DAG; restructure imports. |
-| `KRV-E107` | `{name} is reserved` | Reserved keywords (`from` is allowed as a field, parameter, local, binding, or literal or pattern field name), built-in type names, `min`, `max`, and stdlib namespaces cannot be declared; type parameters may not use reserved built-in names; interfaces follow the top-level reserved-name rules; `main` is reserved for the entry function. |
+| `KRV-E107` | `{name} is reserved` | Reserved keywords (`from` is allowed as a field, parameter, local, binding, or literal or pattern field name), built-in type names (including `Float`), `min`, `max`, and stdlib namespaces (including `math`) cannot be declared; type parameters may not use reserved built-in names; interfaces follow the top-level reserved-name rules; `main` is reserved for the entry function. |
 | `KRV-E108` | `duplicate name {name}` | Parameters, type parameters, and imported names in one scope must be unique. |
 | `KRV-E110` | `unknown type {type}` | The type is not built in, declared, or imported; type parameters are scoped to their declaration. Unknown bound names are KRV-E110; non-interface bound names are KRV-E361. The TypeScript names `number`, `string` and `boolean` are reported as KRV-E341 with a fix. |
 | `KRV-E111` | `only T \| Null unions are allowed` | Kriv has nullable types; general unions must be named tagged unions. |
@@ -38,8 +38,8 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E314` | `match arm has type {found}, expected {needed}` | All value arms of a match must have one type. |
 | `KRV-E315` | `pattern does not match type {needed}` | The pattern's literal, variant or arity does not fit the matched value. Generic union pattern type names resolve from the scrutinee; type arguments in patterns are KRV-E007. |
 | `KRV-E316` | `match block in value position` | A match used as a value needs expression arms; use a statement match or a helper function. |
-| `KRV-E317` | `operator {op} cannot take {found}` | Operand types do not fit the operator; the right expression needs the author. Covers operators on bare or parameter-containing types. |
-| `KRV-E319` | `cannot compare {left} with {right}` | `==` and `!=` need matching types or `T \| Null` against `Null`; compare unions with `match`. Applies before KRV-E354 and KRV-E355 for mismatched operand types. |
+| `KRV-E317` | `operator {op} cannot take {found}` | Operand types do not fit the operator; the right expression needs the author. Covers operators on bare or parameter-containing types. Mixed Int/Float operands and Float range bounds are reported here. Needed text is `two Ints, two Floats, or two Strings` for `+` and comparisons, `two Ints or two Floats` for `-`, `*`, `/`, `two Ints` for `%`, `Int or Float` for unary `-`, and `Int` for `..`. |
+| `KRV-E319` | `cannot compare {left} with {right}` | `==` and `!=` need matching types or `T \| Null` against `Null`; compare unions with `match`. Int and Float are distinct types and matches must agree; no conversion is added. Applies before KRV-E354 and KRV-E355 for mismatched operand types. |
 | `KRV-E320` | `index must be Int, found {found}` | List and String indices are Int; check a nullable index first. |
 | `KRV-E321` | `{found} is not indexable` | Only lists and Strings support `[i]`; Map uses `.get`. A bare type parameter is not indexable. |
 | `KRV-E322` | `{fn} takes {needed} argument(s), found {found}` | Add or remove arguments; defaults do not exist. `{fn}` is the callee source text, `function` for a lambda literal, or the `List.<helper>` path for a library helper. |
@@ -70,6 +70,7 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E359` | `cannot infer type parameter {name}` | No argument or expected type fixes this parameter, and explicit type arguments do not exist in this set. |
 | `KRV-E360` | `generic instantiation limit exceeded for {name}` | Each distinct generic type or function instance expands at codegen; generic type and function declarations may have at most 64 concrete instances; aliases and interface bounds emit no code and are not counted; remove polymorphic recursion or use a non-generic helper. |
 | `KRV-E361` | `bound must be an interface, found {found}` | Only interface names can constrain a generic function type parameter; use an interface declaration. |
+| `KRV-E362` | `number literal out of range` | Float is finite IEEE 754 binary64, so a literal that rounds to a non-finite value is not valid; use a smaller literal. |
 | `KRV-E401` | `test needs {cap}, which has no fake provider` | Test mode links only fake providers; `net` is real-only in v0. |
 | `KRV-E402` | `fake.{fn} is only allowed in a test block` | Test setup does not exist at run time. |
 | `KRV-E403` | `expect needs Bool, found {found}` | Write `expect actual == expected` or another Bool condition. |

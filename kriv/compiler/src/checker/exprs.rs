@@ -40,6 +40,7 @@ fn unwrap_expected(t: &Type) -> &Type {
 
 pub fn is_namespace(name: &str) -> bool {
     matches!(name, "console" | "fs" | "http" | "json" | "net" | "random" | "str" | "time" | "fake")
+        || (crate::v1::enabled() && name == "math")
 }
 
 /// Put `field: value` into a closed literal: after the last field value when
@@ -123,6 +124,7 @@ impl<'a> Checker<'a> {
             ExprKind::Error => Type::Error,
             ExprKind::Int(_) => Type::Int,
             ExprKind::IntBad => Type::Error,
+            ExprKind::Float(_) => Type::Float,
             ExprKind::Str(_) => Type::String,
             ExprKind::Bool(_) => Type::Bool,
             ExprKind::Null => Type::Null,
@@ -356,9 +358,27 @@ impl<'a> Checker<'a> {
                         }
                         if is_nullable(&t) {
                             let found_src = self.src(&expr.span);
-                            let needed = "Int".to_string();
+                            let needed = if crate::v1::enabled() {
+                                self.type_name(unwrap_expected(&t))
+                            } else {
+                                "Int".to_string()
+                            };
                             let err = make_error(self.sources, "KRV-E324", &expr.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
                             self.errors.push(err);
+                            if crate::v1::enabled() {
+                                return unwrap_expected(&t).clone();
+                            }
+                            return Type::Int;
+                        }
+                        if crate::v1::enabled() {
+                            if matches!(t, Type::Float) {
+                                return Type::Float;
+                            }
+                            if !matches!(t, Type::Int) {
+                                let fd = self.type_name(&t);
+                                let err = make_error(self.sources, "KRV-E317", &span, &fd, "Int or Float", &[("op", "-"), ("found", &fd)]);
+                                self.errors.push(err);
+                            }
                             return Type::Int;
                         }
                         if !matches!(t, Type::Int) {
@@ -868,7 +888,13 @@ impl<'a> Checker<'a> {
         };
         let rt = self.check_expr(right, None);
         if lt.is_error() || rt.is_error() {
-            let res = if matches!(lt, Type::String) || matches!(rt, Type::String) { Type::String } else { Type::Int };
+            let res = if matches!(lt, Type::String) || matches!(rt, Type::String) {
+                Type::String
+            } else if crate::v1::enabled() && (matches!(lt, Type::Float) || matches!(rt, Type::Float)) {
+                Type::Float
+            } else {
+                Type::Int
+            };
             return (res, lcand);
         }
         if is_nullable(&lt) || is_nullable(&rt) {
@@ -883,6 +909,7 @@ impl<'a> Checker<'a> {
         }
         match (&lt, &rt) {
             (Type::Int, Type::Int) => (Type::Int, lcand),
+            (Type::Float, Type::Float) if crate::v1::enabled() => (Type::Float, lcand),
             (Type::String, Type::String) => (Type::String, lcand),
             (Type::String, Type::Int) | (Type::Int, Type::String) => {
                 let ltext = self.src(&left.span);
@@ -895,10 +922,18 @@ impl<'a> Checker<'a> {
                 };
                 (Type::String, Some(AddCandidate { span: e.span.clone(), found, needed }))
             }
-            (a, b) if matches!(a, Type::Int | Type::String) && matches!(b, Type::Int | Type::String) => (Type::Int, lcand),
             (a, b) => {
-                let found = if matches!(a, Type::Int | Type::String) { self.type_name(b) } else { self.type_name(a) };
-                let err = make_error(self.sources, "KRV-E317", &e.span, &found, "two Ints or two Strings", &[("op", "+"), ("found", &found)]);
+                let is_num_or_str = |t: &Type| {
+                    matches!(t, Type::Int | Type::String)
+                        || (crate::v1::enabled() && matches!(t, Type::Float))
+                };
+                let found = if is_num_or_str(a) { self.type_name(b) } else { self.type_name(a) };
+                let needed = if crate::v1::enabled() {
+                    "two Ints, two Floats, or two Strings"
+                } else {
+                    "two Ints or two Strings"
+                };
+                let err = make_error(self.sources, "KRV-E317", &e.span, &found, needed, &[("op", "+"), ("found", &found)]);
                 self.errors.push(err);
                 (Type::Error, lcand)
             }
@@ -915,6 +950,8 @@ impl<'a> Checker<'a> {
         let rt = self.check_expr(right, None);
         match op {
             BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod => {
+                let is_mod = matches!(op, BinOp::Mod);
+                let float_ok = crate::v1::enabled() && !is_mod;
                 for (operand, t) in [(&*left, &lt), (&*right, &rt)] {
                     if t.is_error() {
                         continue;
@@ -925,13 +962,33 @@ impl<'a> Checker<'a> {
                         let needed = self.type_name(inner);
                         let err = make_error(self.sources, "KRV-E324", &operand.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
                         self.errors.push(err);
-                    } else if !matches!(t, Type::Int) {
-                        let fd = self.type_name(t);
-                        let err = make_error(self.sources, "KRV-E317", &span, &fd, "two Ints", &[("op", op.text()), ("found", &fd)]);
-                        self.errors.push(err);
+                    } else {
+                        let ok = matches!(t, Type::Int) || (float_ok && matches!(t, Type::Float));
+                        if !ok {
+                            let fd = self.type_name(t);
+                            let needed = if float_ok { "two Ints or two Floats" } else { "two Ints" };
+                            let err = make_error(self.sources, "KRV-E317", &span, &fd, needed, &[("op", op.text()), ("found", &fd)]);
+                            self.errors.push(err);
+                        }
                     }
                 }
-                Type::Int
+                if float_ok
+                    && !lt.is_error()
+                    && !rt.is_error()
+                    && !is_nullable(&lt)
+                    && !is_nullable(&rt)
+                    && matches!((&lt, &rt), (Type::Float, Type::Int) | (Type::Int, Type::Float))
+                {
+                    let bad = if matches!(lt, Type::Int | Type::Float | Type::String) { &rt } else { &lt };
+                    let fd = self.type_name(bad);
+                    let err = make_error(self.sources, "KRV-E317", &span, &fd, "two Ints or two Floats", &[("op", op.text()), ("found", &fd)]);
+                    self.errors.push(err);
+                }
+                if float_ok && matches!((&lt, &rt), (Type::Float, Type::Float)) {
+                    Type::Float
+                } else {
+                    Type::Int
+                }
             }
             BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                 if lt.is_error() || rt.is_error() {
@@ -953,11 +1010,21 @@ impl<'a> Checker<'a> {
                     self.errors.push(err);
                     return Type::Bool;
                 }
-                let ok = matches!((&lt, &rt), (Type::Int, Type::Int) | (Type::String, Type::String));
+                let ok = matches!((&lt, &rt), (Type::Int, Type::Int) | (Type::String, Type::String))
+                    || (crate::v1::enabled() && matches!((&lt, &rt), (Type::Float, Type::Float)));
                 if !ok {
-                    let bad = if matches!(lt, Type::Int | Type::String) { &rt } else { &lt };
+                    let is_num_or_str = |t: &Type| {
+                        matches!(t, Type::Int | Type::String)
+                            || (crate::v1::enabled() && matches!(t, Type::Float))
+                    };
+                    let bad = if is_num_or_str(&lt) { &rt } else { &lt };
                     let fd = self.type_name(bad);
-                    let err = make_error(self.sources, "KRV-E317", &span, &fd, "two Ints or two Strings", &[("op", op.text()), ("found", &fd)]);
+                    let needed = if crate::v1::enabled() {
+                        "two Ints, two Floats, or two Strings"
+                    } else {
+                        "two Ints or two Strings"
+                    };
+                    let err = make_error(self.sources, "KRV-E317", &span, &fd, needed, &[("op", op.text()), ("found", &fd)]);
                     self.errors.push(err);
                 }
                 Type::Bool

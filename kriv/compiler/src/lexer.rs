@@ -102,6 +102,8 @@ pub fn keyword(s: &str) -> Option<Kw> {
 pub enum Tok {
     Ident(String),
     Int(i64),
+    Float(f64),
+    FloatBad,
     Str(String),
     Kw(Kw),
     Punct(String),
@@ -247,6 +249,61 @@ fn lex_all(lx: &mut Lexer, sources: &Sources) {
                         break;
                     }
                 }
+                if crate::v1::enabled() {
+                    let mut is_float = false;
+                    // Fraction: `.` starts a fraction only when a digit follows it,
+                    // so `1..2` keeps range lexing.
+                    if lx.peek_char() == Some('.') && starts_digit(lx.text, lx.i + 1) {
+                        lx.bump();
+                        while let Some(c) = lx.peek_char() {
+                            if c.is_ascii_digit() {
+                                lx.bump();
+                            } else {
+                                break;
+                            }
+                        }
+                        is_float = true;
+                    }
+                    // Exponent: `e`/`E`, optional sign, one or more digits.
+                    if matches!(lx.peek_char(), Some('e') | Some('E')) {
+                        let mut j = lx.i + 1;
+                        let bytes = lx.text.as_bytes();
+                        if j < bytes.len() && (bytes[j] == b'+' || bytes[j] == b'-') {
+                            j += 1;
+                        }
+                        if j < bytes.len() && bytes[j].is_ascii_digit() {
+                            lx.bump();
+                            if matches!(lx.peek_char(), Some('+') | Some('-')) {
+                                lx.bump();
+                            }
+                            while let Some(c) = lx.peek_char() {
+                                if c.is_ascii_digit() {
+                                    lx.bump();
+                                } else {
+                                    break;
+                                }
+                            }
+                            is_float = true;
+                        }
+                    }
+                    if is_float {
+                        let raw = &lx.text[start..lx.i];
+                        match raw.parse::<f64>() {
+                            Ok(x) if x.is_finite() => lx.push_tok(Tok::Float(x), start, line, col),
+                            Ok(_) => {
+                                let err = push_error(lx, sources, "KRV-E362", start, raw, "a finite Float literal", &[]);
+                                lx.errors.push(err);
+                                lx.push_tok(Tok::FloatBad, start, line, col);
+                            }
+                            Err(_) => {
+                                let err = push_error(lx, sources, "KRV-E362", start, raw, "a finite Float literal", &[]);
+                                lx.errors.push(err);
+                                lx.push_tok(Tok::FloatBad, start, line, col);
+                            }
+                        }
+                        continue;
+                    }
+                }
                 let raw = &lx.text[start..lx.i];
                 match raw.parse::<i64>() {
                     Ok(n) => lx.push_tok(Tok::Int(n), start, line, col),
@@ -337,6 +394,10 @@ fn lex_all(lx: &mut Lexer, sources: &Sources) {
         }
     }
     lx.tokens.push(Token { kind: Tok::Eof, start: lx.i, end: lx.i, line: lx.line, col: lx.col });
+}
+
+fn starts_digit(text: &str, byte_index: usize) -> bool {
+    text.as_bytes().get(byte_index).map(|b| b.is_ascii_digit()).unwrap_or(false)
 }
 
 fn encode_double(scalars: &[char]) -> String {

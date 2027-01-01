@@ -2,11 +2,12 @@
 
 use crate::construct::str_from_rust;
 use crate::escape::quote_scalars;
+use crate::float::format_float;
 use crate::runtime::fail_at;
 use crate::value::{
-    alloc_list, alloc_map, alloc_str, alloc_variant, as_bool, as_int, k_bool, k_int, k_null,
-    list_items, map_entries, release, str_ref, variant_fields, variant_index, KVal, K_NULL,
-    K_VARIANT,
+    alloc_list, alloc_map, alloc_str, alloc_variant, as_bool, as_float, as_int, k_bool, k_float,
+    k_int, k_null, list_items, map_entries, release, str_ref, variant_fields, variant_index, KVal,
+    K_FLOAT, K_NULL, K_VARIANT,
 };
 
 const JSON_TYPE: i32 = 1;
@@ -20,22 +21,26 @@ fn json_bool(b: bool) -> KVal {
 fn json_int(i: i64) -> KVal {
     alloc_variant(JSON_TYPE, 2, vec![k_int(i)])
 }
-fn json_str(s: Vec<u32>) -> KVal {
+fn json_float(x: f64) -> KVal {
+    alloc_variant(JSON_TYPE, 3, vec![k_float(x)])
+}
+fn json_str(s: Vec<u32>, v1: bool) -> KVal {
     let sv = alloc_str(s);
-    alloc_variant(JSON_TYPE, 3, vec![sv])
+    alloc_variant(JSON_TYPE, if v1 { 4 } else { 3 }, vec![sv])
 }
-fn json_arr(items: Vec<KVal>) -> KVal {
+fn json_arr(items: Vec<KVal>, v1: bool) -> KVal {
     let lv = alloc_list(items);
-    alloc_variant(JSON_TYPE, 4, vec![lv])
+    alloc_variant(JSON_TYPE, if v1 { 5 } else { 4 }, vec![lv])
 }
-fn json_obj(entries: Vec<(KVal, KVal)>) -> KVal {
+fn json_obj(entries: Vec<(KVal, KVal)>, v1: bool) -> KVal {
     let mv = alloc_map(entries);
-    alloc_variant(JSON_TYPE, 5, vec![mv])
+    alloc_variant(JSON_TYPE, if v1 { 6 } else { 5 }, vec![mv])
 }
 
 struct JsonParser<'a> {
     s: &'a [u32],
     i: usize,
+    v1: bool,
 }
 
 impl<'a> JsonParser<'a> {
@@ -74,7 +79,7 @@ impl<'a> JsonParser<'a> {
             0x74 | 0x66 => self.parse_bool_lit(),
             0x22 => {
                 let st = self.parse_string()?;
-                Some(json_str(st))
+                Some(json_str(st, self.v1))
             }
             0x5b => self.parse_array(depth),
             0x7b => self.parse_object(depth),
@@ -227,13 +232,19 @@ impl<'a> JsonParser<'a> {
                 return None;
             }
         }
-        if !is_int {
-            return None;
-        }
         let text: String = self.s[start..self.i]
             .iter()
             .filter_map(|&c| char::from_u32(c))
             .collect();
+        if !is_int {
+            if !self.v1 {
+                return None;
+            }
+            return match text.parse::<f64>() {
+                Ok(x) if x.is_finite() => Some(json_float(x)),
+                _ => None,
+            };
+        }
         match text.parse::<i64>() {
             Ok(n) => Some(json_int(n)),
             Err(_) => None,
@@ -246,7 +257,7 @@ impl<'a> JsonParser<'a> {
         let mut items: Vec<KVal> = Vec::new();
         self.skip_ws();
         if self.eat(']' as u32) {
-            return Some(json_arr(items));
+            return Some(json_arr(items, self.v1));
         }
         loop {
             let v = match self.parse_value(depth + 1) {
@@ -264,7 +275,7 @@ impl<'a> JsonParser<'a> {
                 continue;
             }
             if self.eat(']' as u32) {
-                return Some(json_arr(items));
+                return Some(json_arr(items, self.v1));
             }
             for it in items {
                 unsafe { release(it) };
@@ -279,7 +290,7 @@ impl<'a> JsonParser<'a> {
         let mut entries: Vec<(KVal, KVal)> = Vec::new();
         self.skip_ws();
         if self.eat('}' as u32) {
-            return Some(json_obj(entries));
+            return Some(json_obj(entries, self.v1));
         }
         loop {
             self.skip_ws();
@@ -342,7 +353,7 @@ impl<'a> JsonParser<'a> {
                 continue;
             }
             if self.eat('}' as u32) {
-                return Some(json_obj(entries));
+                return Some(json_obj(entries, self.v1));
             }
             for (k, v) in entries {
                 unsafe {
@@ -355,10 +366,9 @@ impl<'a> JsonParser<'a> {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn kriv_json_parse(text: KVal, _line: i32) -> KVal {
+unsafe fn json_parse_impl(text: KVal, v1: bool) -> KVal {
     let sc = str_ref(text);
-    let mut p = JsonParser { s: sc, i: 0 };
+    let mut p = JsonParser { s: sc, i: 0, v1 };
     let parsed = p.parse_value(0);
     match parsed {
         Some(v) => {
@@ -374,88 +384,118 @@ pub unsafe extern "C" fn kriv_json_parse(text: KVal, _line: i32) -> KVal {
     }
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn kriv_json_parse(text: KVal, _line: i32) -> KVal {
+    json_parse_impl(text, false)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_json_parse_v1(text: KVal, _line: i32) -> KVal {
+    json_parse_impl(text, true)
+}
+
 fn json_escape(sc: &[u32], out: &mut String) {
     quote_scalars(sc, out, true);
 }
 
 unsafe fn write_json(v: KVal, indent: i64, level: usize, out: &mut String) -> bool {
     let fields = variant_fields(v);
-    match variant_index(v) {
-        0 => out.push_str("null"),
-        1 => out.push_str(if as_bool(fields[0]) { "true" } else { "false" }),
-        2 => out.push_str(&as_int(fields[0]).to_string()),
-        3 => json_escape(str_ref(fields[0]), out),
-        4 => {
-            let items = list_items(fields[0]);
-            if items.is_empty() {
-                out.push_str("[]");
-            } else if indent == 0 {
-                out.push('[');
-                for (i, it) in items.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    if !write_json(*it, indent, level + 1, out) {
-                        return false;
-                    }
-                }
-                out.push(']');
-            } else {
-                out.push_str("[\n");
-                let pad = " ".repeat((indent as usize) * (level + 1));
-                for (i, it) in items.iter().enumerate() {
-                    out.push_str(&pad);
-                    if !write_json(*it, indent, level + 1, out) {
-                        return false;
-                    }
-                    if i + 1 < items.len() {
-                        out.push(',');
-                    }
-                    out.push('\n');
-                }
-                out.push_str(&" ".repeat((indent as usize) * level));
-                out.push(']');
-            }
-        }
-        5 => {
-            let entries = map_entries(fields[0]);
-            if entries.is_empty() {
-                out.push_str("{}");
-            } else if indent == 0 {
-                out.push('{');
-                for (i, (k, val)) in entries.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    json_escape(str_ref(*k), out);
-                    out.push(':');
-                    if !write_json(*val, indent, level + 1, out) {
-                        return false;
-                    }
-                }
-                out.push('}');
-            } else {
-                out.push_str("{\n");
-                let pad = " ".repeat((indent as usize) * (level + 1));
-                for (i, (k, val)) in entries.iter().enumerate() {
-                    out.push_str(&pad);
-                    json_escape(str_ref(*k), out);
-                    out.push_str(": ");
-                    if !write_json(*val, indent, level + 1, out) {
-                        return false;
-                    }
-                    if i + 1 < entries.len() {
-                        out.push(',');
-                    }
-                    out.push('\n');
-                }
-                out.push_str(&" ".repeat((indent as usize) * level));
-                out.push('}');
-            }
-        }
-        _ => return false,
+    let idx = variant_index(v);
+    if idx == 0 {
+        out.push_str("null");
+        return true;
     }
-    true
+    if fields.is_empty() {
+        return false;
+    }
+    if idx == 1 {
+        out.push_str(if as_bool(fields[0]) { "true" } else { "false" });
+        return true;
+    }
+    if idx == 2 {
+        out.push_str(&as_int(fields[0]).to_string());
+        return true;
+    }
+    let f = fields[0];
+    if f.tag == K_FLOAT {
+        out.push_str(&format_float(as_float(f)));
+        return true;
+    }
+    if f.tag == crate::value::K_STR {
+        json_escape(str_ref(f), out);
+        return true;
+    }
+    if f.tag == crate::value::K_LIST {
+        let items = list_items(f);
+        if items.is_empty() {
+            out.push_str("[]");
+        } else if indent == 0 {
+            out.push('[');
+            for (i, it) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                if !write_json(*it, indent, level + 1, out) {
+                    return false;
+                }
+            }
+            out.push(']');
+        } else {
+            out.push_str("[\n");
+            let pad = " ".repeat((indent as usize) * (level + 1));
+            for (i, it) in items.iter().enumerate() {
+                out.push_str(&pad);
+                if !write_json(*it, indent, level + 1, out) {
+                    return false;
+                }
+                if i + 1 < items.len() {
+                    out.push(',');
+                }
+                out.push('\n');
+            }
+            out.push_str(&" ".repeat((indent as usize) * level));
+            out.push(']');
+        }
+        return true;
+    }
+    if f.tag == crate::value::K_MAP {
+        let entries = map_entries(f);
+        if entries.is_empty() {
+            out.push_str("{}");
+        } else if indent == 0 {
+            out.push('{');
+            for (i, (k, val)) in entries.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                json_escape(str_ref(*k), out);
+                out.push(':');
+                if !write_json(*val, indent, level + 1, out) {
+                    return false;
+                }
+            }
+            out.push('}');
+        } else {
+            out.push_str("{\n");
+            let pad = " ".repeat((indent as usize) * (level + 1));
+            for (i, (k, val)) in entries.iter().enumerate() {
+                out.push_str(&pad);
+                json_escape(str_ref(*k), out);
+                out.push_str(": ");
+                if !write_json(*val, indent, level + 1, out) {
+                    return false;
+                }
+                if i + 1 < entries.len() {
+                    out.push(',');
+                }
+                out.push('\n');
+            }
+            out.push_str(&" ".repeat((indent as usize) * level));
+            out.push('}');
+        }
+        return true;
+    }
+    false
 }
 
 #[no_mangle]

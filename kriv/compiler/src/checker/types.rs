@@ -142,6 +142,7 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
     ) -> Type {
         // Built-in scalar and runtime types.
         let builtin = match name {
+            "Float" if crate::v1::enabled() => Some(Type::Float),
             "Int" => Some(Type::Int),
             "Bool" => Some(Type::Bool),
             "String" => Some(Type::String),
@@ -347,7 +348,7 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
         } else if matches!(
             name.as_str(),
             "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
-        ) {
+        ) || (crate::v1::enabled() && name == "Float") {
             self.errors.push(make_error(
                 self.sources,
                 "KRV-E361",

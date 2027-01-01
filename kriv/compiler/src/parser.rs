@@ -1275,6 +1275,15 @@ impl<'a> Parser<'a> {
                 self.advance();
                 Pat { kind: PatKind::Int(n), span }
             }
+            Tok::Float(x) if crate::v1::enabled() => {
+                let x = *x;
+                self.advance();
+                Pat { kind: PatKind::Float(x), span }
+            }
+            Tok::FloatBad if crate::v1::enabled() => {
+                self.advance();
+                Pat { kind: PatKind::Wildcard, span }
+            }
             Tok::Str(s) => {
                 let s = s.clone();
                 self.advance();
@@ -1301,6 +1310,17 @@ impl<'a> Parser<'a> {
                 if let Tok::Int(n) = self.cur().kind {
                     self.advance();
                     Pat { kind: PatKind::Int(-n), span: self.span_from(&t) }
+                } else if let Tok::Float(x) = self.cur().kind {
+                    if crate::v1::enabled() {
+                        self.advance();
+                        Pat { kind: PatKind::Float(-x), span: self.span_from(&t) }
+                    } else {
+                        self.expected("integer literal");
+                        Pat { kind: PatKind::Wildcard, span }
+                    }
+                } else if self.cur().kind == Tok::FloatBad {
+                    self.advance();
+                    Pat { kind: PatKind::Wildcard, span: self.span_from(&t) }
                 } else {
                     self.expected("integer literal");
                     Pat { kind: PatKind::Wildcard, span }
@@ -1537,6 +1557,15 @@ impl<'a> Parser<'a> {
                 let n = *n;
                 self.advance();
                 self.new_expr(ExprKind::Int(n), span)
+            }
+            Tok::Float(x) if crate::v1::enabled() => {
+                let x = *x;
+                self.advance();
+                self.new_expr(ExprKind::Float(x), span)
+            }
+            Tok::FloatBad if crate::v1::enabled() => {
+                self.advance();
+                self.new_expr(ExprKind::Error, span)
             }
             Tok::Str(s) => {
                 let s = s.clone();

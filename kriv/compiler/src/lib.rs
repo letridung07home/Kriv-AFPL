@@ -12,6 +12,7 @@ pub mod parser;
 pub mod stdlib;
 pub mod stdlib_v1;
 pub mod fixer;
+pub mod float_fmt;
 pub mod formatter;
 pub mod codegen;
 pub mod driver;

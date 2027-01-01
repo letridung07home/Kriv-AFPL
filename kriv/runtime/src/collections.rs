@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use crate::functions::call_closure;
 use crate::runtime::fail_at;
 use crate::value::{
-    alloc_list, alloc_str, as_bool, as_int, k_bool, k_int, k_null, list_insert, list_items, list_pop,
+    alloc_list, alloc_str, as_bool, as_float, as_int, k_bool, k_int, k_null, list_insert, list_items, list_pop,
     list_push, list_remove, list_set, list_sort_by, map_entries, map_push_entry,
     map_remove_entry, map_set_value, release, retain, str_ref, struct_fields, struct_fields_mut,
     variant_fields, variant_index, KVal,
@@ -79,6 +79,15 @@ pub unsafe extern "C" fn kriv_list_sort_int(l: KVal) {
 #[no_mangle]
 pub unsafe extern "C" fn kriv_list_sort_str(l: KVal) {
     list_sort_by(l, |a, b| str_ref(*a).cmp(str_ref(*b)));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_list_sort_float(l: KVal) {
+    list_sort_by(l, |a, b| {
+        as_float(*a)
+            .partial_cmp(&as_float(*b))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 }
 
 unsafe fn call_cmp(cmp: KVal, a: KVal, b: KVal) -> Ordering {
