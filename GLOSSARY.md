@@ -36,3 +36,8 @@ Domain terms for Kriv-AFPL. This file owns the meaning of each term. Rules, comm
 ## Development workflow
 
 - **Change route:** one kind of repository change: safe fix, no-fix diagnostic, v1 language feature, docs or progress update, benchmark run or report, harness/check/CI files, or archive. The route table in [AGENTS.md](AGENTS.md) links owner docs, guide sections, and checklists; [docs/development/routes.mjs](docs/development/routes.mjs) owns each route's required check set.
+- **Growth track:** language work that adds a feature or rule Kriv needs to express programs. Source and order: [language-target.md](docs/progress/language-target.md#target-features-in-order). Gate: the growth gate.
+- **Performance track:** language work whose goal is fewer fix rounds or first-draft errors: safe fixes, no-fix diagnostics, and score-driven changes. Gate: the keep rule.
+- **Growth set:** one group of related features from the language target, scoped, tested, measured, and kept or reverted as one unit.
+- **Growth gate:** acceptance rule for a growth set: exact spec delta, tests, an example program, reference cost, design review, and no clear performance regression. Owner: [language-target.md](docs/progress/language-target.md#growth-gate).
+- **Keep rule:** the performance-track acceptance rule for a change. Numeric bars and run plan: [patch-plan.md](docs/progress/patch-plan.md#stage-goal-and-gates); gates: [workflow.md](docs/development/workflow.md#decision-gates).

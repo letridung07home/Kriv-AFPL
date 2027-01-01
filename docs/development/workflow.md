@@ -1,29 +1,31 @@
 # Development workflow
 
-This page gives one work block: its order, decision gates, file checklists, and check rules. Current state and next step: [docs/progress/README.md](../progress/README.md). AI agents: start with [AGENTS.md](../../AGENTS.md), which routes by change type.
-
-Owners: [GLOSSARY.md](../../GLOSSARY.md) (terms), [Project context](../progress/context.md) (goal, frozen v0 rules, commands, file map), [fix rules](../progress/fix-rules.md) and [benchmark protocol](../progress/benchmark-protocol.md) (target rule, new-fix rules, setting, M6 protocol), [bench README](../../bench/README.md) and [results README](../../bench/results/README.md) (harness, task format, reports), [spec README](../../kriv/spec/README.md) and [repairs README](../../kriv/spec/repairs/README.md) (catalog, fixtures, spec checks), and [routes.mjs](routes.mjs) (check steps and route check sets, run by [check.mjs](../../check.mjs)). CI: [spec.yml](../../.github/workflows/spec.yml) runs the spec checks; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. History: [archive index](../archive/README.md), [archived plans](../archive/plans/README.md). Record results with [templates.md](templates.md).
+This page gives one work block: its order, decision gates, file checklists, and check rules. Language work runs on two tracks: **growth** (features the language needs, taken from [language-target.md](../progress/language-target.md) and judged as sets) and **performance** (fix rounds and first-draft errors, judged by the keep rule). Name the track for every change. Current state and next step: [docs/progress/README.md](../progress/README.md). AI agents: start with [AGENTS.md](../../AGENTS.md), which routes by change type. Owners: [GLOSSARY.md](../../GLOSSARY.md) (terms), [Project context](../progress/context.md) (goal, frozen v0 rules, commands, file map), [fix rules](../progress/fix-rules.md) and [benchmark protocol](../progress/benchmark-protocol.md) (target rule, new-fix rules, setting, M6 protocol), [bench README](../../bench/README.md) and [results README](../../bench/results/README.md) (harness, task format, reports), [spec README](../../kriv/spec/README.md) and [repairs README](../../kriv/spec/repairs/README.md) (catalog, fixtures, spec checks), and [routes.mjs](routes.mjs) (check steps and route check sets, run by [check.mjs](../../check.mjs)). CI: [spec.yml](../../.github/workflows/spec.yml) runs the spec checks; [ci.yml](../../.github/workflows/ci.yml) runs `node check.mjs` on code paths. History: [archive index](../archive/README.md), [archived plans](../archive/plans/README.md). Record results with [templates.md](templates.md).
 
 ## 1. Pick one target
 
-Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs it names. Open [patch-plan.md](../progress/patch-plan.md) before fix or diagnostic work. If the task changes frozen v0 (an existing v0 code, message, spec row, or test), check the active plan first: no new v0 work goes in unless the plan allows it. Check the branch and working tree (`git branch --show-current`, `git status --short`).
+Pick your change type in [AGENTS.md](../../AGENTS.md#1-route-your-change) and read the owner docs it names. Name the track: growth (a set from [language-target.md](../progress/language-target.md#target-features-in-order)) or performance (a fix, diagnostic, or score-driven change). Open [patch-plan.md](../progress/patch-plan.md) before fix, diagnostic, or feature work. If the task changes frozen v0 (an existing v0 code, message, spec row, or test), check the active plan first: no new v0 work goes in unless the plan allows it. Check the branch and working tree (`git branch --show-current`, `git status --short`).
 
 Use the target rule in [fix-rules.md](../progress/fix-rules.md#rules-for-new-fixes). Reassess a low-cost class before spending work on it; stop when a class no longer appears at the top of round cost. A historical held-out cost can select a target; held-out v2 only confirms a gain after the dev gates pass. Do not tune a fix to held-out, held-out v2, or a task by name.
 
-| Change | What it gives the agent | Fixture | Gate |
-| --- | --- | --- | --- |
-| Safe fix (`state: fix`) | One exact patch on the error | At least one repair fixture | Dev keep rule, then held-out v2 after the dev gates pass |
-| No-fix diagnostic (`state: no-fix`) | A clear error and recovery, with no patch | None | Diagnostic gate below; the fix keep rule does not apply |
-| Docs or progress update | Clearer plan, state, or results | None | Spec checks and diff review |
-| Benchmark harness or task change | A better measurement | None | Harness tests, task validation, and a fresh baseline if results change |
+| Change | Track | What it gives the agent | Fixture | Gate |
+| --- | --- | --- | --- | --- |
+| Safe fix (`state: fix`) | Performance | One exact patch on the error | At least one repair fixture | Performance keep rule, then held-out v2 after the active plan's gates pass |
+| No-fix diagnostic (`state: no-fix`) | Performance | A clear error and recovery, with no patch | None | Diagnostic gate below; the fix keep rule does not apply |
+| Language feature set | Growth | New forms or rules the language needs | None | Growth gate below; one set from [language-target.md](../progress/language-target.md) |
+| Language feature for one error class | Performance | A familiar form that removes a named first-draft cost | None | Performance keep rule; the v1 feature route and files until a new scaffold exists |
+| Docs or progress update | Either | Clearer plan, state, or results | None | Spec checks and diff review |
+| Benchmark harness or task change | Either | A better measurement | None | Harness tests, task validation, and a fresh baseline if results change |
 
 ## 2. Scope the change
 
 Write the scope before code so the patch stays small. For a safe fix, name the exact code, message, place, `found`, `needed`, and edit; list the cases in scope and the cases that stay `no-fix`; pick the next fixture number and the positive and negative tests. For a no-fix diagnostic, name the same data and state `no-fix`; define the recovery boundary so the parser or checker skips the bad construct and still parses the code after it; list the forms that must not cascade, such as nested blocks, wrapped lines, or top-level use; add a test that checks the exact error set, not only the new error. For both, record the plan in [patch-plan.md](../progress/patch-plan.md). For docs or benchmark work, name the reader, the files to add or change, and the links to update. Do not change language behavior in a docs PR.
 
+For a language feature, state the track and the set. A growth set lists its forms from [language-target.md](../progress/language-target.md#target-features-in-order), the spec delta (grammar, types, evaluation order, formatter, error rows, tests), at least one example program, the reference token cost, and the pass and revert conditions. Scope and test the set as one unit; do not split it into single forms. A performance feature names one error class and the bars from the active plan. Record every planned language feature in [patch-plan.md](../progress/patch-plan.md).
+
 ## 3. Implement
 
-For a v1 language feature, do not run the v0 steps below: v0 stays frozen, and the v0 spec, catalog, fixtures, and tests must not change. Work only in the v1 files named in the locked [v1 file layout](../progress/v1-scope.md#v1-file-layout-locked), use the v1 generator and the v1 verifier, and follow [checklist F](#f-v1-language-feature). The v1 feature checks live in the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change).
+For a v1 language feature, do not run the v0 steps below: v0 stays frozen, and the v0 spec, catalog, fixtures, and tests must not change. Work only in the v1 files named in the locked [v1 file layout](../progress/v1-scope.md#v1-file-layout-locked), use the v1 generator and the v1 verifier, and follow [checklist F](#f-v1-language-feature). The v1 feature checks live in the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change). Growth features land in the next-version files too, never in frozen v0. A later version scaffold needs its own file layout, generator, verifier, route, and checklist; add them in the plan that starts that version.
 
 For v0 changes, use this order so generated files and counts stay correct:
 
@@ -63,7 +65,7 @@ If the upload fails, the command stops without writing the summary; the full fil
 
 If those secrets are not set, finish the local checks, record the dev run as pending, and give the exact run command. Do not add a placeholder report or a guessed number.
 
-The keep rule needs more than one dev run at the fixed setting: repeat with a new report name, work directory, and run ID, and apply the run plan and bars in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates). Compare each new report with the current baseline before deciding:
+Judge by track. A performance change follows the keep rule: it needs more than one dev run at the fixed setting, so repeat with a new report name, work directory, and run ID, and apply the run plan and bars in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates). A growth set runs the dev set at the fixed setting once per set (or more when the active plan says so) to measure its effect and check for a clear regression; a flat score does not block a growth keep. For both tracks, compare each new report with the current baseline before deciding:
 
 - Read numbers from the JSON report. Do not copy or edit report numbers by hand.
 - Compare one-try, final pass, first draft, mean fix rounds, fix success, top class costs, and task-by-task changes. Audit every new failure and every recovered task.
@@ -72,13 +74,16 @@ The keep rule needs more than one dev run at the fixed setting: repeat with a ne
 
 ### Decision gates
 
-| Change | Gate | If it fails |
-| --- | --- | --- |
-| Safe fix | Apply the keep rule and stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates). | Reject it. Revert it and record the run; the kept report pair and archived plan are the record. Rejected code may stay on a pushed `experiment/<name>` branch. Do not merge it, and do not retry it without a new plan. |
-| No-fix diagnostic | The error is clear, recovery stops the target cascade, and the error clears after one edit in the tasks that hit it. Record the net dev result and every caveat. | Fix the scope or recovery. If the net result is worse, do not keep it. |
-| Held-out v2 check | Run held-out v2 once per language after the dev gates pass to confirm the gain. The older held-out set stays as history. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class if the gain does not hold. |
+Name the track before the run. The active plan owns the numeric bars; this table maps each track and change to its gate. The growth gate is defined in [language-target.md](../progress/language-target.md#growth-gate); the performance keep rule is the [stage gates](../progress/patch-plan.md#stage-goal-and-gates) in the active plan.
 
-A diagnostic is not a fix class; the fix keep rule does not apply. Keep a compiler change only when the active plan allows it, and run held-out or held-out v2 only through the stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
+| Track | Change | Gate | If it fails |
+| --- | --- | --- | --- |
+| Performance | Safe fix | Apply the keep rule and stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates). | Reject it. Revert it and record the run; the kept report pair and archived plan are the record. Rejected code may stay on a pushed `experiment/<name>` branch. Do not merge it, and do not retry it without a new plan. |
+| Performance | No-fix diagnostic | The error is clear, recovery stops the target cascade, and the error clears after one edit in the tasks that hit it. Record the net dev result and every caveat. | Fix the scope or recovery. If the net result is worse, do not keep it. |
+| Growth | Language feature set | Pass the [growth gate](../progress/language-target.md#growth-gate): exact spec delta, tests, at least one example program, reference token cost, and design review. The dev run must show no clear regression: mean final pass stays in the baseline range or better, and each new stable-pass failure has a found cause and a fix. A flat one-try rate does not block a growth keep. | Fix the set or revert it. Record the run and the reason. Do not keep a clear regression. |
+| Performance or growth | Held-out v2 check | Run held-out v2 once per language after the active plan's release gate passes, to confirm the gain. The older held-out set stays as history. | Do not tune to held-out or held-out v2. Record the result, and stop work on the class or set if the gain does not hold. |
+
+A diagnostic is not a fix class; the fix keep rule does not apply. Keep any compiler change only when the active plan allows it, and run held-out or held-out v2 only through the gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
 
 After the decision, update [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [progress-log.md](../progress/progress-log.md), [patch-plan.md](../progress/patch-plan.md), and, for a kept report, [bench/results/README.md](../../bench/results/README.md). Publish the full report JSON to the `bench-runs` release and keep only the summary JSON in git ([results/README.md](../../bench/results/README.md#full-reports-outside-git)).
 
@@ -90,7 +95,7 @@ Run `node check.mjs` from the repository root; it runs every required repo check
 
 - [ ] The request is checked item by item: paths, names, formats, counts, and links.
 - [ ] The required checks pass (`node check.mjs`, or `node check.mjs <route>`), `git diff --check` is clean, `git status --short` shows only intended files, and CI passes on the PR (spec checks; full set on code paths).
-- [ ] Records are updated (`docs/progress/README.md`, `dev-results.md` if a run happened, `patch-plan.md` if the plan changed, `progress-log.md`, kept report entries); the branch is fresh from `main`; the commit and PR into `main` follow [templates.md](templates.md); no secret or raw run is staged; and no other open PR branch changed.
+- [ ] Records are updated (`docs/progress/README.md`, `dev-results.md` if a run happened, `patch-plan.md` if the plan changed, `language-target.md` if a set status changed, `progress-log.md`, kept report entries); the branch is fresh from `main`; the commit and PR into `main` follow [templates.md](templates.md); no secret or raw run is staged; and no other open PR branch changed.
 
 ## 6. Commit, push, and open a PR
 
@@ -112,6 +117,7 @@ After merge:
 - Update [docs/progress/README.md](../progress/README.md), [patch-plan.md](../progress/patch-plan.md), and [progress-log.md](../progress/progress-log.md) if the merge changed the state.
 - When a plan is finished, replaced, or rejected, archive it with [docs/archive/plans/README.md](../archive/plans/README.md). Keep current plans in their active location.
 - Keep rejected work out of the working line: the report pair and archived plan are the record, and rejected code may stay on a pushed `experiment/<name>` branch. Do not copy rejected code back.
+- When a growth set is accepted, reordered, or dropped, update its status in [language-target.md](../progress/language-target.md).
 - Run held-out v2 once per language only through the stage gates in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates) after the dev gate is met; the older held-out set stays as history.
 
 ## File checklists
@@ -120,30 +126,34 @@ Use the checklist for your change. Each ends with the checks and records require
 
 ### Before any edit
 
-- [ ] Pick one target or one docs change; read [Current state](../progress/README.md) and the active [patch plan](../progress/patch-plan.md) before fix or diagnostic work.
+- [ ] Pick one target, one growth set, or one docs change. Name the track: growth (a set from [language-target.md](../progress/language-target.md)) or performance (a fix, diagnostic, or score-driven change). Read [Current state](../progress/README.md) and the active [patch plan](../progress/patch-plan.md) before fix, diagnostic, or feature work.
 - [ ] Know the current branch and working tree (`git branch --show-current`, `git status --short`).
 - [ ] Confirm the current numbers from the files; do not copy them from memory.
 - [ ] Put docs-only work on a fresh `docs/` branch from `main`, separate from code branches.
 
 ### A. Safe fix class (`state: fix`)
 
+Track: performance.
+
 - [ ] The patch is exact and deterministic (no author value, branch, or name choice); the scope is narrow, and other cases stay in the broad class as `no-fix`.
 - [ ] Follow [step 3](#3-implement) for the spec row, generator run, repair fixture (`broken/`, `fixed/`, `error.json`; edits to `broken/` give `fixed/` exactly), [repairs/README.md](../../kriv/spec/repairs/README.md), and positive and negative tests in `kriv/compiler/tests/m4.rs`. No test count edits are needed.
-- [ ] Run the checks in [When to run which check](#when-to-run-which-check), then the dev runs the keep rule needs. Apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates) and record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md).
+- [ ] Run the checks in [When to run which check](#when-to-run-which-check), then the dev runs the keep rule needs. Apply the performance keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates) and record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md).
 
 ### B. No-fix diagnostic (`state: no-fix`)
+
+Track: performance.
 
 - [ ] If the change touches frozen v0 (an existing v0 code or message, spec row, or test), check the active plan in [patch-plan.md](../progress/patch-plan.md) first and stop for a decision: no new v0 diagnostics go in unless the plan allows them.
 - [ ] The message, place, `found`, `needed`, and state are exact.
 - [ ] Follow [step 3](#3-implement): add the row and stored reason to [errors.md](../../kriv/spec/errors.md), run the generator, and add the diagnostic and recovery. The parser or checker skips the bad construct, not the rest of the file; cover nested blocks, wrapped lines, top-level use, and later statements. No repair fixture; no test count edits.
 - [ ] Test the exact error set; no `E007`, `E101`, or later statement error may slip in.
-- [ ] Run the checks in [When to run which check](#when-to-run-which-check), then the dev runs the keep rule needs. Compare the target cascade, clearing after one edit, new failures, and net result; apply the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates) and record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md). Do not run held-out or held-out v2 for a diagnostic alone.
+- [ ] Run the checks in [When to run which check](#when-to-run-which-check), then the dev runs the keep rule needs. Compare the target cascade, clearing after one edit, new failures, and net result; apply the diagnostic gate in [Decision gates](#decision-gates) and record the row, analysis, caveats, and decision in [dev-results.md](../progress/dev-results.md). Do not run held-out or held-out v2 for a diagnostic alone.
 
 ### C. Docs-only change
 
 - [ ] Every relative link resolves; check changed anchors.
 - [ ] Link every new doc from [README.md](../../README.md), [AGENTS.md](../../AGENTS.md), or another doc; `verify.mjs` checks reachability.
-- [ ] If you add or change a change route or check step, update [routes.mjs](routes.mjs), the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change), and [When to run which check](#when-to-run-which-check).
+- [ ] If you add or change a change route, check step, gate, or checklist, update [routes.mjs](routes.mjs), the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change), and [When to run which check](#when-to-run-which-check).
 - [ ] Do not copy current counts into docs; link to [kriv/spec/counts.md](../../kriv/spec/counts.md). Run `node kriv/spec/verify.mjs` and `git diff --check`.
 - [ ] Update [docs/progress/README.md](../progress/README.md) and add a [progress-log.md](../progress/progress-log.md) entry. Keep the docs-only PR separate from code PRs.
 
@@ -164,13 +174,15 @@ Follow [docs/archive/plans/README.md](../archive/plans/README.md) for scope, cop
 
 ### F. v1 language feature
 
-- [ ] Read the v1 plan in [patch-plan.md](../progress/patch-plan.md), the locked [v1 scope and spec delta](../progress/v1-scope.md), and the locked [v1 experiments](../progress/v1-experiments.md) for this feature. v0 stays frozen: do not edit v0 spec rows, reference, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept v0 reports. The v1 file layout is in [v1-scope.md](../progress/v1-scope.md#v1-file-layout-locked).
+Track: growth for a set from [language-target.md](../progress/language-target.md#target-features-in-order); performance for a single form proposed only to remove a named error class.
+
+- [ ] Read the active plan in [patch-plan.md](../progress/patch-plan.md), the set's entry and order in [language-target.md](../progress/language-target.md#target-features-in-order), the locked [v1 scope and spec delta](../progress/v1-scope.md), and the locked [v1 experiments](../progress/v1-experiments.md). v0 stays frozen: do not edit v0 spec rows, reference, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept v0 reports. The v1 file layout is in [v1-scope.md](../progress/v1-scope.md#v1-file-layout-locked).
 - [ ] Add or change the feature only in v1 files: `kriv/spec/v1/`, `kriv/compiler/tools/gen_tables_v1.mjs`, the `kriv-v1` compiler target, and v1 test files. Run the v1 verifier and generator for v1 files; do not run the v0 spec-first steps in [Implement](#3-implement) for a v1 change.
-- [ ] Add the v1 tests listed in the spec delta: exact error sets, runtime evaluation order, formatter output and idempotence, and v1 task validation.
-- [ ] Add the v1 spec check step to [routes.mjs](routes.mjs) when the v1 files exist in Phase 1, and update the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change) and [When to run which check](#when-to-run-which-check).
-- [ ] Run the route checks, then the locked experiment at the fixed setting: one feature at a time, the pre-registered report names and runs, and the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
-- [ ] On a reject, revert the v1 files for the feature and record the decision; do not retry it without a new plan. On a keep, refresh the baseline by the baseline refresh rule and record it in [dev-results.md](../progress/dev-results.md).
-- [ ] Record the run and decision in [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [progress-log.md](../progress/progress-log.md), and [patch-plan.md](../progress/patch-plan.md). Keep held-out v2 locked until the v1 dev gates pass.
+- [ ] Add the v1 tests listed in the spec delta: exact error sets, runtime evaluation order, formatter output and idempotence, and v1 task validation. Add at least one example program that uses the set and passes its tests.
+- [ ] Keep the v1 spec check step and route entry in [routes.mjs](routes.mjs), the route table in [AGENTS.md](../../AGENTS.md#1-route-your-change), and [When to run which check](#when-to-run-which-check) in sync when the scaffold or route changes.
+- [ ] Write the set's pass and revert conditions before the dev run: its spec delta, tests, example program, reference token cost, and what counts as a clear regression. A growth set keeps when it passes the [growth gate](../progress/language-target.md#growth-gate) and the no-regression check in [Decision gates](#decision-gates). A single form proposed as a performance change must pass the keep rule in [patch-plan.md](../progress/patch-plan.md#stage-goal-and-gates).
+- [ ] Run the route checks, then the set's dev runs at the fixed setting with the pre-registered report names. On a keep, refresh the baseline by the baseline refresh rule when the score changed and record the decision. On a reject, revert the next-version files for the set and record the decision; do not retry a rejected feature outside a new plan and a growth set.
+- [ ] Record the run and decision in [dev-results.md](../progress/dev-results.md), [docs/progress/README.md](../progress/README.md), [progress-log.md](../progress/progress-log.md), and [patch-plan.md](../progress/patch-plan.md), and update the set's status in [language-target.md](../progress/language-target.md#target-features-in-order). Keep held-out v2 locked until the active plan's release gate passes.
 
 ## Counts and generated files
 

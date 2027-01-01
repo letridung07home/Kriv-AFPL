@@ -2,6 +2,22 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2026-12-27 — Add reason and cost to the language target
+
+- **Goal:** draft the language target with the features Kriv needs in order, the reason each set matters, and its cost in reference tokens and compiler code.
+- **Done:** rewrote [language-target.md](language-target.md) with a "Why it matters" column, a Cost estimates section (one row per set with reference-token and compiler-code estimates and their basis), and a cost rule in the ordering rules. Reference costs for the core syntax set come from the locked [v1 reference draft](v1-reference-draft.md); compiler-code ranges are marked as estimates because the rejected v1 experiments left no code diff. Live frozen v0 reference size and gate headroom link to the counts ledger instead of copied numbers. Updated the language-target row in [docs/progress/README.md](README.md).
+- **Checks:** `node check.mjs docs` passed (2/2, including `node kriv/spec/verify.mjs` 29/29); `git diff --check` clean; the language-target file has no trailing whitespace.
+- **Decision:** docs-only. The estimates are planning numbers and are re-measured when a set enters a plan. The active v1 plan, v0, and held-out v2 state are unchanged.
+- **Next:** write the first growth plan for the core syntax set and replace its estimate with measured numbers.
+
+## 2026-12-27 — Adopt the two-track language mindset
+
+- **Goal:** update the agent workflow to judge language work on two tracks, growth (features the language needs) and performance (fix rounds and first-draft errors), and record the growth order in one owner doc.
+- **Done:** added [language-target.md](language-target.md) with the growth goal, ordering rules, six feature sets in order, the growth gate, and the list of low-value forms kept out. Updated [workflow.md](../development/workflow.md): step 1 table now has a Track column and language-feature rows; step 2 scopes a growth set as one unit; step 4 and Decision gates now hold the growth gate and the performance keep rule; checklists A, B, C, and F and close-out match the two tracks. Linked the new doc from [AGENTS.md](../../AGENTS.md), [README.md](../../README.md), [docs/progress/README.md](README.md), [context.md](context.md), and [GLOSSARY.md](../../GLOSSARY.md); updated those owner docs to state the two goals.
+- **Checks:** `node check.mjs docs` passed (2/2, including `node kriv/spec/verify.mjs`); `git diff --check` clean.
+- **Decision:** docs-only. The new gate table and checklists apply to new plans; the active v1 plan and its numeric bars are unchanged. v0 stays frozen, v1 stays closed with no accepted feature, and held-out v2 stays locked. The first growth set from the language target needs a new plan.
+- **Next:** write a new plan that takes the first growth set (core syntax set) from [language-target.md](language-target.md#target-features-in-order) through the growth gate.
+
 ## 2026-12-25 — v1 Phase 4: confirm v1 and final dev gate failed
 
 - **Goal:** start Phase 4 from [v1-later-phases.md](v1-later-phases.md#phase-4-confirm-v1-and-close-planned): confirm the v1 reference, catalog, tables, and counts match the v0 rules with no accepted feature and the token gate passes, run the final v1 dev gate, and decide whether to run held-out v2.

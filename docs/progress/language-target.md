@@ -1,0 +1,72 @@
+# Language target
+
+Owner doc for the **growth** goal: which features Kriv needs, in what order, and how a growth set is accepted. The performance goal, the keep rule, and the two-track gates are in [workflow.md](../development/workflow.md#decision-gates). Numeric bars for the active stage are in [patch-plan.md](patch-plan.md#stage-goal-and-gates). Project goal: [context.md](context.md#goal).
+
+## Growth goal and finish line
+
+Kriv has two goals:
+
+- **Growth:** Kriv can express the programs its users need to write.
+- **Performance:** AI agents write correct programs in fewer fix rounds, measured on the same tasks and tests against TypeScript at one fixed setting.
+
+This doc owns growth. A Kriv version reaches the finish line when a coding agent can write typical small and medium programs without workarounds: data modeling, control flow, functions and abstraction, modules, numbers and text, collections, typed errors, concurrency, and network services. Growth keeps the Kriv strengths: explicit `Bool` conditions with no truthiness, explicit `T | Null`, exhaustive `match`, `needs` effects, deterministic tests, structured errors, and one formatter. Growth never weakens those rules.
+
+Frozen v0 stays unchanged. Growth features land in next-version files under a new plan. A set is judged by the growth gate; the dev set measures its effect and guards against a clear regression. A flat performance result does not block a growth keep.
+
+## Ordering rules
+
+1. **Dependencies first.** Higher-order library helpers wait for function values. Generic collections wait for user generics.
+2. **Measured blockers first.** Forms that stop first drafts and cost fix rounds come before forms no log shows.
+3. **Sets, not single forms.** A set is one plan, one spec delta, one test list, one example program, and one measurement. Related forms ship together because one can unlock another.
+4. **Every feature pays its cost.** The reference is capped by its token gate; every feature also adds compiler code and error classes. If a feature does not fit, it trades against another feature in the same version.
+5. **Every set publishes its cost.** Each set lists its estimated reference tokens and compiler code before it enters a plan. The plan that starts the set replaces the estimate with measured numbers.
+
+## Target features in order
+
+Status values: `candidate` (listed here, no plan yet), `in plan`, `kept`, `rejected`, `dropped`. The list is the order of work; a later set can move up only when a dependency is met or new evidence shows a higher cost. The v0 spec and its absence list are in [context.md](context.md#frozen-v0-language); measured error costs are in [dev-results.md](dev-results.md).
+
+| Order | Set | Gap today | Why it matters | Depends on | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Core syntax set: `while`; bare statement `match` arms; `from` as a name; `?.`, `??`, `?:` | Agents write these TypeScript forms first. v0 has no `while` loop, only block `match` arms, reserves `from`, and has no `?` character. | Top first-draft errors and round costs in the dev reports. All four have a locked spec delta and tests in the v1 scope files; each was rejected alone under the single-form performance rule (2026-12-25). | None | Spec drafted; rejected as single experiments; first growth candidate |
+| 2 | First-class functions and closures, with higher-order library helpers | Functions are top-level only. There are no function values, closures, or function types. `List.sort` works in place only for `Int` and `String` lists. | Needed for callbacks, comparator sort, and reusable algorithms; v0 task notes name the missing first-class functions and closures. Phase 3 found no genuine arrow function in dev logs, so this set is for completeness first, then measured. | None for closures; generic helpers wait for Set 3 | Candidate |
+| 3 | User generics, interfaces, and type aliases | Only the built-in `[T]` and `Map<V>` are generic. There are no interfaces or type aliases. Dev tasks translate interface parameters to `needs` capabilities. | Reusable data structures and algorithms need user generics; interfaces define boundaries between modules; type aliases name complex types. | Set 2 for function types in interfaces; otherwise independent | Candidate |
+| 4 | Numbers and text: decimal numbers (`Float`), math helpers, character and text helpers | `Int` is the only number type. Decimal points are syntax errors; task notes say there is no `Float`, `NaN`, or `Infinity`. Text helpers do not cover character classes or scalar code points. | Data and validation programs need decimals and basic text checks. | None | Candidate |
+| 5 | Error values and early exit: a standard result type and a propagation operator | `fail` takes a `String` message and ends the program path. Tagged unions can model a result by hand, but there is no standard result type or early-exit operator. | Programs need typed recoverable errors next to `fail` and `T | Null`; this builds on `match` and unions. | Sets 1 and 3 (narrowing and generic result types) | Candidate |
+| 6 | Concurrency and services: tasks or threads, shared-state rules, HTTP servers | v0 is single-threaded. `http` makes one client request per call; `net` is a TCP client only; context lists threads and servers as absent. | Larger programs need parallel work and server endpoints. This set changes the memory and effects model, so it comes after the single-thread language core sets. | Sets 2-5 and a memory and effects design | Candidate |
+
+## Cost estimates
+
+Costs below are planning estimates, last checked 2026-12-27. Reference cost is the extra reference text under the CI estimate `ceil(chars / 3.4)` plus any stdlib lines. Compiler code is the rough size of source plus focused tests, in lines. Current frozen v0 reference size, the token gate, and headroom are in the counts ledger [kriv/spec/counts.md](../../kriv/spec/counts.md); dev effect is in [dev-results.md](dev-results.md).
+
+| Order | Set | Reference tokens (estimate) | Compiler code (estimate) | Basis |
+| --- | --- | --- | --- | --- |
+| 1 | Core syntax set | About +250 estimated tokens (about +840 characters) over the compressed v0 wording. Frozen v0 size and gate headroom are in the [counts ledger](../../kriv/spec/counts.md), so the set fits the gate only with wording cuts; the locked [v1 reference draft](v1-reference-draft.md) fits the four forms inside the gate. | About 1,100–1,600 lines changed in the lexer, AST, parser, checker, formatter, and codegen; plus about 34 focused v1 tests and four new error rows (null forms). | Reference values come from the locked [v1 reference draft](v1-reference-draft.md). The four experiments were reverted and left no diff to measure; the line range is an estimate from the touched modules and the recorded v1 test counts in [progress-log.md](progress-log.md). |
+| 2 | Functions and closures | About +100–190 estimated tokens (about +350–650 characters); plus 3–6 stdlib lines. | About 1,500–2,500 lines: function types in the AST and checker, lambda parsing, capture and effect rules, C codegen for function values, ref-counted closures in the runtime, formatter, error rows, and tests. | Largest type and runtime change. The C backend has no function values today, so codegen and the runtime carry much of the cost. |
+| 3 | Generics, interfaces, aliases | About +120–240 estimated tokens (about +400–800 characters). | About 1,200–2,200 lines: generic parameters and instantiation in the AST, parser, and checker; monomorphized codegen; interface declarations and calls; alias resolution; formatter, errors, tests. | Follows Set 2 so function types in interfaces use one syntax. Generic code usually expands at codegen, so compile time and binary size also grow. |
+| 4 | Numbers and text | About +75–135 estimated tokens (about +250–450 characters); plus stdlib lines for math, `Float` conversion and formatting, and text helpers. | About 700–1,300 lines: `Float` literals and numeric typing, C codegen and runtime formatting, JSON number rules, math and character helpers, tests. | Needs a decimal design choice first (binary double or decimal), plus JSON and `Int` boundary rules. Mostly local to the lexer, checker, runtime, and stdlib tables. |
+| 5 | Error values and early exit | About +55–105 estimated tokens (about +180–350 characters); plus 1–3 stdlib lines for a result type. | About 400–800 lines: propagation operator in the parser and checker, return-path and effect rules, codegen, error rows, formatter, tests. | Smallest set. It reuses `match`, unions, and narrowing; a generic result type waits for Set 3. |
+| 6 | Concurrency and services | About +150–300 estimated tokens (about +500–1,000 characters); plus stdlib lines for tasks and server endpoints. | About 2,000–4,000+ lines across the compiler, runtime, and fakes: task or thread model, shared-state and effect rules, server APIs, deterministic test fakes, codegen, tests. | Wide estimate. This set changes the runtime and test isolation model, so it needs a memory and effects design before sizing. |
+
+## Growth gate
+
+A growth set is accepted when all of these hold:
+
+1. **Exact spec delta.** Grammar, types, evaluation order, formatter output, error rows, and scope limits are written before code.
+2. **Tests pass.** Positive, negative, evaluation-order, formatter idempotence, and exact error-set tests pass, with the required checks from the active route.
+3. **Example program.** At least one example program in the repository uses the set and passes its tests.
+4. **Cost fits.** The reference with the set stays inside its token gate, and the plan names the compiler code and new error rows the set adds.
+5. **Design review.** A reviewer confirms the set keeps the Kriv strengths above and adds no form without a job.
+6. **No clear regression.** The dev measurement at the fixed setting shows mean final pass in the baseline range or better. Every new stable-pass failure has a found cause and a fix. A flat one-try rate does not block a keep.
+
+A set that fails gets fixed or reverted. A rejected set is archived with its plan and reports like any other rejected plan. The numeric bars and run plan for a stage stay in the active plan; the performance keep rule stays in [patch-plan.md](patch-plan.md#stage-goal-and-gates).
+
+## Not in the order yet
+
+Measured low value in the v1 Phase 3 audit: C-style `for`, destructuring, `switch`, `const`, operator aliases (`&&`, `||`, `!`, `===`, `!==`, `++`, `+=`/`-=`), template strings, and unchecked `as` casts. The audit found 0-2 first-draft task-runs for these forms and kept them out ([dev-results.md](dev-results.md#v1-phase-3-adaptation-audit-2026-12-25)). Add one only with new evidence and a place in this list. No arrow functions were found in real solutions, so closures are in the list for completeness, not for a measured cost.
+
+## Keeping this doc true
+
+- This doc owns the growth list, order, growth gate, and planning cost estimates. It does not own measured spec counts or dev numbers; link [counts.md](../../kriv/spec/counts.md) and [dev-results.md](dev-results.md).
+- Update a set's status when a plan accepts, reorders, or drops it. Add a plan link when a set moves to `in plan`.
+- Replace an estimate with measured numbers in the plan that starts the set; keep this table as the planning view and update the "last checked" date.
+- Do not edit archived plans or old records to match.
