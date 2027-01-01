@@ -62,7 +62,7 @@ impl<'a> Checker<'a> {
                 }
             }
             StmtKind::Assign { target, value } => {
-                let target_ty = self.check_lvalue(target);
+                let target_ty = self.check_lvalue(target, false);
                 let root_binding = if let ExprKind::Name(_) = &target.kind {
                     if let Res::Local(b) = target.res {
                         Some(b)
@@ -432,7 +432,25 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn check_lvalue(&mut self, e: &mut Expr) -> Option<Type> {
+    fn e326(&mut self, span: &Span) {
+        let tsrc = self.src(span);
+        let needed = if crate::v1::enabled() {
+            "assignable name, field or list element"
+        } else {
+            "name, field or list element"
+        };
+        let err = make_error(
+            self.sources,
+            "KRV-E326",
+            span,
+            &tsrc,
+            needed,
+            &[("target", &tsrc)],
+        );
+        self.errors.push(err);
+    }
+
+    fn check_lvalue(&mut self, e: &mut Expr, allow_bound_read: bool) -> Option<Type> {
         let span = e.span.clone();
         match &mut e.kind {
             ExprKind::Name(name) => {
@@ -450,7 +468,8 @@ impl<'a> Checker<'a> {
                 } else {
                     let name_c = name.clone();
                     if let Some(imp) = self.find_import_with_item(&name_c, false) {
-                        emit_e103(self.sources, &self.infos[self.module], imp, &name_c, self.errors);
+                        let info = self.env.infos[self.module].clone();
+                        emit_e103(self.sources, &info, imp, &name_c, self.errors);
                     } else {
                         self.err_e101(&span, &name_c);
                     }
@@ -460,7 +479,7 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::Field { base, name, member_span } => {
-                let bt = self.check_lvalue(base)?;
+                let bt = self.check_lvalue(base, true)?;
                 if bt.is_error() {
                     e.res = Res::Error;
                     e.ty = Type::Error;
@@ -482,10 +501,25 @@ impl<'a> Checker<'a> {
                     e.ty = Type::Error;
                     return None;
                 }
+                if crate::v1::enabled() {
+                    if let Type::Param(p) = &bt {
+                        if let Some((_bound, fty)) = self.bound_field(*p, name) {
+                            if !allow_bound_read {
+                                self.e326(&span);
+                                e.res = Res::Error;
+                                e.ty = Type::Error;
+                                return None;
+                            }
+                            e.res = Res::BoundField(name.clone());
+                            e.ty = fty.clone();
+                            return Some(fty);
+                        }
+                    }
+                }
                 if let Some(id) = type_id_of(&bt) {
-                    if self.type_defs[id as usize].kind == TypeKind::Struct {
-                        if let Some(idx) = self.type_defs[id as usize].fields.iter().position(|(f, _)| f == name) {
-                            let fty = self.type_defs[id as usize].fields[idx].1.clone();
+                    if self.env.type_defs[id as usize].kind == TypeKind::Struct {
+                        if let Some(idx) = self.env.type_defs[id as usize].fields.iter().position(|(f, _)| f == name) {
+                            let fty = self.env.type_defs[id as usize].fields[idx].1.clone();
                             e.res = Res::FieldGet(idx as i32, false);
                             e.ty = fty.clone();
                             return Some(fty);
@@ -493,16 +527,7 @@ impl<'a> Checker<'a> {
                     }
                 }
                 if matches!(bt, Type::String | Type::List(_)) {
-                    let tsrc = self.src(&span);
-                    let err = make_error(
-                        self.sources,
-                        "KRV-E326",
-                        &span,
-                        &tsrc,
-                        "name, field or list element",
-                        &[("target", &tsrc)],
-                    );
-                    self.errors.push(err);
+                    self.e326(&span);
                 } else {
                     let td = self.type_name(&bt);
                     let found = format!(".{}", name);
@@ -521,7 +546,7 @@ impl<'a> Checker<'a> {
                 None
             }
             ExprKind::Index { base, index } => {
-                let bt = self.check_lvalue(base);
+                let bt = self.check_lvalue(base, true);
                 let it = self.check_expr(index, Some(&Type::Int));
                 if !matches!(it, Type::Int | Type::Error) {
                     let fd = self.type_name(&it);
@@ -543,16 +568,7 @@ impl<'a> Checker<'a> {
                     }
                     Some(Type::String) | Some(Type::Error) | None => {
                         if let Some(Type::String) = bt {
-                            let tsrc = self.src(&span);
-                            let err = make_error(
-                                self.sources,
-                                "KRV-E326",
-                                &span,
-                                &tsrc,
-                                "name, field or list element",
-                                &[("target", &tsrc)],
-                            );
-                            self.errors.push(err);
+                            self.e326(&span);
                         }
                         e.res = Res::Error;
                         e.ty = Type::Error;
@@ -567,16 +583,7 @@ impl<'a> Checker<'a> {
                 }
             }
             _ => {
-                let tsrc = self.src(&span);
-                let err = make_error(
-                    self.sources,
-                    "KRV-E326",
-                    &span,
-                    &tsrc,
-                    "name, field or list element",
-                    &[("target", &tsrc)],
-                );
-                self.errors.push(err);
+                self.e326(&span);
                 self.check_expr(e, None);
                 None
             }

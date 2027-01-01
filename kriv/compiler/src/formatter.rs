@@ -58,6 +58,7 @@ fn item_span(item: &Item) -> &Span {
     match item {
         Item::Import(i) => &i.span,
         Item::Type(t) => &t.span,
+        Item::Interface(i) => &i.span,
         Item::Fn(f) => &f.span,
         Item::Test(t) => &t.span,
     }
@@ -121,6 +122,7 @@ impl<'a> Formatter<'a> {
                 out.push_str(&format!("import {{ {} }} from {}", names.join(", "), imp.path_raw));
             }
             Item::Type(td) => self.fmt_type_decl(td, out),
+            Item::Interface(id) => self.fmt_interface(id, out),
             Item::Fn(fd) => self.fmt_fn(fd, out),
             Item::Test(td) => {
                 out.push_str(&format!("test {} {{", quote_string(&td.name)));
@@ -130,9 +132,46 @@ impl<'a> Formatter<'a> {
         }
     }
 
+    fn fmt_type_params(&self, tps: &[TypeParamDecl]) -> String {
+        if tps.is_empty() {
+            return String::new();
+        }
+        let parts: Vec<String> = tps
+            .iter()
+            .map(|tp| match &tp.bound {
+                Some(b) => {
+                    let args = if b.args.is_empty() {
+                        String::new()
+                    } else {
+                        let ps: Vec<String> = b.args.iter().map(|a| self.type_str(a)).collect();
+                        format!("<{}>", ps.join(", "))
+                    };
+                    format!("{}: {}{}", tp.name, b.name, args)
+                }
+                None => tp.name.clone(),
+            })
+            .collect();
+        format!("<{}>", parts.join(", "))
+    }
+
+    fn fmt_interface(&self, id: &InterfaceDecl, out: &mut String) {
+        out.push_str("interface ");
+        out.push_str(&id.name);
+        out.push_str(&self.fmt_type_params(&id.type_params));
+        out.push_str(" { ");
+        let parts: Vec<String> = id
+            .fields
+            .iter()
+            .map(|f| format!("{}: {}", f.name, self.type_str(&f.ty)))
+            .collect();
+        out.push_str(&parts.join(", "));
+        out.push_str(" }");
+    }
+
     fn fmt_type_decl(&self, td: &TypeDecl, out: &mut String) {
         out.push_str("type ");
         out.push_str(&td.name);
+        out.push_str(&self.fmt_type_params(&td.type_params));
         out.push_str(" = ");
         match &td.kind {
             TypeDeclKind::Struct(fields) => {
@@ -164,6 +203,9 @@ impl<'a> Formatter<'a> {
                     .collect();
                 out.push_str(&parts.join(" | "));
             }
+            TypeDeclKind::Alias(te) => {
+                out.push_str(&self.type_str(te));
+            }
         }
     }
 
@@ -175,6 +217,7 @@ impl<'a> Formatter<'a> {
     fn fmt_fn(&mut self, fd: &FnDecl, out: &mut String) {
         out.push_str("fn ");
         out.push_str(&fd.name);
+        out.push_str(&self.fmt_type_params(&fd.type_params));
         out.push('(');
         let params: Vec<String> = fd
             .params
@@ -431,6 +474,10 @@ impl<'a> Formatter<'a> {
     fn type_str(&self, t: &TypeExpr) -> String {
         match &t.kind {
             TypeExprKind::Named(n) => n.clone(),
+            TypeExprKind::Generic { name, args, .. } => {
+                let ps: Vec<String> = args.iter().map(|a| self.type_str(a)).collect();
+                format!("{}<{}>", name, ps.join(", "))
+            }
             TypeExprKind::List(inner) => format!("[{}]", self.type_str(inner)),
             TypeExprKind::Map(args) => {
                 let ps: Vec<String> = args.iter().map(|a| self.type_str(a)).collect();
@@ -496,6 +543,11 @@ impl<'a> Formatter<'a> {
                 out.push(')');
             }
             ExprKind::Name(n) => out.push_str(n),
+            ExprKind::GenericName { name, type_args, .. } => {
+                out.push_str(name);
+                let ps: Vec<String> = type_args.iter().map(|a| self.type_str(a)).collect();
+                out.push_str(&format!("<{}>", ps.join(", ")));
+            }
             ExprKind::List(items) => {
                 out.push('[');
                 for (i, it) in items.iter().enumerate() {
@@ -622,8 +674,12 @@ impl<'a> Formatter<'a> {
                 out.push_str(" : ");
                 self.fmt_expr(else_expr, level, out);
             }
-            ExprKind::StructLit { name, fields, .. } => {
+            ExprKind::StructLit { name, type_args, fields, .. } => {
                 out.push_str(name);
+                if !type_args.is_empty() {
+                    let ps: Vec<String> = type_args.iter().map(|a| self.type_str(a)).collect();
+                    out.push_str(&format!("<{}>", ps.join(", ")));
+                }
                 out.push_str(" { ");
                 for (i, (fname, _, v)) in fields.iter().enumerate() {
                     if i > 0 {
@@ -635,8 +691,12 @@ impl<'a> Formatter<'a> {
                 }
                 out.push_str(" }");
             }
-            ExprKind::VariantLit { ty, variant, payload, .. } => {
+            ExprKind::VariantLit { ty, type_args, variant, payload, .. } => {
                 out.push_str(ty);
+                if !type_args.is_empty() {
+                    let ps: Vec<String> = type_args.iter().map(|a| self.type_str(a)).collect();
+                    out.push_str(&format!("<{}>", ps.join(", ")));
+                }
                 out.push('.');
                 out.push_str(variant);
                 match &payload.kind {

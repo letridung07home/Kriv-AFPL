@@ -7,7 +7,7 @@ use super::model::*;
 
 impl<'a> Checker<'a> {
     pub(super) fn check_fn(&mut self, fd: &mut FnDecl, sig_idx: usize) {
-        let sig = self.fn_sigs[sig_idx].clone();
+        let sig = self.env.fn_sigs[sig_idx].clone();
         self.scopes.clear();
         self.narrow.clear();
         self.ret = RetCtx::Fn(sig.ret.clone());
@@ -19,6 +19,15 @@ impl<'a> Checker<'a> {
         self.current_test = None;
         self.lambdas.clear();
         self.binding_owner.clear();
+        self.type_scope.clear();
+        self.current_bounds.clear();
+        for tp in &sig.type_params {
+            self.type_scope.push((tp.name.clone(), Type::Param(tp.id)));
+            if let Some(b) = &tp.bound {
+                self.current_bounds.insert(tp.id, b.clone());
+            }
+        }
+        self.current_generic_sig = if sig.is_generic() { Some(sig_idx) } else { None };
         self.push_scope();
         let mut seen: HashSet<String> = HashSet::new();
         for (i, p) in fd.params.iter_mut().enumerate() {
@@ -60,6 +69,9 @@ impl<'a> Checker<'a> {
         let key = (self.module, fd.name.clone());
         self.uses.fn_direct.insert(key.clone(), std::mem::take(&mut self.direct_caps));
         self.uses.fn_calls.insert(key, std::mem::take(&mut self.fn_calls));
+        self.type_scope.clear();
+        self.current_bounds.clear();
+        self.current_generic_sig = None;
     }
 
     pub(super) fn check_test(&mut self, td: &mut TestDecl, index: usize) {
@@ -74,6 +86,9 @@ impl<'a> Checker<'a> {
         self.current_test = Some(index);
         self.lambdas.clear();
         self.binding_owner.clear();
+        self.type_scope.clear();
+        self.current_bounds.clear();
+        self.current_generic_sig = None;
         self.push_scope();
         self.check_block(&mut td.body, 0);
         self.pop_scope();

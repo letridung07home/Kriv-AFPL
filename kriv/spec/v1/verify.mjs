@@ -72,7 +72,7 @@ const CODE_RE = /KRV-[ERT]\d{3}/g;
 // 1. Reference budget
 // ---------------------------------------------------------------------------
 
-check("v1 reference budget: estimated tokens <= 2250", () => {
+check(`v1 reference budget: estimated tokens <= ${V1_TOKEN_BUDGET}`, () => {
   assert(
     SOURCES.reference.estimatedTokens <= V1_TOKEN_BUDGET,
     `estimated ${SOURCES.reference.estimatedTokens} tokens (${SOURCES.reference.length} chars / ${CHARS_PER_TOKEN}) exceeds ${V1_TOKEN_BUDGET}`,
@@ -92,7 +92,7 @@ check("v1 reference budget: <= 1500 words", () => {
 // ---------------------------------------------------------------------------
 
 const EXPECTED_KEYWORDS = [
-  "fn", "type", "import", "from", "test", "needs", "let", "if", "else", "for", "while", "in",
+  "fn", "type", "interface", "import", "from", "test", "needs", "let", "if", "else", "for", "while", "in",
   "break", "continue", "return", "fail", "match", "true", "false", "null", "and", "or", "not",
   "expect", "expect_fail",
 ];
@@ -174,6 +174,32 @@ check("v1 error catalog: KRV-E353 and KRV-E354 are present as no-fix rows", () =
     assert(neededOf(row.needed) === needed, `${code} needed changed: ${row.needed}`);
   }
   return "E353 and E354 present with no-fix state";
+});
+
+check("v1 error catalog: KRV-E355-E361 are present as no-fix rows", () => {
+  const expected = [
+    ["KRV-E355", "cannot compare {found}; it contains a type parameter", "a type without type parameters"],
+    ["KRV-E356", "{found} is an interface, not a type", "a type"],
+    ["KRV-E357", "type alias cycle: {chain}", "acyclic aliases"],
+    ["KRV-E358", "type {found} does not implement {needed}", "interface bound text"],
+    ["KRV-E359", "cannot infer type parameter {name}", "a typed argument or expected function type"],
+    ["KRV-E360", "generic instantiation limit exceeded for {name}", "at most 64 distinct instantiations"],
+    ["KRV-E361", "bound must be an interface, found {found}", "declared interface"],
+  ];
+  for (const [code, template] of expected) {
+    const row = catalog.get(code);
+    assert(row, `${code} missing`);
+    assert(row.state === "no-fix", `${code} state is ${row.state}`);
+    assert(row.template === template, `${code} message template changed`);
+  }
+  return "E355-E361 present with no-fix state";
+});
+
+check("v1 error catalog: KRV-E326, KRV-E331 and KRV-E112 carry the G3 updates", () => {
+  assert(catalog.get("KRV-E331").template === "main must take no type parameters, parameters, or result", "E331 template");
+  assert(catalog.get("KRV-E326").needed.includes("`assignable name, field or list element`"), "E326 needed");
+  assert(catalog.get("KRV-E112").template === "{type} takes {n} type argument(s)", "E112 template");
+  return "E326, E331, E112 updated";
 });
 
 check("v1 catalog: reference cites only v1 catalog codes", () => {

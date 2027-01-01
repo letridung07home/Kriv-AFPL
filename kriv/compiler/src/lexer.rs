@@ -7,6 +7,7 @@ use crate::diagnostics::{make_edit, make_error, with_fix};
 pub enum Kw {
     Fn,
     Type,
+    Interface,
     Import,
     From,
     Test,
@@ -37,6 +38,7 @@ impl Kw {
         match self {
             Kw::Fn => "fn",
             Kw::Type => "type",
+            Kw::Interface => "interface",
             Kw::Import => "import",
             Kw::From => "from",
             Kw::Test => "test",
@@ -68,6 +70,7 @@ pub fn keyword(s: &str) -> Option<Kw> {
     Some(match s {
         "fn" => Kw::Fn,
         "type" => Kw::Type,
+        "interface" if crate::v1::enabled() => Kw::Interface,
         "import" => Kw::Import,
         "from" => Kw::From,
         "test" => Kw::Test,

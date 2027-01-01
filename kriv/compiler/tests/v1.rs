@@ -148,4 +148,44 @@ test "baseline" {
         "the v1 reference must include closure capture"
     );
     assert!(!text.contains("KRV-E344"), "the v1 catalog must not list KRV-E344");
+    // G3 baseline: interface keyword, generics, aliases, opaque type parameters,
+    // the new catalog rows, and the unchanged stdlib.
+    assert!(
+        reference.contains("Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in`"),
+        "the v1 reference keyword list must include interface"
+    );
+    assert!(
+        reference.contains("Generic types (`type Box<T> = { value: T }`)"),
+        "the v1 reference must include generic types"
+    );
+    assert!(
+        reference.contains("Generic functions `fn name<T: I, U>(p: T, ...) -> R`"),
+        "the v1 reference must include generic functions"
+    );
+    assert!(
+        reference.contains("Alias `type A = T` is transparent"),
+        "the v1 reference must include type aliases"
+    );
+    assert!(
+        reference.contains("Unbounded `T` is opaque"),
+        "the v1 reference must describe opaque type parameters"
+    );
+    for code in [
+        "KRV-E355",
+        "KRV-E356",
+        "KRV-E357",
+        "KRV-E358",
+        "KRV-E359",
+        "KRV-E360",
+        "KRV-E361",
+    ] {
+        let line = format!("- `{}` no-fix", code);
+        assert!(text.contains(&line), "v1 catalog must list: {line}");
+    }
+    for line in [
+        "- `List.sort_by(cmp: fn(T, T) -> Int)` — in place, stable",
+        "- `List.fold(init: U, f: fn(U, T) -> U) -> U` — left fold",
+    ] {
+        assert!(text.contains(line), "v1 stdlib must stay unchanged: {line}");
+    }
 }

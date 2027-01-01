@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::ast::*;
-use crate::checker::{FnSig, TypeDef};
+use crate::checker::{contains_param, FnInstance, FnSig, TypeDef};
 use crate::loader::Module;
 
 pub enum GenMode<'a> {
@@ -20,7 +20,10 @@ struct Cg<'a> {
     sources: &'a Sources,
     modules: &'a [Module],
     fn_sigs: &'a [FnSig],
+    fn_instances: &'a [FnInstance],
     type_defs: &'a [TypeDef],
+    type_map: Vec<(u32, Type)>,
+    instance_suffix: Option<String>,
     sig_by_key: HashMap<(usize, String), usize>,
     lambda_captures: &'a HashMap<u32, Vec<u32>>,
     captured_bindings: &'a HashSet<u32>,
@@ -35,6 +38,7 @@ pub fn generate(
     sources: &Sources,
     modules: &[Module],
     fn_sigs: &[FnSig],
+    fn_instances: &[FnInstance],
     type_defs: &[TypeDef],
     lambda_captures: &HashMap<u32, Vec<u32>>,
     captured_bindings: &HashSet<u32>,
@@ -49,7 +53,10 @@ pub fn generate(
         sources,
         modules,
         fn_sigs,
+        fn_instances,
         type_defs,
+        type_map: Vec::new(),
+        instance_suffix: None,
         sig_by_key,
         lambda_captures,
         captured_bindings,
@@ -90,6 +97,115 @@ fn sanitize(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect()
 }
 
+/// Deterministic structural encoding of a concrete type for C names.
+fn encode_type(t: &Type, defs: &[TypeDef]) -> String {
+    match t {
+        Type::Int => "i".to_string(),
+        Type::Bool => "b".to_string(),
+        Type::String => "s".to_string(),
+        Type::Null => "z".to_string(),
+        Type::Json => "j".to_string(),
+        Type::HttpRequest => "hq".to_string(),
+        Type::HttpResponse => "hr".to_string(),
+        Type::Tcp => "t".to_string(),
+        Type::Error => "e".to_string(),
+        Type::Param(p) => format!("p{}", p),
+        Type::List(e) => format!("l{}", encode_type(e, defs)),
+        Type::Map(e) => format!("m{}", encode_type(e, defs)),
+        Type::Nullable(e) => format!("o{}", encode_type(e, defs)),
+        Type::Fn(f) => {
+            let mut s = format!("f{}_", f.params.len());
+            for p in &f.params {
+                s.push_str(&encode_type(p, defs));
+                s.push('_');
+            }
+            match &f.ret {
+                Some(r) => {
+                    s.push_str("r");
+                    s.push_str(&encode_type(r, defs));
+                }
+                None => s.push('v'),
+            }
+            if !f.needs.is_empty() {
+                s.push_str("_n");
+                s.push_str(&sanitize(&f.needs.join("_")));
+            }
+            s
+        }
+        Type::Struct(id) | Type::Union(id) => match defs.get(*id as usize) {
+            Some(d) if d.decl_idx >= 0 => {
+                let mut s = format!("g{}_{}_{}", d.module, d.base_name.len(), sanitize(&d.base_name));
+                for a in &d.type_args {
+                    s.push('_');
+                    s.push_str(&encode_type(a, defs));
+                }
+                s
+            }
+            Some(d) => format!("u{}_{}_{}", d.module, d.name.len(), sanitize(&d.name)),
+            None => "u?".to_string(),
+        },
+    }
+}
+
+fn encode_args(args: &[Type], defs: &[TypeDef]) -> String {
+    let parts: Vec<String> = args.iter().map(|a| encode_type(a, defs)).collect();
+    parts.join("_")
+}
+
+fn inst_suffix(sig: &FnSig, args: &[Type], defs: &[TypeDef]) -> String {
+    format!("m{}_{}_{}", sig.module, sig.name, encode_args(args, defs))
+}
+
+fn inst_cname(sig: &FnSig, args: &[Type], defs: &[TypeDef]) -> String {
+    format!("kfn_g_{}", inst_suffix(sig, args, defs))
+}
+
+fn inst_adapter(sig: &FnSig, args: &[Type], defs: &[TypeDef]) -> String {
+    format!("kfna_g_{}", inst_suffix(sig, args, defs))
+}
+
+fn subst_type_cg(t: &Type, map: &[(u32, Type)], defs: &[TypeDef]) -> Type {
+    match t {
+        Type::Param(p) => map
+            .iter()
+            .find(|(id, _)| id == p)
+            .map(|(_, ty)| ty.clone())
+            .unwrap_or_else(|| Type::Param(*p)),
+        Type::List(inner) => Type::List(Box::new(subst_type_cg(inner, map, defs))),
+        Type::Map(inner) => Type::Map(Box::new(subst_type_cg(inner, map, defs))),
+        Type::Nullable(inner) => Type::Nullable(Box::new(subst_type_cg(inner, map, defs))),
+        Type::Fn(f) => Type::Fn(FnType {
+            params: f.params.iter().map(|p| subst_type_cg(p, map, defs)).collect(),
+            ret: f.ret.as_ref().map(|r| Box::new(subst_type_cg(r, map, defs))),
+            needs: f.needs.clone(),
+        }),
+        Type::Struct(id) | Type::Union(id) => {
+            let info = defs.get(*id as usize).and_then(|d| {
+                if d.decl_idx >= 0 {
+                    Some((d.decl_idx, d.type_args.clone()))
+                } else {
+                    None
+                }
+            });
+            if let Some((decl_idx, targs)) = info {
+                let new_args: Vec<Type> = targs.iter().map(|a| subst_type_cg(a, map, defs)).collect();
+                if let Some(nd) = defs.iter().find(|d| d.decl_idx == decl_idx && d.type_args == new_args) {
+                    if nd.kind == crate::checker::TypeKind::Struct {
+                        Type::Struct(nd.id)
+                    } else {
+                        Type::Union(nd.id)
+                    }
+                } else {
+                    t.clone()
+                }
+            } else {
+                t.clone()
+            }
+        }
+        other => other.clone(),
+    }
+}
+
 impl<'a> Cg<'a> {
     fn line(&self, span: &Span) -> u32 {
         if span.file < self.sources.files.len() {
@@ -116,7 +232,8 @@ impl<'a> Cg<'a> {
     fn emit_all(&mut self, mode: &GenMode) {
         self.out.push_str("#include \"kriv_runtime.h\"\n#include <string.h>\n#include <stdio.h>\n\n");
         self.emit_type_info();
-        // Prototypes
+        let insts: Vec<FnInstance> = self.fn_instances.to_vec();
+        // Prototypes for non-generic functions.
         for (mi, module) in self.modules.iter().enumerate() {
             if matches!(mode, GenMode::Test(_)) {
                 for (ti, _) in module.program.items.iter().enumerate() {
@@ -125,9 +242,8 @@ impl<'a> Cg<'a> {
                     }
                 }
             }
-            for (sig_idx, sig) in self.fn_sigs.iter().enumerate() {
-                let _ = sig_idx;
-                if sig.module == mi {
+            for sig in self.fn_sigs.iter() {
+                if sig.module == mi && !sig.is_generic() {
                     let cname = c_fn_name(mi, &sig.name);
                     let params: Vec<String> = sig.params.iter().map(|_| "KVal".to_string()).collect();
                     let ps = if params.is_empty() { "void".to_string() } else { params.join(", ") };
@@ -139,10 +255,27 @@ impl<'a> Cg<'a> {
                 }
             }
         }
+        // Prototypes for concrete generic function instances.
+        for inst in &insts {
+            let sig = self.fn_sigs[inst.sig_idx].clone();
+            let cname = inst_cname(&sig, &inst.type_args, self.type_defs);
+            let params: Vec<String> = sig.params.iter().map(|_| "KVal".to_string()).collect();
+            let ps = if params.is_empty() { "void".to_string() } else { params.join(", ") };
+            if sig.ret.is_some() {
+                self.out.push_str(&format!("static KVal {}({});\n", cname, ps));
+            } else {
+                self.out.push_str(&format!("static void {}({});\n", cname, ps));
+            }
+        }
         // Named-function value adapters and lambda prototypes.
         for (mi, module) in self.modules.iter().enumerate() {
             for item in module.program.items.iter() {
                 if let Item::Fn(fd) = item {
+                    if let Some(sig) = self.sig_of(mi, &fd.name) {
+                        if sig.is_generic() {
+                            continue;
+                        }
+                    }
                     self.out.push_str(&format!(
                         "static KVal kfna_m{}_{}(const KVal* env, const KVal* args);\n",
                         mi, fd.name
@@ -150,8 +283,26 @@ impl<'a> Cg<'a> {
                 }
             }
         }
+        for inst in &insts {
+            let sig = self.fn_sigs[inst.sig_idx].clone();
+            let adapter = inst_adapter(&sig, &inst.type_args, self.type_defs);
+            self.out.push_str(&format!(
+                "static KVal {}(const KVal* env, const KVal* args);\n",
+                adapter
+            ));
+        }
         for id in &self.lambda_ids {
             self.out.push_str(&format!("static KVal klam_{}(const KVal* env, const KVal* args);\n", id));
+        }
+        for inst in &insts {
+            let sig = self.fn_sigs[inst.sig_idx].clone();
+            let suffix = inst_suffix(&sig, &inst.type_args, self.type_defs);
+            for id in &self.lambda_ids {
+                self.out.push_str(&format!(
+                    "static KVal klam_{}_{}(const KVal* env, const KVal* args);\n",
+                    id, suffix
+                ));
+            }
         }
         self.out.push('\n');
         if let GenMode::Test(tests) = mode {
@@ -160,7 +311,7 @@ impl<'a> Cg<'a> {
             }
             self.out.push('\n');
         }
-        // Function definitions
+        // Function definitions (non-generic declarations).
         for (mi, module) in self.modules.iter().enumerate() {
             for item in module.program.items.iter() {
                 if let Item::Fn(fd) = item {
@@ -168,12 +319,19 @@ impl<'a> Cg<'a> {
                 }
             }
         }
-        // Named-function value adapters.
+        // Concrete generic function instance definitions.
+        for inst in &insts {
+            self.emit_fn_instance(inst);
+        }
+        // Named-function value adapters (non-generic).
         for (mi, module) in self.modules.iter().enumerate() {
             for item in module.program.items.iter() {
                 if let Item::Fn(fd) = item {
                     if let Some(sig) = self.sig_of(mi, &fd.name) {
                         let sig = sig.clone();
+                        if sig.is_generic() {
+                            continue;
+                        }
                         let params: Vec<String> = (0..sig.params.len()).map(|i| format!("args[{}]", i)).collect();
                         let call = if sig.ret.is_some() {
                             format!("return {}({});", c_fn_name(mi, &fd.name), params.join(", "))
@@ -187,6 +345,22 @@ impl<'a> Cg<'a> {
                     }
                 }
             }
+        }
+        // Adapters for concrete generic function instances.
+        for inst in &insts {
+            let sig = self.fn_sigs[inst.sig_idx].clone();
+            let cname = inst_cname(&sig, &inst.type_args, self.type_defs);
+            let adapter = inst_adapter(&sig, &inst.type_args, self.type_defs);
+            let params: Vec<String> = (0..sig.params.len()).map(|i| format!("args[{}]", i)).collect();
+            let call = if sig.ret.is_some() {
+                format!("return {}({});", cname, params.join(", "))
+            } else {
+                format!("{}({}); return KNull();", cname, params.join(", "))
+            };
+            self.out.push_str(&format!(
+                "static KVal {}(const KVal* env, const KVal* args) {{\n  (void)env; (void)args;\n  {}\n}}\n\n",
+                adapter, call
+            ));
         }
         // Lambda function definitions, collected while emitting expressions.
         let lambdas = std::mem::take(&mut self.pending_lambdas);
@@ -213,6 +387,9 @@ impl<'a> Cg<'a> {
         let defs = self.type_defs;
         let mut rows: Vec<String> = Vec::new();
         for def in defs.iter().skip(1) {
+            if def.decl_idx >= 0 && def.type_args.iter().any(|a| contains_param(a, defs)) {
+                continue;
+            }
             let pfx = format!("kt{}", def.id);
             let dname = format!("{}{}", pfx, sanitize(&def.name));
             let name_s = c_string(&def.name);
@@ -261,14 +438,14 @@ impl<'a> Cg<'a> {
                 ));
             }
         }
+        let ntypes = rows.len();
         self.out.push_str("static const KTypeInfo ktypes[] = {\n");
-        for r in rows {
+        for r in &rows {
             self.out.push_str("  ");
-            self.out.push_str(&r);
+            self.out.push_str(r);
             self.out.push_str(",\n");
         }
         self.out.push_str("};\n");
-        let ntypes = defs.len() - 1;
         self.out
             .push_str(&format!("const KProgramInfo kriv_program_info = {{ {}, ktypes }};\n\n", ntypes));
     }
@@ -278,7 +455,38 @@ impl<'a> Cg<'a> {
             Some(s) => s.clone(),
             None => return,
         };
+        if sig.is_generic() {
+            return;
+        }
         let cname = c_fn_name(mi, &fd.name);
+        self.emit_fn_body(fd, &sig, &cname);
+    }
+
+    fn emit_fn_instance(&mut self, inst: &FnInstance) {
+        let sig = self.fn_sigs[inst.sig_idx].clone();
+        let fd = self
+            .modules
+            .get(sig.module)
+            .and_then(|m| m.program.items.iter().find_map(|it| match it {
+                Item::Fn(f) if f.name == sig.name => Some(f.clone()),
+                _ => None,
+            }));
+        let Some(fd) = fd else { return };
+        let cname = inst_cname(&sig, &inst.type_args, self.type_defs);
+        let suffix = inst_suffix(&sig, &inst.type_args, self.type_defs);
+        self.type_map = sig
+            .type_params
+            .iter()
+            .map(|p| p.id)
+            .zip(inst.type_args.iter().cloned())
+            .collect();
+        self.instance_suffix = Some(suffix);
+        self.emit_fn_body(&fd, &sig, &cname);
+        self.type_map.clear();
+        self.instance_suffix = None;
+    }
+
+    fn emit_fn_body(&mut self, fd: &FnDecl, sig: &FnSig, cname: &str) {
         let params: Vec<String> = fd.params.iter().map(|p| format!("KVal a{}", p.binding)).collect();
         let ps = if params.is_empty() { "void".to_string() } else { params.join(", ") };
         let ret_c = if sig.ret.is_some() { "KVal" } else { "void" };
@@ -737,6 +945,24 @@ impl<'a> Cg<'a> {
 }
 
 impl<'a> Cg<'a> {
+    fn concrete_id(&self, id: i32) -> i32 {
+        match self.type_defs.get(id as usize) {
+            Some(d) if d.decl_idx >= 0 => {
+                let new_args: Vec<Type> = d
+                    .type_args
+                    .iter()
+                    .map(|a| subst_type_cg(a, &self.type_map, self.type_defs))
+                    .collect();
+                self.type_defs
+                    .iter()
+                    .find(|x| x.decl_idx == d.decl_idx && x.type_args == new_args)
+                    .map(|x| x.id)
+                    .unwrap_or(id)
+            }
+            _ => id,
+        }
+    }
+
     fn temp_keep(&mut self, out: &mut String, expr: &str) -> String {
         let t = self.new_tmp();
         let _ = writeln!(out, "  KVal {} = {};", t, self.keep(expr));
@@ -782,6 +1008,7 @@ impl<'a> Cg<'a> {
             ExprKind::Bool(b) => format!("KBool({})", if *b { 1 } else { 0 }),
             ExprKind::Null => "KNull()".to_string(),
             ExprKind::Paren(inner) => self.emit_expr(inner, out),
+            ExprKind::GenericName { .. } => "KNull()".to_string(),
             ExprKind::Name(_) => match &e.res {
                 Res::Local(b) => {
                     let b = *b;
@@ -791,9 +1018,19 @@ impl<'a> Cg<'a> {
                     let s = format!("kriv_closure_new(kfna_m{}_{}, 0, NULL)", m, name);
                     self.temp_keep(out, &s)
                 }
+                Res::GenericFnRef { sig_idx, type_args } => {
+                    let sig = self.fn_sigs[*sig_idx].clone();
+                    let cargs: Vec<Type> = type_args
+                        .iter()
+                        .map(|t| subst_type_cg(t, &self.type_map, self.type_defs))
+                        .collect();
+                    let adapter = inst_adapter(&sig, &cargs, self.type_defs);
+                    self.temp_keep(out, &format!("kriv_closure_new({}, 0, NULL)", adapter))
+                }
                 Res::VariantUnit(id, vidx) => {
+                    let cid = self.concrete_id(*id);
                     let t = self.new_tmp();
-                    let _ = writeln!(out, "  KVal {} = {};", t, self.keep(&format!("kriv_variant_new({}, {}, 0, NULL)", id, vidx)));
+                    let _ = writeln!(out, "  KVal {} = {};", t, self.keep(&format!("kriv_variant_new({}, {}, 0, NULL)", cid, vidx)));
                     t
                 }
                 _ => "KNull()".to_string(),
@@ -890,9 +1127,23 @@ impl<'a> Cg<'a> {
                     let b = self.emit_expr(base, out);
                     self.temp_keep(out, &format!("kriv_struct_get({}, {})", b, idx))
                 }
+                Res::BoundField(fname) => {
+                    let b = self.emit_expr(base, out);
+                    let bty = subst_type_cg(&base.ty, &self.type_map, self.type_defs);
+                    let idx = if let Type::Struct(id) = bty {
+                        self.type_defs
+                            .get(id as usize)
+                            .and_then(|d| d.fields.iter().position(|(n, _)| n == fname))
+                            .unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    self.temp_keep(out, &format!("kriv_struct_get({}, {})", b, idx))
+                }
                 Res::VariantUnit(id, vidx) => {
+                    let cid = self.concrete_id(*id);
                     let t = self.new_tmp();
-                    let _ = writeln!(out, "  KVal {} = {};", t, self.keep(&format!("kriv_variant_new({}, {}, 0, NULL)", id, vidx)));
+                    let _ = writeln!(out, "  KVal {} = {};", t, self.keep(&format!("kriv_variant_new({}, {}, 0, NULL)", cid, vidx)));
                     t
                 }
                 Res::Method(m) if m == "len" => {
@@ -916,7 +1167,7 @@ impl<'a> Cg<'a> {
                     vals.push(self.emit_expr(v, out));
                 }
                 let (type_id, order) = match &e.res {
-                    Res::StructLit { type_id, order } => (*type_id, order.clone()),
+                    Res::StructLit { type_id, order } => (self.concrete_id(*type_id), order.clone()),
                     _ => (0, Vec::new()),
                 };
                 let ordered: Vec<String> = order.iter().map(|i| vals.get(*i).cloned().unwrap_or_else(|| "KNull()".to_string())).collect();
@@ -930,7 +1181,7 @@ impl<'a> Cg<'a> {
             }
             ExprKind::VariantLit { payload, .. } => {
                 let (type_id, variant, order) = match &e.res {
-                    Res::VariantLit { type_id, variant, order } => (*type_id, *variant, order.clone()),
+                    Res::VariantLit { type_id, variant, order } => (self.concrete_id(*type_id), *variant, order.clone()),
                     _ => (0, 0, Vec::new()),
                 };
                 let ordered: Vec<String> = match &payload.kind {
@@ -968,7 +1219,10 @@ impl<'a> Cg<'a> {
             }
             ExprKind::Lambda(l) => {
                 let id = e.id;
-                let name = format!("klam_{}", id);
+                let name = match &self.instance_suffix {
+                    Some(s) => format!("klam_{}_{}", id, s),
+                    None => format!("klam_{}", id),
+                };
                 let caps = self.lambda_captures.get(&id).cloned().unwrap_or_default();
                 self.lambda_stack.push(LambdaGen { captures: caps.clone() });
                 let mut body = String::new();
@@ -1220,19 +1474,38 @@ impl<'a> Cg<'a> {
                 let f = if name == "min" { "kriv_min" } else { "kriv_max" };
                 format!("{}({})", f, arg_vals.join(", "))
             }
+            Res::GenericCall { sig_idx, type_args } => {
+                let sig = self.fn_sigs[*sig_idx].clone();
+                let cargs: Vec<Type> = type_args
+                    .iter()
+                    .map(|t| subst_type_cg(t, &self.type_map, self.type_defs))
+                    .collect();
+                let cname = inst_cname(&sig, &cargs, self.type_defs);
+                let mut arg_vals = Vec::new();
+                for a in args {
+                    arg_vals.push(self.emit_expr(a, out));
+                }
+                if sig.ret.is_some() {
+                    self.temp_keep(out, &format!("{}({})", cname, arg_vals.join(", ")))
+                } else {
+                    let _ = writeln!(out, "  {}({});", cname, arg_vals.join(", "));
+                    "KNull()".to_string()
+                }
+            }
             Res::VariantCall(id, vidx, _) => {
+                let cid = self.concrete_id(*id);
                 let mut vals = Vec::new();
                 for a in args {
                     vals.push(self.emit_expr(a, out));
                 }
                 if vals.is_empty() {
                     let t = self.new_tmp();
-                    let _ = writeln!(out, "  KVal {} = {};", t, self.keep(&format!("kriv_variant_new({}, {}, 0, NULL)", id, vidx)));
+                    let _ = writeln!(out, "  KVal {} = {};", t, self.keep(&format!("kriv_variant_new({}, {}, 0, NULL)", cid, vidx)));
                     t
                 } else {
                     let arr = self.new_tmp();
                     let _ = writeln!(out, "  KVal {}[] = {{ {} }};", arr, vals.join(", "));
-                    self.temp_keep(out, &format!("kriv_variant_new({}, {}, {}, {})", id, vidx, vals.len(), arr))
+                    self.temp_keep(out, &format!("kriv_variant_new({}, {}, {}, {})", cid, vidx, vals.len(), arr))
                 }
             }
             Res::Stdlib(path) => {
@@ -1557,6 +1830,7 @@ fn walk_expr(e: &Expr, out: &mut Vec<u32>) {
                 walk_stmt(st, out);
             }
         }
+        ExprKind::GenericName { .. } => {}
         _ => {}
     }
 }

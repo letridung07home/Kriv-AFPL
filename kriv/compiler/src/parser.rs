@@ -183,6 +183,13 @@ impl<'a> Parser<'a> {
                         items.push(Item::Type(td));
                     }
                 }
+                Tok::Kw(Kw::Interface) => {
+                    seen_non_import = true;
+                    let start = self.cur().clone();
+                    if let Some(id) = self.parse_interface_decl(&start) {
+                        items.push(Item::Interface(id));
+                    }
+                }
                 Tok::Kw(Kw::Fn) => {
                     seen_non_import = true;
                     let start = self.cur().clone();
@@ -268,6 +275,11 @@ impl<'a> Parser<'a> {
             self.synchronize_stmt();
             return None;
         };
+        let type_params = if crate::v1::enabled() && self.at_punct("<") {
+            self.parse_type_params(false)
+        } else {
+            Vec::new()
+        };
         if !self.eat_punct("=") {
             self.expected("`=`");
             self.synchronize_stmt();
@@ -276,56 +288,10 @@ impl<'a> Parser<'a> {
         let kind = if self.at_punct("{") {
             let fields = self.parse_field_list();
             TypeDeclKind::Struct(fields)
+        } else if crate::v1::enabled() {
+            self.parse_v1_type_rhs()
         } else {
-            let mut variants = Vec::new();
-            loop {
-                let Some((vname, vspan)) = self.expect_ident("variant name") else {
-                    break;
-                };
-                let payload = if self.eat_punct("(") {
-                    let mut tys = Vec::new();
-                    if !self.at_punct(")") {
-                        loop {
-                            if let Some(t) = self.parse_type() {
-                                tys.push(t);
-                            } else {
-                                break;
-                            }
-                            if self.eat_punct(",") {
-                                if self.at_punct(")") {
-                                    break;
-                                }
-                                continue;
-                            }
-                            break;
-                        }
-                    }
-                    self.expect_punct(")", "`)`");
-                    if tys.is_empty() {
-                        // `V()` is not a valid payload form
-                        PayloadDecl::Unit
-                    } else {
-                        PayloadDecl::Tuple(tys)
-                    }
-                } else if self.at_punct("{") {
-                    let fields = self.parse_field_list();
-                    PayloadDecl::Named(fields)
-                } else {
-                    PayloadDecl::Unit
-                };
-                let vspan_end = self.prev_end(vspan.end);
-                variants.push(VariantDecl {
-                    name: vname,
-                    name_span: vspan.clone(),
-                    payload,
-                    span: Span::new(self.file, vspan.start, vspan_end),
-                });
-                if self.eat_punct("|") {
-                    continue;
-                }
-                break;
-            }
-            TypeDeclKind::Union(variants)
+            TypeDeclKind::Union(self.parse_union_variants())
         };
         let span = self.span_from(start);
         // A type declaration ends the line.
@@ -333,7 +299,223 @@ impl<'a> Parser<'a> {
             self.expected("newline");
             self.synchronize_stmt();
         }
-        Some(TypeDecl { name, name_span, span, kind })
+        Some(TypeDecl { name, name_span, type_params, span, kind })
+    }
+
+    /// v1 `type` RHS: a single type or `T | Null` is an alias; any other
+    /// top-level `|` declares a union.
+    fn parse_v1_type_rhs(&mut self) -> TypeDeclKind {
+        let save_pos = self.pos;
+        let save_errors = self.errors.len();
+        let save_line = self.last_line;
+        if let Some(te) = self.parse_type() {
+            let at_end = self.at_eof() || self.at_punct("}") || self.cur().line > self.last_line;
+            if at_end && !matches!(te.kind, TypeExprKind::Union(_)) {
+                return TypeDeclKind::Alias(te);
+            }
+        }
+        self.pos = save_pos;
+        self.errors.truncate(save_errors);
+        self.last_line = save_line;
+        TypeDeclKind::Union(self.parse_union_variants())
+    }
+
+    fn parse_union_variants(&mut self) -> Vec<VariantDecl> {
+        let mut variants = Vec::new();
+        loop {
+            let Some((vname, vspan)) = self.expect_ident("variant name") else {
+                break;
+            };
+            let payload = if self.eat_punct("(") {
+                let mut tys = Vec::new();
+                if !self.at_punct(")") {
+                    loop {
+                        if let Some(t) = self.parse_type() {
+                            tys.push(t);
+                        } else {
+                            break;
+                        }
+                        if self.eat_punct(",") {
+                            if self.at_punct(")") {
+                                break;
+                            }
+                            continue;
+                        }
+                        break;
+                    }
+                }
+                self.expect_punct(")", "`)`");
+                if tys.is_empty() {
+                    // `V()` is not a valid payload form
+                    PayloadDecl::Unit
+                } else {
+                    PayloadDecl::Tuple(tys)
+                }
+            } else if self.at_punct("{") {
+                let fields = self.parse_field_list();
+                PayloadDecl::Named(fields)
+            } else {
+                PayloadDecl::Unit
+            };
+            let vspan_end = self.prev_end(vspan.end);
+            variants.push(VariantDecl {
+                name: vname,
+                name_span: vspan.clone(),
+                payload,
+                span: Span::new(self.file, vspan.start, vspan_end),
+            });
+            if self.eat_punct("|") {
+                continue;
+            }
+            break;
+        }
+        variants
+    }
+
+    fn parse_interface_decl(&mut self, start: &Token) -> Option<InterfaceDecl> {
+        self.advance(); // interface
+        let Some((name, name_span)) = self.expect_ident("interface name") else {
+            self.synchronize_stmt();
+            return None;
+        };
+        let type_params = if self.at_punct("<") {
+            self.parse_type_params(false)
+        } else {
+            Vec::new()
+        };
+        if !self.at_punct("{") {
+            self.expected("interface body `{`");
+            self.synchronize_stmt();
+            return None;
+        }
+        let fields = self.parse_field_list();
+        let span = self.span_from(start);
+        if !self.at_eof() && !self.at_punct("}") && self.cur().line == self.last_line {
+            self.expected("newline");
+            self.synchronize_stmt();
+        }
+        Some(InterfaceDecl { name, name_span, type_params, fields, span })
+    }
+
+    /// v1 generic parameter list `<T [: Bound[<args>]] , ...>`. Bounds are
+    /// parsed only for generic functions; `:` elsewhere is KRV-E007.
+    fn parse_type_params(&mut self, allow_bounds: bool) -> Vec<TypeParamDecl> {
+        let mut out = Vec::new();
+        if !self.eat_punct("<") {
+            return out;
+        }
+        if self.at_punct(">") {
+            self.expected("type parameter");
+            self.advance();
+            return out;
+        }
+        loop {
+            if self.at_eof() || self.at_punct(">") {
+                self.expected("type parameter");
+                break;
+            }
+            let Some((name, name_span)) = self.expect_ident("type parameter") else {
+                break;
+            };
+            let mut bound = None;
+            if self.at_punct(":") {
+                let colon = self.cur().clone();
+                if !allow_bounds {
+                    let cspan = self.span_tok(&colon);
+                    self.error(cspan, ":", "`,` or `>`");
+                    self.advance();
+                    while !self.at_eof() && !self.at_punct(",") && !self.at_punct(">") {
+                        self.advance();
+                    }
+                } else {
+                    self.advance();
+                    if let Some((bname, bspan)) = self.expect_ident("interface bound") {
+                        let mut bargs = Vec::new();
+                        let mut bname_end = bspan.end;
+                        if self.at_punct("<") {
+                            let (args, end) = self.parse_type_args_required();
+                            bargs = args;
+                            bname_end = end;
+                        }
+                        let bspan_full = Span::new(self.file, bspan.start, bname_end);
+                        bound = Some(BoundDecl {
+                            name: bname,
+                            name_span: bspan,
+                            args: bargs,
+                            span: bspan_full,
+                        });
+                        if !self.at_punct(",") && !self.at_punct(">") {
+                            let t = self.cur().clone();
+                            let found = if matches!(t.kind, Tok::Eof) { "end of file".to_string() } else { self.tok_text(&t) };
+                            let sp = self.span_tok(&t);
+                            self.error(sp, &found, "`,` or `>`");
+                            while !self.at_eof() && !self.at_punct(",") && !self.at_punct(">") {
+                                self.advance();
+                            }
+                        }
+                    } else {
+                        while !self.at_eof() && !self.at_punct(",") && !self.at_punct(">") {
+                            self.advance();
+                        }
+                    }
+                }
+            }
+            let end = self.prev_end(name_span.end);
+            out.push(TypeParamDecl {
+                name,
+                name_span: name_span.clone(),
+                bound,
+                span: Span::new(self.file, name_span.start, end),
+            });
+            if self.eat_punct(",") {
+                if self.at_punct(">") {
+                    self.expected("type parameter");
+                    break;
+                }
+                continue;
+            }
+            break;
+        }
+        if !self.at_punct(">") {
+            self.expected("`>`");
+        } else {
+            self.advance();
+        }
+        out
+    }
+
+    /// Type argument list starting at `<`; returns the arguments and the end
+    /// offset of the closing `>`. Used in types and bounds.
+    fn parse_type_args_required(&mut self) -> (Vec<TypeExpr>, usize) {
+        let mut args = Vec::new();
+        if !self.eat_punct("<") {
+            return (args, self.prev_end(0));
+        }
+        if self.at_punct(">") {
+            let t = self.cur().clone();
+            self.advance();
+            return (args, t.end);
+        }
+        loop {
+            if let Some(a) = self.parse_type() {
+                args.push(a);
+            } else {
+                break;
+            }
+            if self.eat_punct(",") {
+                continue;
+            }
+            break;
+        }
+        let end = if self.at_punct(">") {
+            let t = self.cur().clone();
+            self.advance();
+            t.end
+        } else {
+            self.expected("`>`");
+            self.prev_end(0)
+        };
+        (args, end)
     }
 
     fn parse_field_list(&mut self) -> Vec<FieldDecl> {
@@ -377,6 +559,11 @@ impl<'a> Parser<'a> {
             self.synchronize_stmt();
             return None;
         };
+        let type_params = if crate::v1::enabled() && self.at_punct("<") {
+            self.parse_type_params(true)
+        } else {
+            Vec::new()
+        };
         let mut params = Vec::new();
         if self.expect_punct("(", "`(`") {
             while !self.at_punct(")") && !self.at_eof() {
@@ -415,7 +602,7 @@ impl<'a> Parser<'a> {
         }
         let body = self.parse_block();
         let span = self.span_from(start);
-        Some(FnDecl { name, name_span, params, ret, needs, body, span })
+        Some(FnDecl { name, name_span, type_params, params, ret, needs, body, span })
     }
 
     fn parse_needs(&mut self) -> NeedsClause {
@@ -544,6 +731,13 @@ impl<'a> Parser<'a> {
                     self.expect_punct(">", "`>`");
                     let end = self.prev_end(span.end);
                     return Some(TypeExpr { kind: TypeExprKind::Map(args), span: Span::new(self.file, span.start, end) });
+                }
+                if crate::v1::enabled() && self.at_punct("<") {
+                    let (args, end) = self.parse_type_args_required();
+                    return Some(TypeExpr {
+                        kind: TypeExprKind::Generic { name, name_span: span.clone(), args },
+                        span: Span::new(self.file, span.start, end),
+                    });
                 }
                 Some(TypeExpr { kind: TypeExprKind::Named(name), span })
             }
@@ -988,6 +1182,26 @@ impl<'a> Parser<'a> {
             Tok::Ident(name) => {
                 let name = name.clone();
                 self.advance();
+                if crate::v1::enabled() && self.at_punct("<") {
+                    let lt = self.cur().clone();
+                    let lspan = self.span_tok(&lt);
+                    self.error(lspan, "<", "pattern type name without type arguments");
+                    // Skip the written type arguments for recovery.
+                    let mut depth = 0usize;
+                    while !self.at_eof() {
+                        if self.at_punct("<") {
+                            depth += 1;
+                        } else if self.at_punct(">") {
+                            depth = depth.saturating_sub(1);
+                            self.advance();
+                            if depth == 0 {
+                                break;
+                            }
+                            continue;
+                        }
+                        self.advance();
+                    }
+                }
                 if self.at_punct(".") {
                     self.advance();
                     let (variant, variant_span) = match self.expect_ident("variant name") {
@@ -1344,6 +1558,85 @@ impl<'a> Parser<'a> {
             Tok::Ident(name) => {
                 let name = name.clone();
                 self.advance();
+                // v1 generic type arguments: `<...>` starts type arguments only
+                // when the complete list is followed by `{` or `.`.
+                let mut type_args: Option<Vec<TypeExpr>> = None;
+                let mut qualifier_end = span.end;
+                if crate::v1::enabled() && self.at_punct("<") {
+                    let save_pos = self.pos;
+                    let save_errors = self.errors.len();
+                    let save_line = self.last_line;
+                    self.advance(); // <
+                    let mut args = Vec::new();
+                    let mut ok = true;
+                    if self.at_punct(">") {
+                        ok = false;
+                    }
+                    while ok {
+                        match self.parse_type() {
+                            Some(a) => args.push(a),
+                            None => {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if self.eat_punct(",") {
+                            continue;
+                        }
+                        break;
+                    }
+                    if ok && !self.at_punct(">") {
+                        ok = false;
+                    }
+                    if ok {
+                        let gt = self.cur().clone();
+                        self.advance();
+                        qualifier_end = gt.end;
+                    }
+                    if ok && (self.at_punct("{") || self.at_punct(".")) && !args.is_empty() {
+                        type_args = Some(args);
+                    } else {
+                        self.pos = save_pos;
+                        self.errors.truncate(save_errors);
+                        self.last_line = save_line;
+                    }
+                }
+                if let Some(args) = type_args {
+                    if !no_struct && self.at_punct("{") {
+                        return self.parse_struct_lit_args(name, span, args);
+                    }
+                    if self.at_punct(".")
+                        && matches!(self.peek(1).kind, Tok::Ident(_))
+                        && self.peek_punct(2, "{")
+                    {
+                        self.advance(); // .
+                        let vtok = self.cur().clone();
+                        let variant = match &vtok.kind {
+                            Tok::Ident(v) => v.clone(),
+                            _ => String::new(),
+                        };
+                        let variant_span = self.span_tok(&vtok);
+                        self.advance();
+                        let (fields, order) = self.parse_variant_fields();
+                        let end = self.prev_end(variant_span.end);
+                        let payload = VariantLitPayload { kind: VariantLitKind::Named(fields), order };
+                        return self.new_expr(
+                            ExprKind::VariantLit {
+                                ty: name,
+                                ty_span: span.clone(),
+                                type_args: args,
+                                variant,
+                                variant_span,
+                                payload,
+                            },
+                            Span::new(self.file, span.start, end),
+                        );
+                    }
+                    return self.new_expr(
+                        ExprKind::GenericName { name, name_span: span.clone(), type_args: args },
+                        Span::new(self.file, span.start, qualifier_end),
+                    );
+                }
                 // Struct literal: Name { field: value, ... }
                 if !no_struct && self.at_punct("{") {
                     return self.parse_struct_lit(name, span);
@@ -1369,6 +1662,7 @@ impl<'a> Parser<'a> {
                         ExprKind::VariantLit {
                             ty: name,
                             ty_span: span.clone(),
+                            type_args: Vec::new(),
                             variant,
                             variant_span,
                             payload,
@@ -1552,6 +1846,10 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_struct_lit(&mut self, name: String, name_span: Span) -> Expr {
+        self.parse_struct_lit_args(name, name_span, Vec::new())
+    }
+
+    fn parse_struct_lit_args(&mut self, name: String, name_span: Span, type_args: Vec<TypeExpr>) -> Expr {
         self.advance(); // {
         let mut fields = Vec::new();
         if self.at_punct("}") {
@@ -1581,7 +1879,7 @@ impl<'a> Parser<'a> {
             self.prev_end(name_span.end)
         };
         self.new_expr(
-            ExprKind::StructLit { name, name_span: name_span.clone(), fields },
+            ExprKind::StructLit { name, name_span: name_span.clone(), type_args, fields },
             Span::new(self.file, name_span.start, end),
         )
     }
