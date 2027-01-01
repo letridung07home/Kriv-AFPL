@@ -48,7 +48,7 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E104 | `cannot import {path}` | path string → relative `.kriv` path to an existing file | no-fix | The path must be relative, end in `.kriv`, and exist. A path that only misses `./` or `.kriv` and names an existing file is reported as KRV-E342 with a fix. |
 | KRV-E105 | `{name} is not declared in {path}` | `{name}` → name declared in that module | no-fix | The imported module has no such top-level name. |
 | KRV-E106 | `import cycle: {chain}` | cycle path → acyclic imports | no-fix | Modules must form a DAG; restructure imports. |
-| KRV-E107 | `{name} is reserved` | `{name}` → other name | no-fix | Keywords, built-in type names, `min`, `max` and stdlib namespaces cannot be declared; `main` is reserved for the entry function. |
+| KRV-E107 | `{name} is reserved` | `{name}` → other name | no-fix | Reserved keywords (`from` is allowed as a field, parameter, local, binding, or literal or pattern field name), built-in type names, `min`, `max`, and stdlib namespaces cannot be declared; `main` is reserved for the entry function. |
 | KRV-E108 | `duplicate name {name}` | second `{name}` → other name | no-fix | Parameters and imported names in one scope must be unique. |
 | KRV-E109 | `{path} is imported more than once` | second import line → (none) | fix | Merge the second import's names into the first import, sorted and without duplicates, and delete the second import line; both edits in one patch. |
 | KRV-E110 | `unknown type {type}` | `{type}` → declared type | no-fix | The type is not built in, declared, or imported. The TypeScript names `number`, `string` and `boolean` are reported as KRV-E341 with a fix. |
@@ -103,7 +103,7 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E330 | `{found} is not callable` | callee → function name or constructor | no-fix | Only functions, variants and stdlib functions can be called. |
 | KRV-E331 | `main must take no parameters and have no result` | main header → `fn main()` | no-fix | The entry point has a fixed shape. |
 | KRV-E332 | `{member} is not available on {found}` | receiver → `[Int]`/`[String]` for `sort`, `[String]` for `join` | no-fix | Built-in list helpers exist only for those element types; write the loop for others. |
-| KRV-E333 | `{keyword} is only allowed inside a loop` | `break`/`continue` → inside `for` | no-fix | There is no loop to break or continue. |
+| KRV-E333 | `{keyword} is only allowed inside a loop` | `break`/`continue` → inside `for` or `while` | no-fix | There is no loop to break or continue. |
 | KRV-E334 | `{name} is not a struct` | literal type name → struct type | no-fix | Struct literals need a struct type; variants use `Type.Variant { ... }`. |
 | KRV-E335 | `duplicate binding {name} in pattern` | repeated binding name → distinct names | no-fix | One pattern cannot bind the same name twice. |
 | KRV-E336 | `{kind} literal needs one type, found {first} and {second}` | elements or values of two types → elements or values of one type | no-fix | All elements of a list literal and all values of a map literal must share one type; the right type or conversion needs the author. |
@@ -113,7 +113,10 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E340 | `missing field {field} of {type}; add {field}: null` | literal → literal with `{field}: null` | fix | When the missing field has type `T \| Null`, insert `{field}: null` right after the last field value (a trailing comma stays before the new field; comments and line breaks stay as written). Other missing fields stay KRV-E310; a literal span that does not close with `}` (for example because of a comment) is KRV-E310 no-fix. |
 | KRV-E341 | `{type} is not a Kriv type; use {needed}` | `number`/`string`/`boolean` → `Int`/`String`/`Bool` | fix | Place: the type name. Replace `number` with `Int`, `string` with `String`, `boolean` with `Bool`. Other unknown types stay KRV-E110. |
 | KRV-E342 | `cannot import {path}; use {needed}` | path string → corrected path string | fix | Place: the import path string. Add a missing `./` prefix and/or `.kriv` suffix when the corrected path names an existing file next to the importing file. Other invalid paths stay KRV-E104. |
-| KRV-E344 | `Kriv uses for loops, not while` | `while` → `for` loop | no-fix | Kriv has no `while` loop. Rewriting the condition and loop state with `for` needs the author's logic. |
+| KRV-E349 | `?. needs a nullable base, found {found}` | base type → `T \| Null` (`T` → `T \| Null`); plain `Null` → `` `T \| Null` (where `T` is a value type) `` | no-fix | Safe access needs a nullable base with an underlying value type. |
+| KRV-E350 | `?? needs a nullable left, found {found}` | left type → `T \| Null` or `Null` | no-fix | Coalescing is only for nullable values. |
+| KRV-E351 | `?? right has type {found}, expected {needed}` | right type → `T \| Null` | no-fix | The right must fit `T \| Null`, with no conversion. |
+| KRV-E352 | `?: branch has type {found}, expected {needed}` | failing branch type → context expected type or then-branch type | no-fix | The branches need one type, with no conversion. |
 
 ## Compile errors: tests (E4xx)
 

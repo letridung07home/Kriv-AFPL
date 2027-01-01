@@ -183,6 +183,7 @@ pub(super) fn stmt_always_exits(stmt: &Stmt) -> bool {
             };
             block_always_exits(then_block) && e
         }
+        StmtKind::While { .. } => false,
         StmtKind::Match { arms, .. } => arms.iter().all(|a| match &a.body {
             ArmBody::Block(b) => block_always_exits(b),
             ArmBody::Expr(e) => matches!(&e.kind, ExprKind::Match { .. }),

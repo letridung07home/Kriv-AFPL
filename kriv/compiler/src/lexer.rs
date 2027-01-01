@@ -15,6 +15,7 @@ pub enum Kw {
     If,
     Else,
     For,
+    While,
     In,
     Break,
     Continue,
@@ -44,6 +45,7 @@ impl Kw {
             Kw::If => "if",
             Kw::Else => "else",
             Kw::For => "for",
+            Kw::While => "while",
             Kw::In => "in",
             Kw::Break => "break",
             Kw::Continue => "continue",
@@ -74,6 +76,7 @@ pub fn keyword(s: &str) -> Option<Kw> {
         "if" => Kw::If,
         "else" => Kw::Else,
         "for" => Kw::For,
+        "while" if crate::v1::enabled() => Kw::While,
         "in" => Kw::In,
         "break" => Kw::Break,
         "continue" => Kw::Continue,
@@ -282,6 +285,24 @@ fn lex_all(lx: &mut Lexer, sources: &Sources) {
                 let start = lx.i;
                 let line = lx.line;
                 let col = lx.col;
+                if crate::v1::enabled() && ch == '?' {
+                    let next = lx.text[start..].chars().nth(1);
+                    if next == Some('.') {
+                        lx.bump();
+                        lx.bump();
+                        lx.push_tok(Tok::Punct("?.".to_string()), start, line, col);
+                        continue;
+                    }
+                    if next == Some('?') {
+                        lx.bump();
+                        lx.bump();
+                        lx.push_tok(Tok::Punct("??".to_string()), start, line, col);
+                        continue;
+                    }
+                    lx.bump();
+                    lx.push_tok(Tok::Punct("?".to_string()), start, line, col);
+                    continue;
+                }
                 // multi-character punctuation
                 let two: String = lx.text[start..].chars().take(2).collect();
                 let three: String = lx.text[start..].chars().take(3).collect();

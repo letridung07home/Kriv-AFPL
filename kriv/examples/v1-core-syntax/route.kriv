@@ -1,0 +1,57 @@
+type Edge = { from: String, to: String, cost: Int }
+
+type Plan = Found { from: String, to: String, steps: Int } | Missing { from: String }
+
+fn next_edge(edges: [Edge], from: String) -> Edge | Null {
+  let i = 0
+  while i < edges.len {
+    let edge = edges[i]
+    i = i + 1
+    if edge.from != from {
+      continue
+    }
+    return edge
+  }
+  return null
+}
+
+fn require_edge(edges: [Edge], from: String) -> Edge {
+  let edge = next_edge(edges, from)
+  match edge {
+    null => fail "no edge from " + from,
+    e => if e != null {
+      return e
+    },
+  }
+  fail "no edge from " + from
+}
+
+fn find_plan(edges: [Edge], from: String, to: String) -> Plan {
+  let current = from
+  let steps = 0
+  while current != to {
+    let edge = next_edge(edges, current)
+    match edge {
+      null => return Plan.Missing { from: current },
+      found => if found != null and found.cost > 100 {
+        return Plan.Missing { from: current }
+      },
+    }
+    current = edge?.to ?? current
+    steps = steps + 1
+    if steps > edges.len {
+      break
+    }
+  }
+  if current == to {
+    return Plan.Found { from: from, to: to, steps: steps }
+  }
+  return Plan.Missing { from: current }
+}
+
+fn plan_text(plan: Plan) -> String {
+  return match plan {
+    Plan.Found { from, to, steps } => from + "->" + to + " in " + str.from_int(steps),
+    Plan.Missing { from } => "missing " + from,
+  }
+}

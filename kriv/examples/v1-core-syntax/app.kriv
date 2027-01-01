@@ -1,0 +1,48 @@
+import { Edge, Plan, find_plan, next_edge, plan_text, require_edge } from "./route.kriv"
+
+fn charge(edge: Edge | Null) -> Int {
+  let cost = edge?.cost ?? 0
+  return cost > 0 ? cost : 1
+}
+
+fn edge_label(edges: [Edge], start: String) -> String {
+  let from = start
+  let edge = next_edge(edges, from)
+  let target = edge?.to ?? "none"
+  return from + "->" + target
+}
+
+fn total_cost(edges: [Edge], names: [String]) -> Int {
+  let total = 0
+  for from in names {
+    total = total + charge(next_edge(edges, from))
+  }
+  return total
+}
+
+fn main() {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }]
+  let _ = plan_text(find_plan(edges, "a", "b"))
+}
+
+test "plan found and missing" {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }, Edge { from: "b", to: "c", cost: 7 }]
+  expect find_plan(edges, "a", "c") == Plan.Found { from: "a", to: "c", steps: 2 }
+  expect find_plan(edges, "a", "a") == Plan.Found { from: "a", to: "a", steps: 0 }
+  expect find_plan(edges, "a", "z") == Plan.Missing { from: "c" }
+  expect find_plan([Edge { from: "a", to: "b", cost: 101 }], "a", "b") == Plan.Missing { from: "a" }
+}
+
+test "labels, text, and totals" {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }, Edge { from: "b", to: "c", cost: 0 }]
+  expect plan_text(find_plan(edges, "a", "c")) == "a->c in 2"
+  expect plan_text(Plan.Missing { from: "q" }) == "missing q"
+  expect edge_label(edges, "a") == "a->b"
+  expect edge_label(edges, "z") == "z->none"
+  expect total_cost(edges, ["a", "b", "z"]) == 7
+}
+
+test "missing edge fails" {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }]
+  expect_fail require_edge(edges, "z"), "no edge from z"
+}
