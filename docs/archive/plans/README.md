@@ -1,6 +1,6 @@
 # Archived plans
 
-This folder holds finished, replaced, or rejected plans kept for history. Current plans stay in the active [patch-plan.md](../../progress/patch-plan.md). Archived stage records, logs, and results are in the [archive index](../README.md).
+This folder holds finished, replaced, or rejected plans kept for history. The active plan, when one exists, is in [patch-plan.md](../../progress/patch-plan.md) (currently no active plan). Archived stage records, logs, and results are in the [archive index](../README.md).
 
 Do not edit archived plans to match new decisions. Add a short note at the top if you need to link to a newer plan.
 
@@ -37,7 +37,8 @@ Checklist: [workflow.md](../../development/workflow.md#e-archive-an-old-plan).
 
 | Archived | Plan | Outcome | Current replacement | File |
 | --- | --- | --- | --- | --- |
-| 2027-01-01 | v1 — syntax familiarity and adaptation | done | [Active plan: G1 — core syntax set (growth)](../../progress/patch-plan.md) | [2027-01-01-v1-syntax-familiarity.md](2027-01-01-v1-syntax-familiarity.md) |
+| 2027-01-01 | G1 — core syntax set | kept | None | [2027-01-01-g1-core-syntax-set.md](2027-01-01-g1-core-syntax-set.md) |
+| 2027-01-01 | v1 — syntax familiarity and adaptation | done | [G1 — core syntax set](2027-01-01-g1-core-syntax-set.md) | [2027-01-01-v1-syntax-familiarity.md](2027-01-01-v1-syntax-familiarity.md) |
 | 2026-12-24 | M6 — measure reliably, then cut translation errors | done | [v1 — syntax familiarity and adaptation](2027-01-01-v1-syntax-familiarity.md) | [2026-12-24-m6-translation-errors.md](2026-12-24-m6-translation-errors.md) |
 | 2026-12-23 | Error detail for no-fix compile errors | rejected | None | [2026-12-23-error-detail.md](2026-12-23-error-detail.md) |
 | 2026-12-23 | E319 Json/null fix (`KRV-E345`) | rejected | None | [2026-12-23-e319-json-null.md](2026-12-23-e319-json-null.md) |
