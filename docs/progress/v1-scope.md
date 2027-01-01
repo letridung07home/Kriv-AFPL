@@ -1,6 +1,6 @@
 # v1 scope: current feature spec delta and file layout (locked 2026-12-24)
 
-Status: locked in v1 Phase 0 (2026-12-24). Moved from [patch-plan.md](patch-plan.md) on 2026-12-24 and split into focused pages on 2026-12-24; the locked text is unchanged apart from link targets and section headings. This page holds the locked spec delta for the current feature (feature 1, `while` loops), the shared v1 spec tests, and the locked v1 file layout. The rest of the locked Phase 0 scope is split out:
+Status: locked in v1 Phase 0 (2026-12-24). Moved from the [v1 plan](../archive/plans/2027-01-01-v1-syntax-familiarity.md) on 2026-12-24 and split into focused pages on 2026-12-24; the locked text is unchanged apart from link targets and section headings. This page holds the locked spec delta for the current feature (feature 1, `while` loops), the shared v1 spec tests, and the locked v1 file layout. The rest of the locked Phase 0 scope is split out:
 
 - Evidence and why v1: [v1-evidence.md](v1-evidence.md)
 - Later features 2-4 (spec delta and planned changes): [v1-later-features.md](v1-later-features.md)
@@ -10,7 +10,7 @@ Status: locked in v1 Phase 0 (2026-12-24). Moved from [patch-plan.md](patch-plan
 
 Phase 0 status: complete, docs-only (2026-12-24). Phase 0 changed planning docs only: it did not create v1 compiler, spec/reference, catalog, counts, fixture, task, benchmark, or report files. The held-out v2 tasks were not read for evidence and stay locked.
 
-Current plan and gates: [patch-plan.md](patch-plan.md).
+Archived v1 plan and gates: [2027-01-01-v1-syntax-familiarity.md](../archive/plans/2027-01-01-v1-syntax-familiarity.md). Active growth plan: [patch-plan.md](patch-plan.md).
 
 ## v1 spec delta
 

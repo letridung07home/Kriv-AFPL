@@ -1,81 +1,236 @@
-# Active plan: v1 — syntax familiarity and adaptation
+# Active plan: G1 — core syntax set (growth, draft)
 
-Status: v1 plan, complete (2026-12-25) and kept active pending a new plan; Phase 0 locked (2026-12-24). All four locked experiments are complete (2026-12-25): `while`, bare statement `match` arms, `from` names, and Phase 2 `?.`/`??`/`?:` were rejected under the keep rule and their deltas are reverted from the v1 files. The v1 scaffold and harness v1 mode stay, and the v0 Phase 0 baseline stays current. Phase 3 (adaptation audit and closures decision) is complete (2026-12-25): no closures in v1, `as` stays out, no comparator sort or special list helper, no new form or alias, and the explicit type rules stay; details are in [dev-results.md](dev-results.md#v1-phase-3-adaptation-audit-2026-12-25). Phase 4 (confirm v1 and close) is complete (2026-12-25): the v1 scaffold matches the v0 rules with no accepted feature and the token gate passes, then the final dev gate failed all bars (mean one-try 61.3%, final pass 88.0%; stable-pass failures in every repeat), so held-out v2 was not run and stays locked; v1 closes with no accepted feature and no freeze, and any further language work starts a new plan. Details are in [dev-results.md](dev-results.md#v1-phase-4-final-dev-gate-failed-2026-12-25). M6 is complete with no kept change and v0 is unchanged. The [Stage goal and gates](#stage-goal-and-gates) section owns the current v1 gates and keep rule; [v1-scope.md](v1-scope.md) owns the first-feature (`while`) spec delta and file layout; [v1-evidence.md](v1-evidence.md), [v1-later-features.md](v1-later-features.md), [v1-reference-draft.md](v1-reference-draft.md), and [v1-later-phases.md](v1-later-phases.md) hold the rest of the locked scope; [v1-experiments.md](v1-experiments.md) owns the locked experiments.
+Status: draft (2027-01-01), docs-only; reviewed 2027-01-01 against the growth gate before code. Growth track, set 1 in [language-target.md](language-target.md#target-features-in-order): the core syntax set (`while`; bare statement `match` arms; `from` as a name; `?.`, `??`, `?:`). This plan replaces the completed v1 plan, archived at [2027-01-01-v1-syntax-familiarity.md](../archive/plans/2027-01-01-v1-syntax-familiarity.md). This draft creates no compiler, spec, test, example, task, or run file. v0 stays frozen; the set lands in the existing next-version (v1) files (`kriv/spec/v1/`, the `kriv-v1` binary, `bench/reference/kriv-v1.md`).
 
-M6 closed under its Phase 3 fallback. The M6 plan, including the Phase 3 decision and its evidence, is archived at [2026-12-24-m6-translation-errors.md](../archive/plans/2026-12-24-m6-translation-errors.md); earlier plans stay in the [archive index](../archive/plans/README.md). Do not retry the rejected M6 diagnostics, the TypeScript habits guide, the rejected v0 fixes, or error detail without a new plan. This plan is the new plan: it changes v1, not frozen v0.
+## Why this set
 
-## Why v1 — the M6 Phase 3 decision
+- **Set 1 of the growth order.** The four forms are the top first-draft blockers in the dev reports: `while` (`KRV-E344`), `?` (`KRV-E001`, then `?.`/`??`/`?:`), `from` names, statement `match` arm keywords (`return`/`fail`/`if`), and nullable checks (`KRV-E324`). Evidence is in [v1-evidence.md](v1-evidence.md#why-v1-the-m6-phase-3-decision) and [dev-results.md](dev-results.md#v1-phase-3-adaptation-audit-2026-12-25).
+- **One set, not four single forms.** Each form was tested alone as a performance change and rejected under the keep rule on 2026-12-25; the growth track judges a set as one unit, and a flat one-try rate does not block a keep ([language-target.md](language-target.md#growth-gate)). This plan is the new plan those rejects require before the forms return.
+- **Risks to close.** The single-form runs showed stable-pass failures and a large `KRV-E350` cost from `??` on non-nullable lefts. This plan closes them with exact error tests, a design review, and the no-regression gate below.
 
-The Phase 3 fallback applies: stop v0 micro-fixes and plan v1 around syntax familiarity and adaptation. The dev gates were not met, both micro-fix approaches (the Phase 1 diagnostics and the Phase 2 guide) were rejected, and most first-draft misses are compile errors on familiar TypeScript forms such as `while` and `?`. The full evidence is in [v1-evidence.md](v1-evidence.md#why-v1-the-m6-phase-3-decision).
+## Set forms
 
-**Decision:** v1 changes the language forms agents write first and the rules they must adapt to, then measures each change with the keep rule. It does not add v0 micro-fixes, docs, or diagnostics to compensate for unfamiliar syntax.
+1. `while` loops: `while <expr> <block>`, with `break` and `continue` as in `for`.
+2. Bare statement `match` arms: in statement `match`, an arm may start with one `return`, `fail`, or `if` statement.
+3. `from` as a name: `from` is allowed as a struct or variant field, struct-literal or variant-literal field name (`from: value`), pattern field name (`from: pat` or shorthand `from`), field access `.from`, function parameter, local `let` name, `for` loop variable, match binding, and assignments to those locals.
+4. `?.`, `??`, `?:`: safe access `a?.f`/`a?.[i]`/`a?.m(args)`, null coalescing `a ?? b`, and conditional expression `cond ? x : y`.
+
+The set is scoped, tested, and judged as one unit. Do not split it into single forms.
+
+## Spec delta
+
+The exact spec delta for the set is the union of the locked v1 scope pages: `while` in [v1-scope.md](v1-scope.md#v1-spec-delta), features 2-4 in [v1-later-features.md](v1-later-features.md#v1-spec-delta), the reference text in [v1-reference-draft.md](v1-reference-draft.md), and the v1 file layout in [v1-scope.md](v1-scope.md#v1-file-layout-locked). The combined rules are restated here; a rule change needs an update to this plan before code.
+
+### 1. `while` loops
+
+- **Grammar:** add `while` to the v1 keyword list. Statement form: `while <expr> <block>`, with the same block grammar as `if` and `for`. In the header, `{` starts the block; parenthesize a struct literal condition as in the other headers. No `do ... while`, no C-style `for`, no loop `else`. `while` is reserved and is not an identifier.
+- **Types and return paths:** the condition must have type `Bool`; nullable condition gets `KRV-E306` with the fix `expr != null`, and any other type gets `KRV-E305`. No truthiness. `break` and `continue` name the nearest enclosing loop (`for` or `while`); outside a loop they keep `KRV-E333`. Return paths follow the `for` rule: the loop may run zero times, so the function must still return (`KRV-E303`) on paths that can finish after the loop; there is no special `while true` rule.
+- **Evaluation order and `needs`:** evaluate the condition once before the first iteration and after each `continue` or completed body; enter the body when true and exit when false. `break` exits the loop; `continue` goes to the condition; `return` and `fail` leave immediately. Collect `needs` from the condition and body exactly as for a `for` loop, including code after `break`, `return`, or `fail`, and apply the same `KRV-E204`/`KRV-E205`/`KRV-E203`/`KRV-E202` rules.
+- **Formatter:** print `while cond {` on one line with one space before the condition, indent the body two spaces, and align the closing `}` with `while`; use the normal block comment and blank-line rules. Formatting twice gives the same text.
+- **Error-code changes:** remove `KRV-E344` from the v1 catalog; its number is not reused. Reuse `KRV-E305`/`KRV-E306` for conditions. Update the `KRV-E333` found→needed cell from "inside `for`" to "inside `for` or `while`"; its message template (`{keyword} is only allowed inside a loop`) and reason ("There is no loop to break or continue.") stay unchanged. `KRV-E327` stays a `for` iterable error. No new code.
+
+### 2. Bare statement `match` arms
+
+- **Grammar:** in statement position, after `pat =>`, a `return`, `fail`, or `if` token starts a single statement arm. Parse that one statement (for `if`, the full `if`/`else if`/`else` chain) as a block arm containing the statement. A `return`/`fail` statement ends at its normal line end; allow an optional trailing comma after the statement arm. Block arms and expression arms keep v0 grammar, and a statement `match` may mix arm forms. Later arms and following declarations must parse normally. Value-position `match` arms stay expressions only; a block arm stays `KRV-E316`, and a bare `return`/`fail`/`if` in value position stays a syntax error (`KRV-E007`).
+- **Types:** a bare statement arm is checked as a one-statement block arm in statement position; its statement has no value. Return-path analysis sees `return`/`fail` as exiting and an `if` arm as its normal statement paths. Exhaustiveness and the type rules for existing expression arms do not change; no new common-type rule applies to statement arms.
+- **Evaluation order:** evaluate the scrutinee once, test patterns in order as in v0, and run only the chosen arm. A `return` returns from the enclosing function, `fail` raises, and an `if` runs its chosen branch or does nothing. The optional comma has no runtime effect.
+- **Formatter:** in statement matches, print every bare statement arm as a block arm on several lines (`pat => {`, the statement indented two spaces, `},`); print existing block arms the same way, and expression arms as `pat => expr,`. One arm per line, trailing comma on every arm. Value-position matches keep v0 formatting. Formatting twice gives the same text.
+- **Error-code changes:** no new code; `KRV-E348` stays retired and is not reused. Value-position block arms keep `KRV-E316`; other invalid arm syntax keeps `KRV-E007`.
+
+### 3. `from` as a field, parameter, or local name
+
+- **Grammar and names:** `from` remains a keyword token, and import clauses keep `import { ... } from "..."`. Accept `from` as an identifier in these positions: struct and variant field declarations; struct-literal and variant-literal field names (`from: value`); pattern field names, both `from: pat` and shorthand `from` (which binds `from`); field access `.from`; function parameter names; local names in `let`, `for` loop variables, and `match` bindings; and assignments to those locals. The variant-literal and pattern field-name positions extend the locked wording's "struct-literal field names" to every literal and pattern field that shares the struct-literal field grammar. Name resolution treats it as an ordinary local or field, including normal `let` shadowing. Top-level declaration names stay reserved (`fn from` and `type from` keep the existing reserved/syntax error; no top-level `from` is added). Imports, union variant names, and type positions do not gain `from`.
+- **Types:** no type-system change; `from` has the declared or inferred type of the field, parameter, or local it names.
+- **Evaluation order:** none; this is a name-resolution and grammar change only. Import resolution and evaluation are unchanged.
+- **Formatter:** print `from` as written in fields, parameters, locals, patterns, and `.from` access; print `from:` in struct and variant literals and pattern fields normally; imports keep their existing formatting and sort order. Do not rename any identifier.
+- **Error-code changes:** no new code. Update the `KRV-E107` rule text: "Reserved keywords (`from` is allowed as a field, parameter, local, binding, or literal or pattern field name), built-in type names, `min`, `max`, and stdlib namespaces cannot be declared; `main` is reserved for the entry function." Malformed imports keep their existing `KRV-E007`/`KRV-E104` errors.
+
+### 4. `?.`, `??`, and `?:`
+
+- **Tokens and grammar:** tokenize `?`, `?.`, and `??`; `?.` and `??` use longest match and have no internal whitespace. `??=` is not an operator (`??` followed by `=` is a syntax error); `?:` is `?` then `:` with optional whitespace. `?` is never reported as `KRV-E001`; malformed `?` forms report `KRV-E007` with the normal syntax state. Add postfix forms `base?.name`, `base?.[index]`, and `base?.name(args)`, plus the conditional expression `cond ? then_expr : else_expr`. Nothing is optional-call syntax, and nothing allows assignment through a safe form (`KRV-E326` for a safe access used as an assignment target).
+- **Precedence:** low to high: `?:` (right-associative); `??` (right-associative); `or`; `and`; `== !=`; `< <= > >=`; `+ -`; `* / %`; unary `-` and `not`; postfix `.name`, `?.name`, `(args)`, `?.name(args)`, `[i]`, `?.[i]`; primary. Grammar: use `cond := coalesce ( "?" expr ":" cond )?` so the then branch is a full expression and the else branch is a conditional. `a ? b ? c : d : e` groups the inner conditional as the then branch; `a ? b : c ? d : e` groups as `a ? b : (c ? d : e)`.
+- **`?.` types and evaluation:** the base must be nullable, `T | Null`; a non-nullable base, including plain `Null`, is `KRV-E349`. The underlying `T` must support the access: struct field or built-in property (for example `.len` on String/List/Map), list or String index, or built-in stdlib method (including opaque `Tcp` methods). Reuse the existing member, index, argument, and capability diagnostics on `T` (`KRV-E307`, `KRV-E320`, `KRV-E321`, `KRV-E322`, `KRV-E323`, `KRV-E332`, and related checks); no new safe-access fixes. The result is the normal access result `U` made nullable as `U | Null` (flattened when `U` is already nullable). A no-result method is allowed only as an expression statement. Evaluate the base once. If it is `null`, do not evaluate the index expression or arguments, skip the rest of the chain, and yield `null`. Otherwise evaluate the index or arguments once in normal order and run the access or call. A null property/field/method result lets the next `?.` step skip. A plain `.`, `[]`, or non-safe call after a nullable result follows the normal `KRV-E324` rule until narrowing. Safe access is not defined on `Json` or its variants; underlying `Json` uses the normal member/index errors. Collect `needs` from the base, the index, the arguments, and later chain steps even when a null base skips them, as for short-circuit operands.
+- **`??` types and evaluation:** the left must be `T | Null` or `Null`; any other left type, including `Json`, is `KRV-E350`. A right that does not fit `T | Null` is `KRV-E351`; a right of type `T`, `T | Null`, or `Null` is allowed. If the left is `Null`, any right type `R` is allowed and the result is `R`. If the left is `T | Null`, the result is `T` when the right is `T`, and `T | Null` when the right is `T | Null` or `Null`; no implicit conversion. Evaluate the left once; if it is not `null`, return it without evaluating the right; if it is `null`, evaluate the right once and return it. `Json.Null` is a value: `Json | Null ?? fallback` returns `Json.Null` unchanged and does not evaluate the fallback. Collect `needs` from both sides, including the right when the left is not null and the right is skipped.
+- **`?:` types and evaluation:** the condition must be Bool (`KRV-E305`; nullable gets `KRV-E306` with the fix `expr != null`); no truthiness. Evaluate the condition once and only the chosen branch. With an expected type, both branches must fit it with no conversion. Without an expected type: equal branch types give that type; any mix of `Null`, `T`, and `T | Null` on the two branches gives `T | Null` (both `Null` gives `Null`); all other mixes, including two unrelated types or `T` with a different nullable type, are `KRV-E352`. An empty list or map literal still needs an expected type (`KRV-E328`). No conversion. Collect `needs` from the condition and both branches, including the branch not taken.
+- **Formatter and error-code changes:** format `cond ? x : y` and `a ?? b` with single spaces around the operator, and print `?.` and `?.[i]` with no spaces. Keep these expressions on one line; parenthesize a nested conditional in the then branch (`a ? (b ? c : d) : e`) and keep a right-associative else chain without extra parentheses (`a ? b : c ? d : e`); add parentheses elsewhere only to preserve grouping. Add four no-fix rows to the v1 catalog, each with filled found/needed fields and a reason:
+  - `KRV-E349` message `?. needs a nullable base, found {found}` (found: base type; needed: `T | Null` for a non-nullable base `T` such as `Int` giving `Int | Null`, and `` `T | Null` (where `T` is a value type) `` for a plain `Null` base; reason: safe access needs a nullable base with an underlying value type).
+  - `KRV-E350` message `?? needs a nullable left, found {found}` (found: left type; needed: `T | Null` or `Null`; reason: coalescing is only for nullable values).
+  - `KRV-E351` message `?? right has type {found}, expected {needed}` (found: right type; needed: `T | Null`; reason: the right must fit `T | Null`, with no conversion).
+  - `KRV-E352` message `?: branch has type {found}, expected {needed}` (found: the failing branch type; needed: the context expected type when present, otherwise the then-branch type; reason: the branches need one type, with no conversion).
+  Keep `KRV-E001` for other invalid characters, but never for `?`; `KRV-E305`/`KRV-E306` cover conditions; `KRV-E324` still covers plain access to nullable values; `KRV-E319` is unchanged. No new fix classes, no `??=`, no optional calls, and no null-safe `Json` variant access. Formatting twice gives the same text.
+
+### Combined reference, catalog, and scope changes
+
+- **Reference text:** the set's reference is the locked draft in [v1-reference-draft.md](v1-reference-draft.md). It measures 6,790 characters and 1,042 words, estimated 1,998 tokens by the CI gate `ceil(chars / 3.4)`; the gate allows up to 6,800 characters, 2,000 estimated tokens, and 1,500 words. It stays inside with 10 characters and 2 estimated tokens to spare, with the wording cuts listed in the draft and no v0 rule dropped. Phase 1 writes `kriv/spec/v1/reference.md` from the draft, re-measures `cl100k_base` and `o200k_base` into `kriv/spec/v1/reference-tokens.json`, regenerates the v1 `no-fix.md` and `counts.md`, and syncs `bench/reference/kriv-v1.md`. Any wording change must keep the gate and be recorded in this plan before implementation.
+- **Keyword list:** add `while` to the v1 reference keyword line and the expected keyword list in `kriv/spec/v1/verify.mjs`. `from` stays in the keyword list; the reference gives its field/parameter/local exception, and `KRV-E107`'s rule text is updated as in feature 3.
+- **Error catalog (`kriv/spec/v1/errors.md`, generated by `node kriv/compiler/tools/gen_tables_v1.mjs`):** remove `KRV-E344` (not reused); update `KRV-E333`'s needed cell to "inside `for` or `while`" (template and reason unchanged); update `KRV-E107`'s rule text; add the four no-fix rows `KRV-E349`-`KRV-E352`. No other catalog row changes. Retired codes `KRV-E343` and `KRV-E345`-`KRV-E348` stay unused and absent. Update `kriv/spec/v1/verify.mjs` checks for the new keyword and catalog: `KRV-E344` is absent, `KRV-E349`-`KRV-E352` are present, generated v1 files match, token gate passes. No new fix class, no repair fixture, and no stdlib change (the v1 stdlib copy stays exact). The frozen v0 spec, catalog, fixtures, and tests do not change.
+- **Scope limits:** no `do ... while`, no C-style `for`, no loop `else`, no truthiness; no statement arms in value position; no `??=`, no optional calls, no assignment through safe forms, no null-safe `Json` or variant access; no top-level `from`, and no `from` in imports, variant names, or type positions; no new fix classes; no v0 edits. The set keeps explicit `Bool` conditions, explicit `T | Null`, exhaustive `match`, `needs` effects, deterministic tests, structured errors, and one formatter.
+
+## Tests
+
+New tests live in `kriv/compiler/tests/v1_core_syntax.rs` (the four single-form test files were reverted; this one module covers the whole set). Update `kriv/compiler/tests/v1.rs`: its baseline test currently asserts that v1 rejects `while` with `KRV-E344` and that the v1 reference has no `while`; it must assert the accepted set instead. Tests assert exact error sets (code, state, found, needed, message, no-fix reason, and fix patch where present), runtime evaluation order, formatter output and idempotence, and v1 task validation. The planned list is about 34 focused tests, taken from the locked test lists:
+
+- **`while` (11 tests):** true and false condition paths; non-Bool `KRV-E305` and nullable `KRV-E306` with the exact fix and error set; nested `for`/`while` with `break` and `continue`; missing and present returns (`KRV-E303`); condition evaluated once per iteration via a side effect; `needs` from condition and body, including unreachable code, and unused `KRV-E205`; mutation across iterations; formatter output and idempotence; `KRV-E344` absent; malformed `while` headers report `KRV-E007`.
+- **Bare statement `match` arms (6 tests):** `return expr`, bare `return`, `fail expr`, and `if`/`else if`/`else` arms; mixed arm forms; optional trailing comma present and absent; nested blocks; later arms and top-level declarations; exhaustiveness and return paths; `KRV-E316` for a block arm in value position and `KRV-E007` for a bare keyword arm in value position; formatter canonical output and idempotence.
+- **`from` names (7 tests):** `from` as a struct field and variant field, struct-literal and variant-literal `from:`, named pattern field `from: pat` and shorthand `from`, field access, parameter, local `let` with reassignment and shadowing, `for` loop variable, and `match` binding; imports still parse and missing-`from` import recovery is unchanged; `fn from`, `type from`, variant `from`, and import item `from` still fail; formatter idempotence and no renaming.
+- **Null forms (10 tests):** nullable field/property/index/method access and chains; base evaluated once; skipped index/arguments and skipped tail on null; null method/field result feeding the next `?.`; no-result safe method as a statement; `KRV-E349` for non-nullable and plain `Null` bases; existing member/index/argument errors on the underlying type; `needs` from skipped index/arguments, chain steps, and untaken `??`/`?:` operands; `??` left/right type table, result types, right-association, lazy right, left evaluated once, `Json.Null` vs `null`, and `KRV-E350`/`KRV-E351`; `?:` Bool and nullable conditions, only-chosen-branch evaluation, expected-type use, `T` with `T | Null`, branch mixes and `KRV-E352`, right-association and then-branch grouping; lexer tests for `?`, `?.`, `??`, no `?` `KRV-E001`, malformed `KRV-E007`, and no `??=`; formatter precedence parentheses, spacing, and idempotence; assignment through a safe form is `KRV-E326`.
+- **Example and task validation:** one test runs the example program below and checks its tests and formatter output. Route checks add `validate-dev-kriv-v1`; run heldout and heldout-v2 Kriv v1 validation too, and keep v0 and TypeScript validation passing.
+
+Checks for the implemented set: `node check.mjs v1-feature` (whitespace, Rust tests, release build, v0 spec, v1 spec, dev validation in Kriv v1 mode), then `node check.mjs` (full set) before the dev measurement. `node kriv/compiler/tools/gen_tables_v1.mjs` must leave the generated v1 files matching the v1 sources; `node kriv/spec/verify.mjs` must still pass unchanged; no v0 spec, catalog, fixture, v0 test, task, or report file may change.
+
+## Example program
+
+Planned location (added in Phase 1; not present in this draft): `kriv/examples/v1-core-syntax/app.kriv` with `kriv/examples/v1-core-syntax/route.kriv`. It is a small pure route-lookup program that uses all four forms: `while` (with `continue` and `break`), bare statement `match` arms (`return`, `fail`, `if`), `from` as a struct field, variant field, struct and variant literal field, field access, parameter, `let` local, `for` loop variable, and `match` binding (with the import clause still using `from`), and `?.`, `??`, `?:`. It needs no capabilities and is deterministic. The source below is drafted against the spec delta and is not yet compiled; Phase 1 adds it and must make it pass `kriv-v1 test` (tests run twice in normal and reverse order). If the draft needs a fix to match the rules, fix the example and record it; do not change the rules to fit the example. The example test works on temp copies so it never rewrites the repository example: it runs `kriv-v1 test` on a copy of `app.kriv` (with `route.kriv`) and `kriv-v1 fmt` on copies of both files, checks the output is the canonical block-arm form, and checks a second format changes nothing.
+
+`route.kriv`:
+
+```kriv
+type Edge = { from: String, to: String, cost: Int }
+
+type Plan = Found { from: String, to: String, steps: Int } | Missing { from: String }
+
+fn next_edge(edges: [Edge], from: String) -> Edge | Null {
+  let i = 0
+  while i < edges.len {
+    let edge = edges[i]
+    i = i + 1
+    if edge.from != from {
+      continue
+    }
+    return edge
+  }
+  return null
+}
+
+fn require_edge(edges: [Edge], from: String) -> Edge {
+  match next_edge(edges, from) {
+    null => fail "no edge from " + from,
+    e => return e,
+  }
+}
+
+fn find_plan(edges: [Edge], from: String, to: String) -> Plan {
+  let current = from
+  let steps = 0
+  while current != to {
+    let edge = next_edge(edges, current)
+    match edge {
+      null => return Plan.Missing { from: current },
+      found => if found.cost > 100 {
+        return Plan.Missing { from: current }
+      },
+    }
+    current = edge?.to ?? current
+    steps = steps + 1
+    if steps > edges.len {
+      break
+    }
+  }
+  if current == to {
+    return Plan.Found { from: from, to: to, steps: steps }
+  }
+  return Plan.Missing { from: current }
+}
+
+fn plan_text(plan: Plan) -> String {
+  return match plan {
+    Plan.Found { from, to, steps } => from + "->" + to + " in " + str.from_int(steps),
+    Plan.Missing { from } => "missing " + from,
+  }
+}
+```
+
+`app.kriv`:
+
+```kriv
+import { Edge, Plan, find_plan, next_edge, plan_text, require_edge } from "./route.kriv"
+
+fn charge(edge: Edge | Null) -> Int {
+  let cost = edge?.cost ?? 0
+  return cost > 0 ? cost : 1
+}
+
+fn edge_label(edges: [Edge], start: String) -> String {
+  let from = start
+  let edge = next_edge(edges, from)
+  let target = edge?.to ?? "none"
+  return from + "->" + target
+}
+
+fn total_cost(edges: [Edge], names: [String]) -> Int {
+  let total = 0
+  for from in names {
+    total = total + charge(next_edge(edges, from))
+  }
+  return total
+}
+
+fn main() {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }]
+  let _ = plan_text(find_plan(edges, "a", "b"))
+}
+
+test "plan found and missing" {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }, Edge { from: "b", to: "c", cost: 7 }]
+  expect find_plan(edges, "a", "c") == Plan.Found { from: "a", to: "c", steps: 2 }
+  expect find_plan(edges, "a", "a") == Plan.Found { from: "a", to: "a", steps: 0 }
+  expect find_plan(edges, "a", "z") == Plan.Missing { from: "c" }
+  expect find_plan([Edge { from: "a", to: "b", cost: 101 }], "a", "b") == Plan.Missing { from: "a" }
+}
+
+test "labels, text, and totals" {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }, Edge { from: "b", to: "c", cost: 0 }]
+  expect plan_text(find_plan(edges, "a", "c")) == "a->c in 2"
+  expect plan_text(Plan.Missing { from: "q" }) == "missing q"
+  expect edge_label(edges, "a") == "a->b"
+  expect edge_label(edges, "z") == "z->none"
+  expect total_cost(edges, ["a", "b", "z"]) == 7
+}
+
+test "missing edge fails" {
+  let edges = [Edge { from: "a", to: "b", cost: 5 }]
+  expect_fail require_edge(edges, "z"), "no edge from z"
+}
+```
+
+## Cost checks (growth gate)
+
+1. **Exact spec delta:** written above and locked in the v1 scope pages before code; the implementation follows it without rule changes.
+2. **Tests pass:** the planned test list, the example test, and the route checks above pass (`node check.mjs v1-feature`, full `node check.mjs`, v1 task validation for all three suites).
+3. **Example program:** the example above is added at the planned paths and its tests pass; the example test in `v1_core_syntax.rs` keeps it covered by the route check.
+4. **Cost fits:**
+   - **Reference tokens (measured draft):** the set's reference text measures 6,790 characters, 1,042 words, and 1,998 estimated tokens, inside the gate (max 6,800 characters, 1,500 words, 2,000 estimated tokens). Current v1 reference size and gate headroom are in [kriv/spec/v1/counts.md](../../kriv/spec/v1/counts.md); the set adds 838 characters and 247 estimated tokens over the current v1 reference. Check: `node kriv/spec/v1/verify.mjs` token gate; re-measure `cl100k_base` and `o200k_base` into `kriv/spec/v1/reference-tokens.json` and regenerate the v1 counts. If a wording change overflows the gate, trim wording without dropping a rule; if the rules cannot fit, the set fails this gate. Measured tokenizer counts replace the estimate when Phase 1 records them.
+   - **Compiler code (named, estimated size):** `kriv/compiler/src/lexer.rs` (`while`, `?`, `?.`, `??` tokens; no `KRV-E001` for `?`); `ast.rs` (`while` statement, safe/coalesce/conditional expressions, bare statement arms stored as block arms); `parser.rs` (`while`; statement `match` arm forms; `from` in field/parameter/local/binding/struct-literal positions; `?:`/`??` precedence and safe postfix forms; no `??=`); `checker/cond.rs` (`while` and `?:` conditions, match arm checks); `checker/stmts.rs` (`while`, `break`/`continue`, return paths, `needs`); `checker/exprs.rs` and `checker/types.rs` (safe access, `??`, `?:` typing, `KRV-E349`-`KRV-E352`); `checker/decls.rs` (`from` names, `KRV-E107` rule); `formatter.rs` (`while cond {`, bare statement arms as blocks, operator spacing and parentheses, no-space `?.`/`?.[i]`); `codegen.rs` (loop output, once-only base/left/condition and skipped tail/index/args); plus `kriv/spec/v1/errors.md`, `reference.md`, `reference-tokens.json`, `verify.mjs`, generated v1 `no-fix.md`/`counts.md`/`catalog_v1.rs`, `bench/reference/kriv-v1.md`, the new tests, and the example. Planning estimate: 1,100-1,600 lines changed in compiler code (from [language-target.md](language-target.md#cost-estimates)); Phase 1 records the measured changed-line count and test count and replaces this estimate.
+   - **New error rows:** four no-fix rows `KRV-E349`-`KRV-E352`, plus the row changes in `KRV-E107`, `KRV-E333`, and the removal of `KRV-E344`. No new fix class, no repair fixture, and no stdlib line. `gen_tables_v1.mjs` writes the generated v1 files; `kriv/spec/v1/verify.mjs` passes.
+5. **Design review:** before the dev measurement, a reviewer reads the delta, implementation, tests, example, and cost numbers and confirms the set keeps the Kriv strengths (explicit Bool conditions, explicit `T | Null`, exhaustive `match`, `needs`, deterministic tests, structured errors, one formatter) and adds no form without a job. Record the confirmation in this plan and the progress log; fix any gap before the run.
+6. **No clear regression (dev measurement):**
+   - **Run plan:** fixed setting only: hosted `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, concurrency 4, fresh chat per task, 4 fix rounds, `fix` patches offered; same 25 dev tasks, no task or note edits; Kriv v1 mode (`--kriv-v1`, `bench/reference/kriv-v1.md`, the `kriv-v1` binary) with the full set active. Three repeat runs, like the baseline: reports `g1-core-syntax-repeat1-kriv-hy4-flash-nothinking` through `g1-core-syntax-repeat3-kriv-hy4-flash-nothinking`; work dirs `bench/runs/<report-name>`; run IDs `kriv-dev-g1-core-syntax-repeat<N>-hy4-flash-nothinking`; results folder `bench/results/g1/` (add it to [bench/results/README.md](../../bench/results/README.md#folder-layout) when the reports land). Raw runs stay in `bench/runs/`; full reports go to the `bench-runs` release through `run`. Task notes stay as written: the dev notes for `json-patch-apply` and `shortest-path` still call `from` reserved; record that caveat with the reports. The locked held-out v2 `unified-diff-apply` `while` caveat stays on record; the suite is not edited.
+   - **Baseline:** the M6 Phase 0 Kriv repeats in [dev-results.md](dev-results.md#m6-phase-0-repeat-baseline-2026-12-23): mean final pass 90.7% (range 88.0-92.0%), mean one-try 61.3%. The stable-pass set is the 21 dev tasks that passed all three Phase 0 repeats (every dev task except `json-patch-apply`, `mini-interpreter`, `sql-select`, and `eval-expr`).
+   - **Pass bar:** mean final pass over the three runs is at or above the low end of the baseline range, 88.0% (22/25): in the baseline range or better. Every stable-pass task that fails in any run has a found cause and a fix recorded before the keep decision. Audit every new failure and recovered task from the report JSON. A flat one-try rate does not block a keep.
+   - **Clear regression and revert:** mean final pass below 88.0%, or any stable-pass failure without a found cause and a fix. Fix the cause and rerun with new report names, or revert the whole set. The set is all four forms: on a reject, revert every delta from the v1 files, regenerate the v1 tables, sync `bench/reference/kriv-v1.md`, rebuild, run the full checks, record the reports and reason, and set the set's status in [language-target.md](language-target.md#target-features-in-order). Do not keep a clear regression, do not split the set, and do not retry a rejected set without a new plan.
+   - **Held-out v2:** stays locked and is not run by this plan; do not tune to it or to dev task names.
+
+## Phases
+
+- **Phase 0 — scope, spec delta, tests, example, and cost (draft 2027-01-01; reviewed 2027-01-01):** this document. Docs-only; no code, spec, test, example, or run changes. The 2027-01-01 growth-gate review closed these gaps before code: `from` in variant-literal and pattern field names (`from: value`, `from: pat`) and the `KRV-E107` rule wording; `needs` collection from skipped `?.`/`??`/`?:` operands; the `KRV-E349` needed wording; the example formatter check running on temp copies; task-note caveats for the dev measurement; and the record updates for Phases 1-2 (root README example link, `kriv/spec/v1/README.md`, `bench/results/README.md`).
+- **Phase 1 — implement the set in v1 files:** write the v1 reference, catalog, and generated tables; implement the compiler changes, tests, and example; update the v1 verifier checks and `v1.rs` baseline test; link the example from root [README.md](../../README.md); update [kriv/spec/v1/README.md](../../kriv/spec/v1/README.md) and the progress records; run `node check.mjs v1-feature` and full `node check.mjs`; record measured reference tokens, changed-line count, test count, and example result in this plan and the progress log. v0 stays frozen.
+- **Phase 2 — design review, dev measurement, and decision:** run the design review, then the three pre-registered repeats at the fixed setting; record the runs in [dev-results.md](dev-results.md), the reports in `bench/results/g1/`, and the folder and report rows in [bench/results/README.md](../../bench/results/README.md); apply the growth gate and no-regression bar. On a keep, set the set to `kept` in [language-target.md](language-target.md#target-features-in-order), update the records, and archive this plan. On a reject, revert the whole set, record the reason, set the set to `rejected`, and archive this plan with the reports.
+- **Archive history:** the completed v1 plan is archived at [2027-01-01-v1-syntax-familiarity.md](../archive/plans/2027-01-01-v1-syntax-familiarity.md); its spec deltas and reference draft stay in the v1 scope pages for this set.
 
 ## Stage goal and gates
 
-This section owns the current v1 gates and keep rule. The [archived M6 plan](../archive/plans/2026-12-24-m6-translation-errors.md#stage-goal-and-gates) keeps the historical M6 copy.
-
-Goal: raise the first-draft and one-try rates by accepting the familiar TypeScript forms that cause top first-draft errors and by adapting Kriv rules where the data shows an avoidable cost. Keep the Kriv strengths: explicit Bool conditions and no truthiness, explicit `T | Null`, exhaustive `match`, `needs` effects, deterministic tests, structured errors, and one formatter. v1 accepts the forms below as language features; it does not weaken type or effect rules.
-
-Final gates (the M6 gates, kept so v1 is measured against the same bar):
-
-- **Dev:** three repeat runs at the fixed setting with mean one-try at least 76.0% (19/25) against the 61.3% v0 baseline (range 60.0–64.0%); mean final pass at least 96.0% (24/25) against the 90.7% v0 baseline (range 88.0–92.0%); no gate run below 92.0% (23/25); no stable-pass task failure. Stable-pass tasks are the 21 dev tasks that passed all three Phase 0 repeats (every dev task except `json-patch-apply`, `mini-interpreter`, `sql-select`, and `eval-expr`).
-- **Held-out v2 (12 tasks):** v1 one-try at least 11/12 and final pass at least 11/12, matching the TypeScript ceiling check. Run once per language after the dev gates pass. Held-out v2 stays locked; its task notes include v0-only wording (for example `unified-diff-apply` says Kriv has no `while` loops), so record that caveat and do not edit the suite.
-- **Keep rule for each v1 feature (carried from M6, 2026-12-24; see the [archived M6 bars](../archive/plans/2026-12-24-m6-translation-errors.md#stage-goal-and-gates)):** test one feature at a time and pre-register its target class, minimum one-try lift L in tasks per run (integer at least 1; do not change it after a run), and run plan: **sequential** (run 1 and run 2, with a third tie-breaker run if they split) or **three-run pooled** from the start. For a lift L, the single-run one-try bar is rounded up from the baseline single-run mean plus L (17/25 for L = 1 on the 15.33/25 v0 baseline). A single run passes only with its target-class cost below the baseline mean, one-try at least that bar, final pass at least 23/25 (92.0%), and no stable-pass task failure. Sequential plans keep if both runs pass, reject if neither passes, and use the third run only on a split. Pooled three-run bars (75 task-runs) are: mean target-class cost below the baseline mean; pooled one-try at least the baseline pooled count plus 3L (49/75 for L = 1 on the 46/75 v0 baseline); pooled final pass not below the baseline pooled count (68/75 = 90.7%); and no stable-pass task fails in two or more runs. Do not add, drop, or swap runs after seeing results. The first feature uses the v0 Phase 0 repeat baseline; after each kept feature, record a new three-repeat v1 baseline with new report names and use it for the next feature, recomputing the bars by the same rule before run 1. The stable-pass set stays these 21 v0 tasks for every v1 experiment; do not redefine it from a new baseline. Reject and revert any feature that fails the keep rule; do not retry it without a new plan. Phase 0 locks L = 1 and a sequential run plan for all four experiments in [Locked experiments](v1-experiments.md).
-- **Run protocol:** fixed setting only: hosted `hy4-flash`, `KRIV_BENCH_REASONING_EFFORT=none`, concurrency 4, fresh chat per task, 4 fix rounds, `fix` patches offered. Each run gets a new report name, work directory, and run ID. Use new folders under `bench/results/v1/` for v1 reports; raw runs stay in `bench/runs/`. Do not run held-out v2 to choose or tune a feature.
-
-## Phase 1 — Familiar syntax with the largest first-draft cost (complete; locked in Phase 0)
-
-Goal: accept the forms that most often stop first drafts, one experiment at a time. Start with `while` only; implement the v1 files and harness mode needed for it, then run its pre-registered experiment.
-
-### 1. `while` loops (first experiment; rejected 2026-12-25)
-
-- **Outcome (2026-12-25):** rejected under the keep rule and reverted from the v1 files. Run 1 and run 2 both removed `KRV-E344` (cost 0 against 4.10) but failed the keep rule: run 1 missed one-try (16/25) and final pass (21/25) and failed two stable-pass tasks, and run 2 failed stable-pass task `http-create-order`. The v0 Phase 0 baseline stays current. Details: [dev-results.md](dev-results.md#v1-phase-1-while-experiment-rejected-2026-12-25).
-- **Problem:** `KRV-E344` is the top primary first-draft class: 18 of the 47 first drafts that missed in the Phase 0 repeats (in 7–8 tasks per repeat), and 47 of the 134 misses across the nine reports. The kept diagnostic gives clear recovery and clears after one edit, but it still forces an edit on every task that starts with `while`.
-- **v1 change:** accept `while <condition> { ... }` beside `for`. The condition must be Bool; `break` and `continue` apply as in `for`; return paths and `needs` propagation follow the same rules as `for`. Remove `KRV-E344` from the v1 catalog; a non-Bool condition uses the normal v1 condition error. Grammar, types, evaluation, formatter, errors, and tests are locked in [spec delta 1](v1-scope.md#v1-spec-delta); formatter output is `while cond {`.
-- **Scope limits:** no `do ... while`, no C-style `for`, no truthiness. v0 keeps `KRV-E344` and v0 behavior unchanged.
-- **Tests:** [the locked list in spec delta 1](v1-scope.md#1-while-loops).
-- **Experiment:** pre-registered as Experiment 1 in [Locked experiments](v1-experiments.md) (target `KRV-E344`, L = 1, sequential plan). Keep only on a keep-rule pass.
-
-## Later features and phases
-
-- **Features 2-4** are locked in [v1-later-features.md](v1-later-features.md#later-features-planned-locked-in-phase-0) and in [v1-experiments.md](v1-experiments.md): bare statement `match` arms, `from` as a field, parameter, or local name, and `?.`, `??`, `?:`. Run them in order, each as its own pre-registered experiment.
-- **Phase 1 experiments 2-3 outcome (2026-12-25):** bare statement `match` arms and `from` names were both rejected under the keep rule and reverted from the v1 files. Both `match` arm runs met one-try and the target bars but missed final pass and each failed a stable-pass task. Both `from` runs missed one-try, final pass, and the `KRV-E007` cost bar and each failed stable-pass tasks. Details: [dev-results.md](dev-results.md#v1-phase-1-bare-statement-match-arms-experiment-rejected-2026-12-25) and [dev-results.md](dev-results.md#v1-phase-1-from-name-experiment-rejected-2026-12-25). The v0 Phase 0 baseline stays current.
-- **Phase 2 Experiment 4 outcome (2026-12-25):** `?.`, `??`, and `?:` were rejected under the keep rule and reverted from the v1 files. Both runs met the target `KRV-E324` bar but missed one-try and final pass, failed stable-pass tasks, and added a large `KRV-E350` cost (`??` on non-nullable lefts); `?.` and `?:` barely appear in final solutions. Details: [dev-results.md](dev-results.md#v1-phase-2-null-forms-experiment-rejected-2026-12-25). All four locked experiments are complete with no kept feature.
-- **Phase 3 outcome (2026-12-25):** the adaptation audit is complete; see [Phase 3 — Adaptation audit and closures decision](#phase-3-adaptation-audit-and-closures-decision-complete-2026-12-25). Numbers: [dev-results.md](dev-results.md#v1-phase-3-adaptation-audit-2026-12-25).
-- **Phase 4 outcome (2026-12-25):** confirm v1 and close is complete; v1 closes with no accepted feature and no freeze. The scaffold confirmation passed (v1 reference, catalog, stdlib, generated tables, and counts match v0 rules with no accepted feature; token gate passes) and the final dev gate failed all bars: mean one-try 61.3% (bar 76.0%), mean final pass 88.0% (bar 96.0%), repeats 1 and 3 below 92.0%, and stable-pass failures in every repeat. Held-out v2 was not run and stays locked. No feature is kept, so there is nothing to drop or revert; v0 stays frozen and current. Details: [dev-results.md](dev-results.md#v1-phase-4-final-dev-gate-failed-2026-12-25).
-
-## Phase 3 — Adaptation audit and closures decision (complete 2026-12-25)
-
-Goal: after Phases 1-2, use the v1 dev results to decide what remains. Source: the eight v1 dev reports (200 task-runs; each feature delta active only in its own runs; all deltas rejected and reverted, so current v1 rules equal v0). Numbers and method: [dev-results.md](dev-results.md#v1-phase-3-adaptation-audit-2026-12-25).
-
-- **No closures in v1.** All 25 first-check task-runs with a `=>` token are match-arm or pattern cascades (16 statement `match` arms, 6 match-arm assignments, 3 named-variant patterns), and all 66 failed checks with a `=>` token across all rounds (140 messages) trace to match-arm or pattern syntax; no genuine arrow function appears in any draft or passing solution. The M6 `KRV-E346` diagnostic agrees. Do not add arrow functions, function values, or partial closure syntax.
-- **`as` stays out.** `found as` is 85 messages in 32 failed checks across all rounds; 11 first-check task-runs in 3 tasks (29 occurrences), inside `KRV-E007`, and not a top class cost. Keep `match` and narrowing.
-- **No library change.** `KRV-E332` `sort` on `[[Int]]` is 6 task-runs in one task (`merge-intervals`) at cost 1.0, cleared in 1–2 rounds, final pass 8/8; a comparator sort needs closures (out) and a one-task helper is banned. No comparator sort or special list helper.
-- **No new forms or aliases.** C-style `for`, destructuring, `switch`, `const`, `&&`, `||`, `++`, `===`/`!==`, and template strings measure 0 first-draft task-runs; `!` is 1 task-run, and `+=`/`-=` (`expected expression, found =` in `diff-lines`) is 2. `?` belongs to rejected Experiment 4. Add a form only with a named target class and a pre-registered experiment.
-- **Type rules stay explicit.** `KRV-E303` mean 3.35 (Phase 0 4.2), `KRV-E313` 1.72 (2.4), `KRV-E324` 2.40 (4.3), and `KRV-E319` 2.62 (2.8) keep the rules already in the v1 reference; no implicit returns, default arms, weak null checks, truthiness, or extra prose. `KRV-T001` 4.19 (2.7) does not dominate and is recorded as the next separate problem if syntax costs fall.
-- **Task adaptation findings recorded; no task change.** Interface and `Clock` translations cause no measured first-draft errors; `json-patch-apply` and `shortest-path` have no `from` errors; `chess-move-validator` writes `from` as a name in the 6 runs without the rejected `from` feature (55 first-check occurrences); `merge-intervals` owns `KRV-E332`; held-out v2 stays locked with its note caveat for Phase 4. Do not edit tasks, notes, or tests.
-
-## Phase 4 — Confirm v1 and close (complete 2026-12-25)
-
-Goal: confirm the v1 files with no accepted feature and run the final v1 dev gate; run held-out v2 only if the dev gates pass. Source: [v1-later-phases.md](v1-later-phases.md#phase-4-confirm-v1-and-close-planned) and the gates in [Stage goal and gates](#stage-goal-and-gates). Numbers and method: [dev-results.md](dev-results.md#v1-phase-4-final-dev-gate-failed-2026-12-25).
-
-- **Scaffold confirmed.** With all four experiments rejected and reverted, the v1 reference, catalog, stdlib copy, generated tables, and counts match the v0 rules with no accepted feature: `gen_tables_v1.mjs` writes no changes; `kriv/spec/v1/verify.mjs` passes 21/21, including the token gate and the `kriv-v1 spec` check; the v1 catalog has the same codes as v0 (the only row wording difference is `KRV-E344`'s reason, which says Kriv, not v0); no accepted feature (`while` keyword, `from` name exception, bare statement `match` arm, or `?.`/`??`/`?:` form) is added to the v1 reference, catalog, or `kriv-v1` binary; `KRV-E344` remains the v0 no-fix `while` diagnostic. `node check.mjs` passed all 16 checks, including both spec verifiers, the Rust tests, the release build, and all nine task validations.
-- **Final dev gate failed.** Three repeats at the fixed setting in Kriv v1 mode (`v1-final-repeat1` through `v1-final-repeat3` in `bench/results/v1/phase4/`): one-try 64.0%, 56.0%, 64.0% (mean 61.3%, bar 76.0%); final pass 84.0%, 92.0%, 88.0% (mean 88.0%, bar 96.0%); repeats 1 and 3 are below the 92.0% single-run floor; every repeat fails stable-pass tasks (`http-get-user`, `ledger-engine`, `read-config` in repeat 1; `http-create-order` in repeat 2; `next-birthday`, `read-config` in repeat 3). One-try matches the v0 Phase 0 baseline (61.3%), but final pass 88.0% is slightly below the baseline mean 90.7%, repeat 1 (84.0%) is below the baseline range, and every repeat fails stable-pass tasks that passed in all three Phase 0 repeats; the result is far below TypeScript (90.7% / 97.3%), as expected because v1 rules equal v0 rules with no accepted feature.
-- **Held-out v2 not run.** The dev gates failed on every bar, so held-out v2 was not run and stays locked. The recorded note caveat (`unified-diff-apply` says Kriv has no `while` loops) remains accurate for the current v0 rules; the suite was not edited.
-- **Decision.** v1 closes with no accepted feature and no freeze. There is no kept feature to drop or revert; the v1 plan is complete and kept active pending a new plan; v0 stays frozen and current; do not retry the rejected features without a new plan. Any further language work starts a new plan.
+This section owns the active stage's bars. For this growth plan: accept set 1 only when the growth gate in [language-target.md](language-target.md#growth-gate) passes in full (exact spec delta, tests, example program, cost fits, design review, no clear regression as defined above). The standing performance keep rule and its bars stay as recorded in the archived v1 plan ([Stage goal and gates](../archive/plans/2027-01-01-v1-syntax-familiarity.md#stage-goal-and-gates)); this plan schedules no performance experiments. The growth gate and the numeric run bar for this set are above; a flat one-try rate does not block a growth keep.
 
 ## Scope limits
 
-- v0 stays frozen: do not edit v0 spec, reference, catalog, fixtures, v0 task files, tests, or kept reports to fit the benchmark. v1 changes live in v1 files (`kriv/spec/v1/`, the separate v1 binary, `bench/reference/kriv-v1.md`, `bench/results/v1/`).
-- No new safe fixes, v0 diagnostics, or reference guidance in this plan. M6 rejected work stays rejected and reverted.
-- Do not weaken explicit bool conditions, explicit `T | Null`, exhaustive `match`, `needs`, deterministic tests, or structured errors.
-- Do not tune to dev task names or held-out v2. The held-out v2 set stays locked; it was not run because the Phase 4 dev gates failed.
-- Fixed setting only; no second model or thinking setting. Raw runs stay out of git; keep secrets out of files.
-- Current counts live in [kriv/spec/counts.md](../../kriv/spec/counts.md); the v1 ledger is at [kriv/spec/v1/counts.md](../../kriv/spec/v1/counts.md). Link there instead of copying spec counts.
+- v0 stays frozen: do not edit v0 spec, reference, catalog, fixtures, v0 tests, task files, `bench/reference/kriv.md`, or kept reports.
+- The set lands only in the v1 files named in [v1-scope.md](v1-scope.md#v1-file-layout-locked); no new version scaffold is added. The v1 files currently match v0 rules (no feature kept).
+- Do not split the set, add forms outside the delta, add alias layers, or add diagnostics/docs as a substitute. Do not retry rejected M6 work or rejected v0 fixes.
+- Do not edit dev tasks, task notes, or locked held-out v2. Held-out v2 is not run by this plan.
+- Fixed setting only; keep secrets out of files and raw runs out of git; link current counts to the ledgers instead of copying them.
 
 ## Next work block
 
-1. **M6 is closed.** Phase 3 decided under the fallback: dev missed the gates, the Phase 1 diagnostics and Phase 2 guide were rejected and reverted, and no change was kept. The M6 plan is archived in [2026-12-24-m6-translation-errors.md](../archive/plans/2026-12-24-m6-translation-errors.md). Held-out v2 was not run and stays locked.
-2. **v1 Phase 0 is locked (2026-12-24), and the v1 scaffold exists.** The evidence is recomputed, the spec delta and separate v1 file layout are decided, the reference draft passed the token gate (estimated 1,998, 2 under the gate), the v1 benchmark layout is locked (v1 reference only; task notes recorded), and all four experiments are pre-registered in [Locked experiments](v1-experiments.md). The v1 spec tree, generator, verifier, `kriv-v1` binary, tests, and harness `--kriv-v1` mode are built. All four experiments are complete and rejected, and their deltas are reverted, so the v1 reference, catalog, and `kriv-v1` binary currently match v0 rules; the v0 Phase 0 baseline stays current.
-3. **v1 Phase 4 is complete (2026-12-25): v1 closes with no accepted feature and no freeze.** The scaffold confirmation passed and the final dev gate failed all bars; held-out v2 was not run and stays locked ([dev-results.md](dev-results.md#v1-phase-4-final-dev-gate-failed-2026-12-25)). No feature is kept, so there is nothing to drop or revert; v0 stays frozen and current. Do not retry the rejected features without a new plan; do not add a form without a named target class and a pre-registered experiment.
-4. **Keep the boundary.** Do not reopen M6 micro-fixes or change frozen v0. Any new language feature needs a new plan, its own pre-registered experiment, and a keep-rule decision. Held-out v2 stays locked; it was not run and is not used to choose or tune a feature.
+1. **Start Phase 1.** The Phase 0 draft is reviewed against the growth gate (2027-01-01); implement the set, tests, and example in the v1 files and run the checks.
+2. **v1 stays closed with no accepted feature** until this growth set passes the growth gate; the v0 Phase 0 baseline stays current and v0 stays frozen.
+3. **Held-out v2 stays locked and is not run.** Do not tune to it.

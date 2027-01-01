@@ -2,6 +2,22 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2027-01-01 — Review the G1 core syntax set growth draft
+
+- **Goal:** review the G1 core syntax set growth draft in [patch-plan.md](patch-plan.md) against the growth gate before any code starts, and fix gaps and contradictions.
+- **Done:** closed six gaps in the draft: `from` in variant-literal and pattern field names (`from: value`, `from: pat`) with matching `KRV-E107` rule wording; `needs` collection from skipped `?.`/`??`/`?:` operands; aligned `KRV-E349` needed wording; the example formatter check now runs on temp copies and Phases 1-2 name the root `README.md`, `kriv/spec/v1/README.md`, and `bench/results/README.md` updates; recorded task-note caveats for the dev measurement; marked the draft reviewed with Phase 1 as the next block. No code, spec, test, example, task, or report file changed.
+- **Checks:** `node check.mjs docs` passed (2/2; `node kriv/spec/verify.mjs` 29/29); `git diff --check` clean; `git status --short` shows only docs changes.
+- **Decision:** docs-only review and draft fixes. v0 stays frozen; v1 stays closed with no accepted feature; held-out v2 stays locked.
+- **Next:** Phase 1 — implement the set in the v1 files from the reviewed draft.
+
+## 2027-01-01 — Draft the first growth plan for the core syntax set
+
+- **Goal:** draft the first growth plan for growth set 1 from [language-target.md](language-target.md#target-features-in-order) (core syntax set: `while`, bare statement `match` arms, `from` names, `?.`/`??`/`?:`), with the spec delta, tests, example program, and cost checks the growth gate needs.
+- **Done:** archived the completed v1 plan at [2027-01-01-v1-syntax-familiarity.md](../archive/plans/2027-01-01-v1-syntax-familiarity.md) with its index row, and rewrote [patch-plan.md](patch-plan.md) as the active G1 core syntax set growth draft: set forms, the combined spec delta (four locked v1 deltas plus reference, keyword, catalog, and scope changes), the planned test list, a drafted example program (`kriv/examples/v1-core-syntax/app.kriv` and `route.kriv`, not yet added), the cost checks (reference gate, named compiler code and error rows, design review), the no-regression bar, phases, and scope limits. Updated [language-target.md](language-target.md#target-features-in-order) (set 1: in plan), [README.md](README.md), [context.md](context.md), [benchmark-protocol.md](benchmark-protocol.md), [v1-scope.md](v1-scope.md), [v1-experiments.md](v1-experiments.md), [GLOSSARY.md](../../GLOSSARY.md), root [README.md](../../README.md), [kriv/spec/v1/README.md](../../kriv/spec/v1/README.md), and [docs/archive/plans/README.md](../archive/plans/README.md). No compiler, spec, test, example, task, or report file changed; no dev run.
+- **Checks:** `node check.mjs docs` passed (whitespace; `node kriv/spec/verify.mjs`); `node kriv/spec/v1/verify.mjs` passed; `git diff --check` clean; `git status --short` shows only docs changes.
+- **Decision:** docs-only draft. The v1 plan is archived; v1 stays closed with no accepted feature; v0 stays frozen and current; held-out v2 stays locked. The set is in plan, not implemented; the example program is drafted in the plan and not yet compiled.
+- **Next:** review the G1 draft, then implement the set in the v1 files (Phase 1), run the design review and the three pre-registered dev repeats (Phase 2), and keep or revert the whole set by the growth gate.
+
 ## 2026-12-27 — Add reason and cost to the language target
 
 - **Goal:** draft the language target with the features Kriv needs in order, the reason each set matters, and its cost in reference tokens and compiler code.

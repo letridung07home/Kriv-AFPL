@@ -37,7 +37,8 @@ Checklist: [workflow.md](../../development/workflow.md#e-archive-an-old-plan).
 
 | Archived | Plan | Outcome | Current replacement | File |
 | --- | --- | --- | --- | --- |
-| 2026-12-24 | M6 — measure reliably, then cut translation errors | done | [Active plan: v1 — syntax familiarity and adaptation](../../progress/patch-plan.md) | [2026-12-24-m6-translation-errors.md](2026-12-24-m6-translation-errors.md) |
+| 2027-01-01 | v1 — syntax familiarity and adaptation | done | [Active plan: G1 — core syntax set (growth)](../../progress/patch-plan.md) | [2027-01-01-v1-syntax-familiarity.md](2027-01-01-v1-syntax-familiarity.md) |
+| 2026-12-24 | M6 — measure reliably, then cut translation errors | done | [v1 — syntax familiarity and adaptation](2027-01-01-v1-syntax-familiarity.md) | [2026-12-24-m6-translation-errors.md](2026-12-24-m6-translation-errors.md) |
 | 2026-12-23 | Error detail for no-fix compile errors | rejected | None | [2026-12-23-error-detail.md](2026-12-23-error-detail.md) |
 | 2026-12-23 | E319 Json/null fix (`KRV-E345`) | rejected | None | [2026-12-23-e319-json-null.md](2026-12-23-e319-json-null.md) |
 | 2026-12-22 | while diagnostic (`KRV-E344`) | done | None | [2026-12-22-while-diagnostic.md](2026-12-22-while-diagnostic.md) |
