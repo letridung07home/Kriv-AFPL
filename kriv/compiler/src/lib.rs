@@ -10,6 +10,7 @@ pub mod lexer;
 pub mod loader;
 pub mod parser;
 pub mod stdlib;
+pub mod stdlib_v1;
 pub mod fixer;
 pub mod formatter;
 pub mod codegen;

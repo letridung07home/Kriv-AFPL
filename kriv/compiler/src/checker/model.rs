@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::ast::{Error, Span, Type};
 
@@ -7,6 +7,25 @@ pub const HTTP_REQUEST_ID: i32 = 2;
 pub const HTTP_RESPONSE_ID: i32 = 3;
 pub const FIRST_USER_TYPE_ID: i32 = 4;
 pub const CAPS: [&str; 6] = ["console", "fs", "http", "net", "random", "time"];
+
+pub fn cap_rank(c: &str) -> usize {
+    CAPS.iter().position(|x| *x == c).unwrap_or(99)
+}
+
+/// The declared capabilities of a function: known capabilities, unique, in
+/// canonical order. Used for named function values and lambda inference.
+pub fn declared_caps(needs: &Option<NeedsInfo>) -> Vec<String> {
+    let mut caps: Vec<String> = Vec::new();
+    if let Some(n) = needs {
+        for (c, _) in &n.caps {
+            if CAPS.contains(&c.as_str()) && !caps.contains(c) {
+                caps.push(c.clone());
+            }
+        }
+    }
+    caps.sort_by(|a, b| cap_rank(a).cmp(&cap_rank(b)));
+    caps
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TypeKind {
@@ -109,6 +128,12 @@ pub struct CheckOutput {
     pub type_defs: Vec<TypeDef>,
     pub fn_sigs: Vec<FnSig>,
     pub infos: Vec<ModuleInfo>,
+    /// For each lambda expression id: the captured binding ids (free local
+    /// bindings), in stable order. Codegen builds the closure env from this.
+    pub lambda_captures: HashMap<u32, Vec<u32>>,
+    /// Bindings captured by at least one lambda. The declaring function boxes
+    /// these in shared heap cells.
+    pub captured_bindings: HashSet<u32>,
 }
 
 impl TopItem {

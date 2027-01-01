@@ -6,7 +6,6 @@
 import path from "node:path";
 import {
   CHARS_PER_TOKEN,
-  TOKEN_BUDGET,
   buildLedger,
   formatInt,
   loadSpecSources,
@@ -14,7 +13,12 @@ import {
   splitTableRow,
 } from "../spec_sources.mjs";
 
-export { CHARS_PER_TOKEN, TOKEN_BUDGET, readText, splitTableRow };
+// The v1-only reference budget. The frozen v0 gate stays at 2,000 tokens; the
+// G2 functions and closures set raised the v1 budget to 2,250 tokens (7,650
+// characters by the CI estimate) and kept the 1,500-word limit.
+export const V1_TOKEN_BUDGET = 2250;
+
+export { CHARS_PER_TOKEN, readText, splitTableRow };
 
 const V1_DIR = import.meta.dirname;
 export const KRIV_DIR = path.resolve(V1_DIR, "..", "..");
@@ -132,10 +136,19 @@ export function renderCatalogV1(sources) {
   return out;
 }
 
+export function renderStdlibV1(sources) {
+  let out = '// Generated from kriv/spec/v1/stdlib.md. One line per Kriv v1 stdlib signature.\n\npub const STDLIB: &[(&str, &str)] = &[\n';
+  for (const { sig, rule } of sources.signatures) {
+    out += `    (${JSON.stringify(sig)}, ${JSON.stringify(rule)}),\n`;
+  }
+  out += '];\n';
+  return out;
+}
+
 export function displayV1Ledger(sources) {
   return buildLedger(sources).map(([label, value]) =>
     label === "CI token gate"
-      ? [label, value.replace(/ ≤ [\d,]+ budget$/, ` (budget ${formatInt(TOKEN_BUDGET)})`)]
+      ? [label, value.replace(/ ≤ [\d,]+ budget$/, ` (budget ${formatInt(V1_TOKEN_BUDGET)})`)]
       : [label, value],
   );
 }

@@ -1,0 +1,45 @@
+import { Task, Transform, apply_twice, double, make_adder, make_counter, maybe_scale, run_show, run_transform, score_texts, show, sorted_rows, sorted_tasks, tasks_up_to } from "./ops.kriv"
+
+fn main() {
+  let t = Transform { name: "double", apply: double }
+  let _ = run_transform(t, apply_twice(make_adder(3), 4))
+}
+
+test "function values and closures" {
+  let scale = make_adder(3)
+  expect scale(4) == 7
+  expect apply_twice(scale, 1) == 7
+  let t = Transform { name: "double", apply: double }
+  expect run_transform(t, 5) == 10
+  let maybe: (fn(Int) -> Int) | Null = scale
+  expect maybe_scale(maybe, 2, 0) == 5
+  expect maybe_scale(null, 2, 9) == 9
+  let counter = make_counter()
+  expect counter.next() == 1
+  expect counter.next() == 2
+  counter.reset()
+  expect counter.next() == 1
+  let a = make_adder(1)
+  let b = make_adder(10)
+  expect a(1) + b(1) == 13
+}
+
+test "types, helpers, and sorting" {
+  expect score_texts([1, 4]) == ["n=1", "n=4"]
+  let rows = [[3, 1], [2], [1, 1]]
+  expect sorted_rows(rows) == [[2], [1, 1], [3, 1]]
+  let tasks = [Task { name: "b", priority: 2 }, Task { name: "a", priority: 1 }, Task { name: "c", priority: 2 }]
+  let sorted = sorted_tasks(tasks)
+  expect sorted == [Task { name: "a", priority: 1 }, Task { name: "b", priority: 2 }, Task { name: "c", priority: 2 }]
+  expect tasks_up_to(sorted, 1) == [Task { name: "a", priority: 1 }]
+}
+
+test "needs and lambdas" {
+  let base = 5
+  let add = fn(x: Int) -> Int {
+    return x + base
+  }
+  expect add(2) == 7
+  run_show(show, 4)
+  expect fake.output() == ["4"]
+}

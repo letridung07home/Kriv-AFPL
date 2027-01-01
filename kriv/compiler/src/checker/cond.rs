@@ -242,6 +242,7 @@ impl<'a> Checker<'a> {
             bindings.push((name.to_string(), span.clone()));
         }
         let b = self.fresh_binding();
+        self.note_local(b);
         *out = b;
         if let Some(scope) = self.scopes.last_mut() {
             scope.push(Local { name: name.to_string(), binding: b, ty });

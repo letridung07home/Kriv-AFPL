@@ -32,6 +32,15 @@ impl<'a> TypeResolver<'a> {
                 Type::Map(Box::new(self.resolve(&args[0])))
             }
             TypeExprKind::Nullable(inner) => Type::Nullable(Box::new(self.resolve(inner))),
+            TypeExprKind::Fn { params, ret, needs } => {
+                let ps: Vec<Type> = params.iter().map(|p| self.resolve(p)).collect();
+                let r = ret.as_ref().map(|t| Box::new(self.resolve(t)));
+                let caps = match needs {
+                    Some(clause) => super::needs::validate_needs_clause(self.sources, clause, self.errors),
+                    None => Vec::new(),
+                };
+                Type::Fn(FnType { params: ps, ret: r, needs: caps })
+            }
             TypeExprKind::Union(_) => {
                 let found = self.sources.slice(&te.span);
                 self.errors.push(make_error(
@@ -191,8 +200,48 @@ pub fn fits(found: &Type, expected: &Type) -> bool {
         (Type::Null, Type::Nullable(_)) => true,
         (Type::Nullable(a), Type::Nullable(b)) => fits(a, b),
         (_, Type::Nullable(b)) => fits(found, b),
+        (Type::Fn(a), Type::Fn(b)) => {
+            a.params == b.params
+                && a.ret == b.ret
+                && a.needs.iter().all(|cap| b.needs.contains(cap))
+        }
         _ => false,
     }
+}
+
+/// True when the type is or contains a function type (through lists, maps,
+/// nullable, struct fields, or union payloads).
+pub fn contains_fn(t: &Type, type_defs: &[TypeDef]) -> bool {
+    fn walk(t: &Type, defs: &[TypeDef], seen: &mut Vec<i32>) -> bool {
+        match t {
+            Type::Fn(_) => true,
+            Type::Nullable(inner) | Type::List(inner) | Type::Map(inner) => walk(inner, defs, seen),
+            Type::Struct(id) | Type::Union(id) => {
+                if seen.contains(id) {
+                    return false;
+                }
+                seen.push(*id);
+                if let Some(def) = defs.get(*id as usize) {
+                    for (_, ft) in &def.fields {
+                        if walk(ft, defs, seen) {
+                            return true;
+                        }
+                    }
+                    for v in &def.variants {
+                        for (_, ft) in &v.fields {
+                            if walk(ft, defs, seen) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                false
+            }
+            Type::Json => false,
+            _ => false,
+        }
+    }
+    walk(t, type_defs, &mut Vec::new())
 }
 
 pub fn is_nullable(t: &Type) -> bool {

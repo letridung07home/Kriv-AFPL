@@ -502,6 +502,25 @@ impl<'a> Parser<'a> {
     fn parse_type_primary(&mut self) -> Option<TypeExpr> {
         let t = self.cur().clone();
         match &t.kind {
+            Tok::Kw(Kw::Fn) if crate::v1::enabled() => self.parse_fn_type(&t),
+            Tok::Punct(p) if p == "(" && crate::v1::enabled() => {
+                let start = span_start(&t);
+                self.advance();
+                let inner = self.parse_type();
+                let Some(mut inner) = inner else {
+                    return None;
+                };
+                let end = if self.at_punct(")") {
+                    let ct = self.cur().clone();
+                    self.advance();
+                    ct.end
+                } else {
+                    self.expected("`)`");
+                    self.prev_end(start + 1)
+                };
+                inner.span = Span::new(self.file, start, end);
+                Some(inner)
+            }
             Tok::Ident(name) => {
                 let name = name.clone();
                 let span = self.span_tok(&t);
@@ -544,6 +563,40 @@ impl<'a> Parser<'a> {
                 None
             }
         }
+    }
+
+    /// v1 function type: `fn(T, ...) [-> type] [needs { caps }]`.
+    fn parse_fn_type(&mut self, start: &Token) -> Option<TypeExpr> {
+        self.advance(); // fn
+        let mut params = Vec::new();
+        if self.expect_punct("(", "`(`") {
+            while !self.at_punct(")") && !self.at_eof() {
+                let Some(p) = self.parse_type() else {
+                    break;
+                };
+                params.push(p);
+                if self.eat_punct(",") {
+                    continue;
+                }
+                break;
+            }
+            self.expect_punct(")", "`)`");
+        }
+        let ret = if self.eat_punct("->") {
+            self.parse_type().map(Box::new)
+        } else {
+            None
+        };
+        let needs = if self.at_kw(Kw::Needs) {
+            Some(self.parse_needs())
+        } else {
+            None
+        };
+        let end = self.prev_end(start.end);
+        Some(TypeExpr {
+            kind: TypeExprKind::Fn { params, ret, needs },
+            span: Span::new(self.file, start.start, end),
+        })
     }
 
     // -----------------------------------------------------------------------
@@ -1418,6 +1471,15 @@ impl<'a> Parser<'a> {
                     Span::new(self.file, span.start, end),
                 )
             }
+            Tok::Kw(Kw::Fn) if crate::v1::enabled() => {
+                if self.peek_punct(1, "(") {
+                    self.parse_lambda(&t)
+                } else {
+                    self.expected("anonymous function `fn(...)`");
+                    self.advance();
+                    self.new_expr(ExprKind::Error, span)
+                }
+            }
             _ => {
                 self.expected("expression");
                 if !self.at_eof() && !self.at_punct("}") && !self.at_punct(")") && !self.at_punct("]") && !self.at_punct(",") {
@@ -1426,6 +1488,67 @@ impl<'a> Parser<'a> {
                 self.new_expr(ExprKind::Error, span)
             }
         }
+    }
+
+    /// v1 lambda: `fn(p: T, ...) [-> R] { body }`. A `needs` token after the
+    /// signature is KRV-E007; the clause is parsed and dropped for recovery.
+    fn parse_lambda(&mut self, start: &Token) -> Expr {
+        self.advance(); // fn
+        let mut params = Vec::new();
+        if self.expect_punct("(", "`(`") {
+            while !self.at_punct(")") && !self.at_eof() {
+                let Some((name, name_span)) = self.expect_name("parameter name") else {
+                    break;
+                };
+                if !self.eat_punct(":") {
+                    self.expected("`:`");
+                    while !self.at_punct(",") && !self.at_punct(")") && !self.at_punct("{") && !self.at_eof() {
+                        self.advance();
+                    }
+                    if self.eat_punct(",") {
+                        continue;
+                    }
+                    break;
+                }
+                let Some(ty) = self.parse_type() else {
+                    break;
+                };
+                params.push(LambdaParam { name, name_span, ty, binding: 0 });
+                if self.eat_punct(",") {
+                    continue;
+                }
+                break;
+            }
+            self.expect_punct(")", "`)`");
+        }
+        let ret = if self.eat_punct("->") {
+            self.parse_type()
+        } else {
+            None
+        };
+        if self.at_kw(Kw::Needs) {
+            let nt = self.cur().clone();
+            let nspan = self.span_tok(&nt);
+            self.error(nspan, "needs", "`{`");
+            let _ = self.parse_needs();
+        }
+        let body = if self.at_punct("{") {
+            self.parse_block()
+        } else {
+            self.expected("function body `{`");
+            let s = self.span_tok(&self.cur().clone());
+            Block {
+                stmts: Vec::new(),
+                span: s.clone(),
+                lbrace: Span::new(self.file, s.start, s.start),
+                rbrace: Span::new(self.file, s.end, s.end),
+            }
+        };
+        let end = self.prev_end(start.end);
+        self.new_expr(
+            ExprKind::Lambda(LambdaExpr { params, ret, body }),
+            Span::new(self.file, start.start, end),
+        )
     }
 
     fn parse_struct_lit(&mut self, name: String, name_span: Span) -> Expr {

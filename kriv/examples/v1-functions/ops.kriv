@@ -1,0 +1,86 @@
+type Transform = { name: String, apply: fn(Int) -> Int }
+
+type Counter = { next: fn() -> Int, reset: fn() }
+
+type Task = { name: String, priority: Int }
+
+fn double(x: Int) -> Int {
+  return x * 2
+}
+
+fn run_transform(t: Transform, x: Int) -> Int {
+  return t.apply(x)
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+  return f(f(x))
+}
+
+fn maybe_scale(f: (fn(Int) -> Int) | Null, x: Int, fallback: Int) -> Int {
+  if f == null {
+    return fallback
+  }
+  return f(x)
+}
+
+fn make_adder(step: Int) -> fn(Int) -> Int {
+  return fn(x: Int) -> Int {
+    return x + step
+  }
+}
+
+fn make_counter() -> Counter {
+  let n = 0
+  let next = fn() -> Int {
+    n = n + 1
+    return n
+  }
+  let reset = fn() {
+    n = 0
+  }
+  return Counter { next: next, reset: reset }
+}
+
+fn score_texts(numbers: [Int]) -> [String] {
+  return numbers.map(fn(x: Int) -> String {
+    return "n=" + str.from_int(x)
+  })
+}
+
+fn row_sum(row: [Int]) -> Int {
+  return row.fold(0, fn(acc: Int, n: Int) -> Int {
+    return acc + n
+  })
+}
+
+fn compare_rows(a: [Int], b: [Int]) -> Int {
+  return row_sum(a) - row_sum(b)
+}
+
+fn by_priority(a: Task, b: Task) -> Int {
+  return a.priority - b.priority
+}
+
+fn sorted_rows(rows: [[Int]]) -> [[Int]] {
+  rows.sort_by(compare_rows)
+  return rows
+}
+
+fn sorted_tasks(tasks: [Task]) -> [Task] {
+  tasks.sort_by(by_priority)
+  return tasks
+}
+
+fn tasks_up_to(tasks: [Task], level: Int) -> [Task] {
+  return tasks.filter(fn(t: Task) -> Bool {
+    return t.priority <= level
+  })
+}
+
+fn show(n: Int) needs { console } {
+  console.print(str.from_int(n))
+}
+
+fn run_show(f: fn(Int) needs { console }, n: Int) needs { console } {
+  f(n)
+}

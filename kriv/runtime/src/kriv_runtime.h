@@ -17,7 +17,9 @@ enum {
   K_MAP = 5,
   K_STRUCT = 6,
   K_VARIANT = 7,
-  K_TCP = 8
+  K_TCP = 8,
+  K_BOX = 9,
+  K_CLOSURE = 10
 };
 
 static inline KVal KNull(void) { KVal v; v.tag = K_NULL; v.payload = 0; return v; }
@@ -78,6 +80,10 @@ KVal kriv_list_remove(KVal l, KVal i, int32_t line);
 void kriv_list_sort_int(KVal l);
 void kriv_list_sort_str(KVal l);
 KVal kriv_list_join(KVal l, KVal sep);
+void kriv_list_sort_by(KVal l, KVal cmp, int32_t line);
+KVal kriv_list_map(KVal l, KVal f, int32_t line);
+KVal kriv_list_filter(KVal l, KVal f, int32_t line);
+KVal kriv_list_fold(KVal l, KVal init, KVal f, int32_t line);
 
 /* Maps */
 KVal kriv_map_len(KVal m);
@@ -92,6 +98,14 @@ KVal kriv_struct_get(KVal s, int32_t idx);
 void kriv_struct_set(KVal s, int32_t idx, KVal v);
 KVal kriv_variant_get(KVal v, int32_t idx);
 int32_t kriv_variant_tag(KVal v);
+
+/* Function values: capture cells and closures */
+typedef KVal (*KClosureFn)(const KVal* env, const KVal* args);
+KVal kriv_box_new(KVal v);
+KVal kriv_box_get(KVal b);
+void kriv_box_set(KVal b, KVal v);
+KVal kriv_closure_new(KClosureFn f, int64_t n, const KVal* env);
+KVal kriv_call_closure(KVal c, int64_t n, const KVal* args);
 
 /* Equality (may raise KRV-R009 on cycles) */
 KVal kriv_equal(KVal a, KVal b, int32_t line);

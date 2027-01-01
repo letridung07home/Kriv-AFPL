@@ -2,9 +2,9 @@ use std::collections::HashSet;
 
 use crate::ast::*;
 use crate::diagnostics::{make_edit, make_error, with_fix};
-use super::context::Checker;
+use super::context::{block_always_exits, Checker, LambdaCtx, Local, RetCtx};
 use super::model::*;
-use super::types::{emit_e103, fits, is_nullable, type_id_of};
+use super::types::{contains_fn, emit_e103, fits, is_nullable, type_id_of};
 pub(super) struct AddCandidate {
     span: Span,
     found: String,
@@ -272,32 +272,51 @@ impl<'a> Checker<'a> {
             ExprKind::Name(name) => {
                 if let Some((b, ty)) = self.lookup_local(name) {
                     e.res = Res::Local(b);
+                    self.record_capture(b);
                     return ty;
                 }
                 let name_c = name.clone();
                 let info = &self.infos[self.module];
                 if let Some(item) = info.top.get(&name_c).cloned() {
-                    if matches!(item, TopItem::Type(_)) {
-                        e.res = Res::TypeName(name_c.clone());
-                        let src = self.src(&span);
-                        let err = make_error(self.sources, "KRV-E330", &span, &src, "function name or constructor", &[("found", &src)]);
-                        self.errors.push(err);
-                        return Type::Error;
+                    match item {
+                        TopItem::Type(_) => {
+                            e.res = Res::TypeName(name_c.clone());
+                            let src = self.src(&span);
+                            let err = make_error(self.sources, "KRV-E330", &span, &src, "function name or constructor", &[("found", &src)]);
+                            self.errors.push(err);
+                            return Type::Error;
+                        }
+                        TopItem::Fn(sig_idx) if crate::v1::enabled() => {
+                            let sig = self.fn_sigs[sig_idx].clone();
+                            e.res = Res::FnRef(sig.module, sig.name.clone());
+                            return self.fn_type_of_sig(sig_idx);
+                        }
+                        TopItem::Fn(_) => {
+                            e.res = Res::Error;
+                            let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
+                            self.errors.push(err);
+                            return Type::Error;
+                        }
                     }
-                    e.res = Res::Error;
-                    let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
-                    self.errors.push(err);
-                    return Type::Error;
                 }
                 if let Some((_, item)) = info.import_scope.get(&name_c).cloned() {
-                    if matches!(item, TopItem::Type(_)) {
-                        let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
-                        self.errors.push(err);
-                        return Type::Error;
+                    match item {
+                        TopItem::Type(_) => {
+                            let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
+                            self.errors.push(err);
+                            return Type::Error;
+                        }
+                        TopItem::Fn(sig_idx) if crate::v1::enabled() => {
+                            let sig = self.fn_sigs[sig_idx].clone();
+                            e.res = Res::FnRef(sig.module, sig.name.clone());
+                            return self.fn_type_of_sig(sig_idx);
+                        }
+                        TopItem::Fn(_) => {
+                            let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
+                            self.errors.push(err);
+                            return Type::Error;
+                        }
                     }
-                    let err = make_error(self.sources, "KRV-E330", &span, &name_c, "function name or constructor", &[("found", &name_c)]);
-                    self.errors.push(err);
-                    return Type::Error;
                 }
                 if matches!(name_c.as_str(), "min" | "max") || is_namespace(&name_c) {
                     e.res = Res::Namespace(name_c.clone());
@@ -653,8 +672,68 @@ impl<'a> Checker<'a> {
             ExprKind::Match { scrutinee, arms } => {
                 return self.check_match(&span, scrutinee, arms, true, expected);
             }
+            ExprKind::Lambda(l) => {
+                let id = e.id;
+                return self.check_lambda(id, l);
+            }
         };
         ty
+    }
+
+    fn check_lambda(&mut self, e_id: u32, l: &mut LambdaExpr) -> Type {
+        let mut param_types: Vec<Type> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        for p in l.params.iter() {
+            let ty = self.resolve_type(&p.ty);
+            param_types.push(ty);
+            if !seen.insert(p.name.clone()) {
+                let err = make_error(self.sources, "KRV-E108", &p.name_span, &p.name, "other name", &[("name", &p.name)]);
+                self.errors.push(err);
+            }
+        }
+        let ret_ty: Option<Type> = l.ret.as_ref().map(|t| self.resolve_type(t));
+        let saved_narrow = std::mem::take(&mut self.narrow);
+        let saved_ret = self.ret.clone();
+        let saved_loop = self.in_loop;
+        let saved_depth = self.test_depth;
+        self.ret = RetCtx::Fn(ret_ty.clone());
+        self.in_loop = 0;
+        self.test_depth += 1;
+        self.lambdas.push(LambdaCtx { id: e_id, reqs: HashSet::new() });
+        self.push_scope();
+        for (i, p) in l.params.iter_mut().enumerate() {
+            let b = self.fresh_binding();
+            p.binding = b;
+            self.note_local(b);
+            let ty = param_types.get(i).cloned().unwrap_or(Type::Error);
+            if let Some(scope) = self.scopes.last_mut() {
+                scope.push(Local { name: p.name.clone(), binding: b, ty });
+            }
+        }
+        self.check_block(&mut l.body, 0);
+        if let Some(r) = &ret_ty {
+            if !r.is_error() && !block_always_exits(&l.body) {
+                let rdisp = self.type_name(r);
+                let err = make_error(
+                    self.sources,
+                    "KRV-E303",
+                    &l.body.rbrace,
+                    "end of function",
+                    &format!("return {}", rdisp),
+                    &[("type", &rdisp)],
+                );
+                self.errors.push(err);
+            }
+        }
+        self.pop_scope();
+        let ctx = self.lambdas.pop().expect("lambda context");
+        let mut needs: Vec<String> = ctx.reqs.into_iter().filter(|c| CAPS.contains(&c.as_str())).collect();
+        needs.sort_by(|a, b| cap_rank(a).cmp(&cap_rank(b)));
+        self.narrow = saved_narrow;
+        self.ret = saved_ret;
+        self.in_loop = saved_loop;
+        self.test_depth = saved_depth;
+        Type::Fn(FnType { params: param_types, ret: ret_ty.map(Box::new), needs })
     }
 
     fn check_lit_fields(
@@ -834,11 +913,30 @@ impl<'a> Checker<'a> {
                 Type::Bool
             }
             BinOp::Eq | BinOp::Ne => {
-                if !lt.is_error() && !rt.is_error() && !eq_compatible(&lt, &rt) {
-                    let ld = self.type_name(&lt);
-                    let rd = self.type_name(&rt);
-                    let err = make_error(self.sources, "KRV-E319", &span, &ld, &rd, &[("left", &ld), ("right", &rd)]);
-                    self.errors.push(err);
+                if !lt.is_error() && !rt.is_error() {
+                    if !eq_compatible(&lt, &rt) {
+                        let ld = self.type_name(&lt);
+                        let rd = self.type_name(&rt);
+                        let err = make_error(self.sources, "KRV-E319", &span, &ld, &rd, &[("left", &ld), ("right", &rd)]);
+                        self.errors.push(err);
+                    } else if crate::v1::enabled() {
+                        let null_check = matches!((&lt, &rt), (Type::Null, Type::Nullable(_)) | (Type::Nullable(_), Type::Null));
+                        if !null_check {
+                            let bad = if contains_fn(&lt, self.type_defs) {
+                                Some(&lt)
+                            } else if contains_fn(&rt, self.type_defs) {
+                                Some(&rt)
+                            } else {
+                                None
+                            };
+                            if let Some(t) = bad {
+                                let found = self.type_name(t);
+                                let needed = "a type without function values";
+                                let err = make_error(self.sources, "KRV-E354", &span, &found, needed, &[("found", &found)]);
+                                self.errors.push(err);
+                            }
+                        }
+                    }
                 }
                 Type::Bool
             }
@@ -1047,6 +1145,34 @@ impl<'a> Checker<'a> {
                 return Type::Error;
             }
         };
+        if crate::v1::enabled() {
+            if let Some(id) = type_id_of(&inner) {
+                let def = self.type_defs[id as usize].clone();
+                if def.kind == TypeKind::Struct {
+                    if let Some(idx) = def.fields.iter().position(|(f, _)| f == name) {
+                        let fty = def.fields[idx].1.clone();
+                        if let Type::Fn(f) = &fty {
+                            let text = format!("{}?.{}", self.src(&base.span), name);
+                            self.record_fn_type_needs(&f.needs, &text, &e.span);
+                            let params = f.params.clone();
+                            self.check_args_against(&text, args, &params, &e.span);
+                            e.res = Res::SafeFieldFnCall(idx as i32);
+                            let ret = f.ret.as_ref().map(|r| (**r).clone()).unwrap_or(Type::Null);
+                            return Self::nullable_result(ret);
+                        } else {
+                            let found = self.type_name(&fty);
+                            let err = make_error(self.sources, "KRV-E353", member_span, &found, "fn(...)", &[("found", &found)]);
+                            self.errors.push(err);
+                            for a in args.iter_mut() {
+                                self.check_expr(a, None);
+                            }
+                            e.res = Res::Error;
+                            return Type::Error;
+                        }
+                    }
+                }
+            }
+        }
         let ty = self.check_method_call(e, &inner, name, member_span, args);
         if ty.is_error() {
             Type::Error

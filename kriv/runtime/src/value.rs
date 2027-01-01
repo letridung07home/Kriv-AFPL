@@ -12,6 +12,8 @@ pub(crate) const K_MAP: i64 = 5;
 pub(crate) const K_STRUCT: i64 = 6;
 pub(crate) const K_VARIANT: i64 = 7;
 pub(crate) const K_TCP: i64 = 8;
+pub(crate) const K_BOX: i64 = 9;
+pub(crate) const K_CLOSURE: i64 = 10;
 
 #[repr(C)]
 pub(crate) struct KTemps {
@@ -75,9 +77,9 @@ struct KStr {
 }
 
 #[repr(C)]
-struct KList {
+pub(crate) struct KList {
     h: KHeader,
-    items: Vec<KVal>,
+    pub(crate) items: Vec<KVal>,
 }
 
 #[repr(C)]
@@ -99,6 +101,21 @@ struct KVariant {
     type_id: i32,
     variant: i32,
     fields: Vec<KVal>,
+}
+
+#[repr(C)]
+struct KBox {
+    h: KHeader,
+    value: KVal,
+}
+
+pub(crate) type KClosureFn = extern "C" fn(*const KVal, *const KVal) -> KVal;
+
+#[repr(C)]
+struct KClosure {
+    h: KHeader,
+    func: KClosureFn,
+    env: Vec<KVal>,
 }
 
 #[repr(C)]
@@ -145,6 +162,37 @@ pub(crate) fn alloc_variant(type_id: i32, variant: i32, fields: Vec<KVal>) -> KV
 pub(crate) fn alloc_tcp(reader: std::io::BufReader<std::net::TcpStream>) -> KVal {
     let b = Box::new(KTcp { h: KHeader { refs: 1, kind: K_TCP }, reader, closed: false });
     KVal { tag: K_TCP, payload: Box::into_raw(b) as i64 }
+}
+
+pub(crate) fn alloc_box(value: KVal) -> KVal {
+    let v = retain(value);
+    let b = Box::new(KBox { h: KHeader { refs: 1, kind: K_BOX }, value: v });
+    KVal { tag: K_BOX, payload: Box::into_raw(b) as i64 }
+}
+
+pub(crate) fn alloc_closure(func: KClosureFn, env: &[KVal]) -> KVal {
+    let items: Vec<KVal> = env.iter().map(|v| retain(*v)).collect();
+    let b = Box::new(KClosure { h: KHeader { refs: 1, kind: K_CLOSURE }, func, env: items });
+    KVal { tag: K_CLOSURE, payload: Box::into_raw(b) as i64 }
+}
+
+pub(crate) unsafe fn box_get(b: KVal) -> KVal {
+    retain((*(b.payload as *const KBox)).value)
+}
+
+pub(crate) unsafe fn box_set(b: KVal, value: KVal) {
+    let bx = &mut *(b.payload as *mut KBox);
+    let old = bx.value;
+    bx.value = retain(value);
+    release(old);
+}
+
+pub(crate) unsafe fn closure_func(c: KVal) -> KClosureFn {
+    (*(c.payload as *const KClosure)).func
+}
+
+pub(crate) unsafe fn closure_env_ptr(c: KVal) -> *const KVal {
+    (*(c.payload as *const KClosure)).env.as_ptr()
 }
 
 pub(crate) unsafe fn str_ref<'a>(v: KVal) -> &'a [u32] {
@@ -215,7 +263,7 @@ pub(crate) unsafe fn tcp_state<'a>(v: KVal) -> &'a mut KTcp {
 }
 
 fn is_heap(v: KVal) -> bool {
-    matches!(v.tag, K_STR | K_LIST | K_MAP | K_STRUCT | K_VARIANT | K_TCP)
+    matches!(v.tag, K_STR | K_LIST | K_MAP | K_STRUCT | K_VARIANT | K_TCP | K_BOX | K_CLOSURE)
 }
 
 pub(crate) unsafe fn release(v: KVal) {
@@ -267,6 +315,19 @@ pub(crate) unsafe fn release(v: KVal) {
         }
         K_TCP => {
             drop(Box::from_raw(v.payload as *mut KTcp));
+        }
+        K_BOX => {
+            let bx = Box::from_raw(v.payload as *mut KBox);
+            release((*bx).value);
+            drop(bx);
+        }
+        K_CLOSURE => {
+            let mut b = Box::from_raw(v.payload as *mut KClosure);
+            let env = std::mem::take(&mut (*b).env);
+            for e in env {
+                release(e);
+            }
+            drop(b);
         }
         _ => {}
     }

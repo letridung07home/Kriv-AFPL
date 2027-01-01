@@ -1,8 +1,11 @@
 //! List, map, struct and union operations.
 
+use std::cmp::Ordering;
+
+use crate::functions::call_closure;
 use crate::runtime::fail_at;
 use crate::value::{
-    alloc_list, alloc_str, as_int, k_bool, k_int, k_null, list_insert, list_items, list_pop,
+    alloc_list, alloc_str, as_bool, as_int, k_bool, k_int, k_null, list_insert, list_items, list_pop,
     list_push, list_remove, list_set, list_sort_by, map_entries, map_push_entry,
     map_remove_entry, map_set_value, release, retain, str_ref, struct_fields, struct_fields_mut,
     variant_fields, variant_index, KVal,
@@ -76,6 +79,72 @@ pub unsafe extern "C" fn kriv_list_sort_int(l: KVal) {
 #[no_mangle]
 pub unsafe extern "C" fn kriv_list_sort_str(l: KVal) {
     list_sort_by(l, |a, b| str_ref(*a).cmp(str_ref(*b)));
+}
+
+unsafe fn call_cmp(cmp: KVal, a: KVal, b: KVal) -> Ordering {
+    let args = [a, b];
+    let r = call_closure(cmp, 2, args.as_ptr());
+    let v = as_int(r);
+    release(r);
+    if v < 0 {
+        Ordering::Less
+    } else if v > 0 {
+        Ordering::Greater
+    } else {
+        Ordering::Equal
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_list_sort_by(l: KVal, cmp: KVal, _line: i32) {
+    // Stable in-place sort with the callback as comparator. The callback is
+    // pure; a failure longjmps out and the list contents are unspecified.
+    let items = &mut (*(l.payload as *mut crate::value::KList)).items;
+    items.sort_by(|a, b| call_cmp(cmp, *a, *b));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_list_map(l: KVal, f: KVal, _line: i32) -> KVal {
+    let n = list_items(l).len();
+    let mut out: Vec<KVal> = Vec::with_capacity(n);
+    for i in 0..n {
+        let x = list_items(l)[i];
+        let args = [x];
+        let r = call_closure(f, 1, args.as_ptr());
+        out.push(r);
+    }
+    alloc_list(out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_list_filter(l: KVal, f: KVal, _line: i32) -> KVal {
+    let n = list_items(l).len();
+    let mut out: Vec<KVal> = Vec::new();
+    for i in 0..n {
+        let x = list_items(l)[i];
+        let args = [x];
+        let r = call_closure(f, 1, args.as_ptr());
+        let keep = as_bool(r);
+        release(r);
+        if keep {
+            out.push(retain(x));
+        }
+    }
+    alloc_list(out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_list_fold(l: KVal, init: KVal, f: KVal, _line: i32) -> KVal {
+    let n = list_items(l).len();
+    let mut acc = retain(init);
+    for i in 0..n {
+        let x = list_items(l)[i];
+        let args = [acc, x];
+        let r = call_closure(f, 2, args.as_ptr());
+        release(acc);
+        acc = r;
+    }
+    acc
 }
 
 #[no_mangle]

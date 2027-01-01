@@ -7,6 +7,7 @@ mod collections;
 mod construct;
 mod equality;
 mod escape;
+mod functions;
 mod int;
 mod json;
 mod render;

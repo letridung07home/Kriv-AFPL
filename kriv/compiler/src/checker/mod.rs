@@ -12,7 +12,7 @@ mod needs;
 
 pub use model::*;
 pub use context::Uses;
-pub use types::{emit_e103, fits, is_nullable, resolve_type_expr, type_from_id, type_id_of};
+pub use types::{contains_fn, emit_e103, fits, is_nullable, resolve_type_expr, type_from_id, type_id_of};
 pub use exprs::is_namespace;
 pub use needs::analyze_needs;
 
@@ -384,6 +384,10 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
         fn_calls: Vec::new(),
         uses: &mut uses,
         current_test: None,
+        lambdas: Vec::new(),
+        binding_owner: HashMap::new(),
+        lambda_captures: HashMap::new(),
+        captured_bindings: HashSet::new(),
     };
 
     for (mi, module) in modules.iter_mut().enumerate() {
@@ -415,9 +419,12 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
             }
         }
     }
+    let lambda_captures = std::mem::take(&mut body.lambda_captures);
+    let captured_bindings = std::mem::take(&mut body.captured_bindings);
+    drop(body);
     analyze_needs(sources, modules, &fn_sigs, &uses, &mut errors);
 
-    CheckOutput { errors, type_defs, fn_sigs, infos }
+    CheckOutput { errors, type_defs, fn_sigs, infos, lambda_captures, captured_bindings }
 }
 
 pub fn is_reserved_name(name: &str, type_decl: bool) -> bool {
