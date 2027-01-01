@@ -29,12 +29,9 @@ fn copy_obj(map: Map<Json>) -> Json {
 
 fn deep_copy(value: Json) -> Json {
   return match value {
-    Json.Null => Json.Null,
-    Json.Bool(b) => Json.Bool(b),
-    Json.Int(n) => Json.Int(n),
-    Json.Str(s) => Json.Str(s),
     Json.Arr(items) => copy_arr(items),
     Json.Obj(map) => copy_obj(map),
+    _ => value,
   }
 }
 
