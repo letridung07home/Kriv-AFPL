@@ -1,6 +1,6 @@
 # Archived plans
 
-This folder holds finished, replaced, or rejected plans kept for history. The active plan, when one exists, is in [patch-plan.md](../../progress/patch-plan.md) (currently no active plan). Archived stage records, logs, and results are in the [archive index](../README.md).
+This folder holds finished, replaced, or rejected plans kept for history. The active plan is in [patch-plan.md](../../progress/patch-plan.md) (currently the G2 functions and closures plan draft). Archived stage records, logs, and results are in the [archive index](../README.md).
 
 Do not edit archived plans to match new decisions. Add a short note at the top if you need to link to a newer plan.
 

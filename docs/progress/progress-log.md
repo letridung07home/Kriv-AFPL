@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2027-01-01 — Draft the G2 functions and closures growth plan
+
+- **Goal:** draft the growth plan for set 2 from [language-target.md](language-target.md#target-features-in-order): first-class functions and closures, with higher-order library helpers, starting from the kept G1 core syntax set.
+- **Done:** wrote [patch-plan.md](patch-plan.md) as the active G2 plan: why the set, set forms, exact spec delta (function types, lambdas and function values, closures and capture, needs with function values, comparison, four `List` helpers: `sort_by`, `map`, `filter`, `fold`), the full v1 reference draft, catalog rows (`KRV-E353`, `KRV-E354`, and row text updates), the v1-only reference budget change to 2,250 estimated tokens (7,650 characters) with v0 unchanged, about 45 planned tests in `kriv/compiler/tests/v1_functions.rs` plus the updated `v1.rs` baseline, the `v1-functions` example program, cost checks, phases, gates, and scope limits. Measured the reference draft: 7,643 characters, 1,183 words, 2,248 estimated tokens (+853 characters, +141 words, +250 estimated tokens over the kept G1 v1 reference of 6,790 characters, 1,042 words, 1,998 estimated tokens); the four stdlib lines add 522 characters. Updated set 2 to `in plan` with the measured draft cost in [language-target.md](language-target.md#target-features-in-order), and updated [README.md](README.md), [context.md](context.md), [v1-scope.md](v1-scope.md), [GLOSSARY.md](../../GLOSSARY.md), root [README.md](../../README.md), [kriv/spec/v1/README.md](../../kriv/spec/v1/README.md), and the archive plan index. No code, spec, test, example, task, or run file changed.
+- **Checks:** `node check.mjs docs` passed; `node kriv/spec/v1/verify.mjs` passed; `git diff --check` clean; `git status --short` shows only docs changes.
+- **Decision:** draft complete, review pending. Growth set 2 is `in plan`; the v1 files still hold only kept set 1; v0 stays frozen; held-out v2 stays locked and is not run.
+- **Next:** review the draft against the growth gate, then Phase 1 — implement the set in the v1 files from the reviewed plan.
+
 ## 2027-01-01 — Keep the G1 core syntax set (Phase 2)
 
 - **Goal:** run G1 core syntax set Phase 2: the design review, the three pre-registered dev repeats at the fixed setting in Kriv v1 mode, and the growth-gate keep or revert decision.
