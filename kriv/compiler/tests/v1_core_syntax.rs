@@ -1818,8 +1818,8 @@ fn v1_spec_lists_new_codes_rules_and_reference() {
         "reference must list the new precedence"
     );
     assert!(
-        txt.contains("Keywords: `fn` `type` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in`"),
-        "reference keyword list must include while"
+        txt.contains("Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in`"),
+        "reference keyword list must include interface and while"
     );
     let reference = fs::read_to_string(
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spec/v1/reference.md"),

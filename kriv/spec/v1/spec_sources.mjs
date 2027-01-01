@@ -15,8 +15,10 @@ import {
 
 // The v1-only reference budget. The frozen v0 gate stays at 2,000 tokens; the
 // G2 functions and closures set raised the v1 budget to 2,250 tokens (7,650
-// characters by the CI estimate) and kept the 1,500-word limit.
-export const V1_TOKEN_BUDGET = 2250;
+// characters by the CI estimate) and kept the 1,500-word limit. The G3
+// generics, interfaces, and type aliases set raises the v1 budget to 2,700
+// tokens (9,180 characters by the CI estimate) and keeps the 1,500-word limit.
+export const V1_TOKEN_BUDGET = 2700;
 
 export { CHARS_PER_TOKEN, readText, splitTableRow };
 

@@ -4,7 +4,7 @@ use crate::ast::*;
 use crate::diagnostics::{make_edit, make_error, with_fix};
 use super::context::{Checker, CondInfo, Local};
 use super::model::*;
-use super::types::{fits, is_nullable};
+use super::types::{emit_e103, fits, is_nullable};
 fn unwrap_parens(mut e: &Expr) -> &Expr {
     while let ExprKind::Paren(inner) = &e.kind {
         e = inner;
@@ -188,7 +188,7 @@ impl<'a> Checker<'a> {
         }
         if let Some(id) = union_id {
             if !catch_all {
-                let def = &self.type_defs[id as usize];
+                let def = &self.env.type_defs[id as usize];
                 let missing: Vec<String> = def
                     .variants
                     .iter()
@@ -246,6 +246,38 @@ impl<'a> Checker<'a> {
         *out = b;
         if let Some(scope) = self.scopes.last_mut() {
             scope.push(Local { name: name.to_string(), binding: b, ty });
+        }
+    }
+
+    fn bind_payload_errors(&mut self, payload: &mut PatPayload, bindings: &mut Vec<(String, Span)>) {
+        match payload {
+            PatPayload::Unit => {}
+            PatPayload::Tuple(pats) => {
+                for p in pats.iter_mut() {
+                    self.bind_pat_error(p, bindings);
+                }
+            }
+            PatPayload::Named(fs) => {
+                for (_, _, p) in fs.iter_mut() {
+                    self.bind_pat_error(p, bindings);
+                }
+            }
+        }
+    }
+
+    fn bind_pat_error(&mut self, pat: &mut Pat, bindings: &mut Vec<(String, Span)>) {
+        let span = pat.span.clone();
+        match &mut pat.kind {
+            PatKind::Binding { name, binding } => {
+                let name_c = name.clone();
+                let mut out = *binding;
+                self.pat_binding(&name_c, &span, Type::Error, bindings, &mut out);
+                *binding = out;
+            }
+            PatKind::Variant { payload, .. } => {
+                self.bind_payload_errors(payload, bindings);
+            }
+            _ => {}
         }
     }
 
@@ -315,19 +347,96 @@ impl<'a> Checker<'a> {
                     }
                     return;
                 };
-                let want_name = self.type_defs[uid as usize].name.clone();
-                let known = *ty == want_name || (uid == JSON_TYPE_ID && *ty == "Json");
-                if !known {
-                    if self.type_lookup(ty).is_none() && *ty != "Json" {
-                        let tyc = ty.clone();
-                        let err = make_error(self.sources, "KRV-E110", ty_span, &tyc, "declared type", &[("type", &tyc)]);
-                        self.errors.push(err);
+                let def_uid = self.env.type_defs[uid as usize].clone();
+                let mut matched = false;
+                let mut err_reported = false;
+                if *ty == "Json" {
+                    matched = uid == JSON_TYPE_ID;
+                } else {
+                    let info = &self.env.infos[self.module];
+                    let looked = info
+                        .top
+                        .get(ty)
+                        .cloned()
+                        .or_else(|| info.import_scope.get(ty).map(|(_, i)| i.clone()));
+                    match looked {
+                        Some(TopItem::Type(tid)) => {
+                            let pdef = self.env.type_defs.get(tid as usize).cloned();
+                            matched = tid == uid
+                                || (def_uid.decl_idx >= 0
+                                    && pdef.map(|d| d.decl_idx == def_uid.decl_idx).unwrap_or(false));
+                        }
+                        Some(TopItem::GenericType(didx)) => {
+                            matched = def_uid.decl_idx >= 0 && def_uid.decl_idx as usize == didx;
+                        }
+                        Some(TopItem::Alias(aidx)) => {
+                            let cyclic = self.env.aliases[aidx].cyclic;
+                            let resolved = self.env.aliases[aidx].resolved.clone();
+                            if cyclic {
+                                err_reported = true;
+                            } else {
+                                match resolved {
+                                    Some(Type::Union(pid)) => {
+                                        matched = pid == uid
+                                            || (def_uid.decl_idx >= 0
+                                                && self.env.type_defs.get(pid as usize).map(|d| d.decl_idx == def_uid.decl_idx).unwrap_or(false));
+                                    }
+                                    Some(Type::Json) => matched = uid == JSON_TYPE_ID,
+                                    Some(Type::Error) | None => err_reported = true,
+                                    _ => matched = false,
+                                }
+                            }
+                        }
+                        Some(TopItem::Interface(_)) => {
+                            let tyc = ty.clone();
+                            let err = make_error(self.sources, "KRV-E356", ty_span, &tyc, "a type", &[("found", &tyc)]);
+                            self.errors.push(err);
+                            err_reported = true;
+                        }
+                        Some(TopItem::Fn(_)) | None => {
+                            let builtin = matches!(
+                                ty.as_str(),
+                                "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
+                            );
+                            if builtin {
+                                matched = false;
+                            } else {
+                                let info = self.env.infos[self.module].clone();
+                                let mut imp_found = None;
+                                for (i, imp) in info.imports.iter().enumerate() {
+                                    if imp.module < self.env.infos.len() {
+                                        if let Some(item) = self.env.infos[imp.module].top.get(ty) {
+                                            if item.is_type_like() {
+                                                imp_found = Some(i);
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                if let Some(imp) = imp_found {
+                                    emit_e103(self.sources, &info, imp, ty, self.errors);
+                                } else {
+                                    let tyc = ty.clone();
+                                    let err = make_error(self.sources, "KRV-E110", ty_span, &tyc, "declared type", &[("type", &tyc)]);
+                                    self.errors.push(err);
+                                }
+                                err_reported = true;
+                            }
+                        }
+                    }
+                }
+                if !matched {
+                    if err_reported {
+                        if top {
+                            *catch_all = true;
+                        }
+                        self.bind_payload_errors(payload, bindings);
                     } else {
                         self.pat_mismatch(&pspan, st);
                     }
                     return;
                 }
-                let Some((vidx, vi)) = self.type_defs[uid as usize].variant(variant) else {
+                let Some((vidx, vi)) = def_uid.variant(variant) else {
                     self.pat_mismatch(&pspan, st);
                     return;
                 };

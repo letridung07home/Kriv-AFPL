@@ -196,12 +196,16 @@ pub struct FnType {
 
 impl FnType {
     pub fn display(&self, names: &dyn Fn(i32) -> String) -> String {
-        let ps: Vec<String> = self.params.iter().map(|p| p.display(names)).collect();
+        self.display_ext(names, &|p| format!("T{}", p))
+    }
+
+    pub fn display_ext(&self, names: &dyn Fn(i32) -> String, pnames: &dyn Fn(u32) -> String) -> String {
+        let ps: Vec<String> = self.params.iter().map(|p| p.display_ext(names, pnames)).collect();
         let mut s = format!("fn({})", ps.join(", "));
         if let Some(r) = &self.ret {
             let rs = match r.as_ref() {
-                Type::Fn(_) if !self.needs.is_empty() => format!("({})", r.display(names)),
-                _ => r.display(names),
+                Type::Fn(_) if !self.needs.is_empty() => format!("({})", r.display_ext(names, pnames)),
+                _ => r.display_ext(names, pnames),
             };
             s.push_str(" -> ");
             s.push_str(&rs);
@@ -230,10 +234,16 @@ pub enum Type {
     Tcp,
     Nullable(Box<Type>),
     Fn(FnType),
+    /// Symbolic type parameter (generic body checking and templates).
+    Param(u32),
 }
 
 impl Type {
     pub fn display(&self, names: &dyn Fn(i32) -> String) -> String {
+        self.display_ext(names, &|p| format!("T{}", p))
+    }
+
+    pub fn display_ext(&self, names: &dyn Fn(i32) -> String, pnames: &dyn Fn(u32) -> String) -> String {
         match self {
             Type::Error => "?".to_string(),
             Type::Int => "Int".to_string(),
@@ -241,17 +251,18 @@ impl Type {
             Type::String => "String".to_string(),
             Type::Null => "Null".to_string(),
             Type::Json => "Json".to_string(),
-            Type::List(t) => format!("[{}]", t.display(names)),
-            Type::Map(t) => format!("Map<{}>", t.display(names)),
+            Type::List(t) => format!("[{}]", t.display_ext(names, pnames)),
+            Type::Map(t) => format!("Map<{}>", t.display_ext(names, pnames)),
             Type::Struct(id) | Type::Union(id) => names(*id),
             Type::HttpRequest => "HttpRequest".to_string(),
             Type::HttpResponse => "HttpResponse".to_string(),
             Type::Tcp => "Tcp".to_string(),
             Type::Nullable(t) => match t.as_ref() {
-                Type::Fn(f) if f.ret.is_some() => format!("({}) | Null", f.display(names)),
-                _ => format!("{} | Null", t.display(names)),
+                Type::Fn(f) if f.ret.is_some() => format!("({}) | Null", f.display_ext(names, pnames)),
+                _ => format!("{} | Null", t.display_ext(names, pnames)),
             },
-            Type::Fn(f) => f.display(names),
+            Type::Fn(f) => f.display_ext(names, pnames),
+            Type::Param(p) => pnames(*p),
         }
     }
 }
@@ -273,6 +284,7 @@ pub struct Program {
 pub enum Item {
     Import(ImportDecl),
     Type(TypeDecl),
+    Interface(InterfaceDecl),
     Fn(FnDecl),
     Test(TestDecl),
 }
@@ -292,18 +304,45 @@ pub struct NameRef {
     pub span: Span,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct TypeParamDecl {
+    pub name: String,
+    pub name_span: Span,
+    pub bound: Option<BoundDecl>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundDecl {
+    pub name: String,
+    pub name_span: Span,
+    pub args: Vec<TypeExpr>,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug)]
 pub struct TypeDecl {
     pub name: String,
     pub name_span: Span,
+    pub type_params: Vec<TypeParamDecl>,
     pub span: Span,
     pub kind: TypeDeclKind,
+}
+
+#[derive(Clone, Debug)]
+pub struct InterfaceDecl {
+    pub name: String,
+    pub name_span: Span,
+    pub type_params: Vec<TypeParamDecl>,
+    pub fields: Vec<FieldDecl>,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug)]
 pub enum TypeDeclKind {
     Struct(Vec<FieldDecl>),
     Union(Vec<VariantDecl>),
+    Alias(TypeExpr),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -338,6 +377,7 @@ pub struct TypeExpr {
 #[derive(Clone, Debug, PartialEq)]
 pub enum TypeExprKind {
     Named(String),
+    Generic { name: String, name_span: Span, args: Vec<TypeExpr> },
     List(Box<TypeExpr>),
     Map(Vec<TypeExpr>),
     Nullable(Box<TypeExpr>),
@@ -350,6 +390,7 @@ pub enum TypeExprKind {
 pub struct FnDecl {
     pub name: String,
     pub name_span: Span,
+    pub type_params: Vec<TypeParamDecl>,
     pub params: Vec<Param>,
     pub ret: Option<TypeExpr>,
     pub needs: Option<NeedsClause>,
@@ -520,6 +561,9 @@ pub enum Res {
     VariantUnit(i32, i32),
     VariantCall(i32, i32, String), // type_id, variant, form: "unit" | "tuple" | "named"
     FieldGet(i32, bool),           // index, is_variant
+    BoundField(String),            // interface bound field by name
+    GenericCall { sig_idx: usize, type_args: Vec<Type> },
+    GenericFnRef { sig_idx: usize, type_args: Vec<Type> },
     Method(String),
     FnCall,
     SafeFieldFnCall(i32),
@@ -573,8 +617,9 @@ pub enum ExprKind {
     SafeCall { base: Box<Expr>, name: String, member_span: Span, args: Vec<Expr> },
     Coalesce { left: Box<Expr>, right: Box<Expr> },
     Cond { cond: Box<Expr>, then_expr: Box<Expr>, else_expr: Box<Expr> },
-    StructLit { name: String, name_span: Span, fields: Vec<(String, Span, Expr)> },
-    VariantLit { ty: String, ty_span: Span, variant: String, variant_span: Span, payload: VariantLitPayload },
+    GenericName { name: String, name_span: Span, type_args: Vec<TypeExpr> },
+    StructLit { name: String, name_span: Span, type_args: Vec<TypeExpr>, fields: Vec<(String, Span, Expr)> },
+    VariantLit { ty: String, ty_span: Span, type_args: Vec<TypeExpr>, variant: String, variant_span: Span, payload: VariantLitPayload },
     Match { scrutinee: Box<Expr>, arms: Vec<MatchArm> },
     Lambda(LambdaExpr),
     Paren(Box<Expr>),

@@ -1,0 +1,61 @@
+import { Box, Formatter, Keyed, Logger, Maybe } from "./contracts.kriv"
+
+type Scores = Map<[Int]>
+
+type FormatterFn = fn(Int) -> String
+
+type IntBox = Box<Int>
+
+type Node<T> = { value: T, next: Node<T> | Null }
+
+type PrefixFormatter = { prefix: String, format: FormatterFn }
+
+type ConsoleLogger = { log: fn(String) needs { console } }
+
+type Row = { key: String, value: Int, label: String }
+
+fn render<T: Formatter>(f: T, n: Int) -> String {
+  return f.format(n)
+}
+
+fn key_of<T: Keyed<String>>(item: T) -> String {
+  return item.key
+}
+
+fn emit<T: Logger>(logger: T, message: String) needs { console } {
+  logger.log(message)
+}
+
+fn first<T>(items: [T]) -> Maybe<T> {
+  if items.len == 0 {
+    return Maybe<T>.None
+  }
+  return Maybe<T>.Some(items[0])
+}
+
+fn wrap<T>(value: T) -> Box<T> {
+  return Box<T> { value: value }
+}
+
+fn pair_box<T>(a: T, b: T) -> Box<[T]> {
+  return Box<[T]> { value: [a, b] }
+}
+
+fn apply_twice<T>(f: fn(T) -> T, x: T) -> T {
+  return f(f(x))
+}
+
+fn inc(n: Int) -> Int {
+  return n + 1
+}
+
+fn prefix_formatter(prefix: String) -> PrefixFormatter {
+  let format = fn(n: Int) -> String {
+    return prefix + ":" + str.from_int(n)
+  }
+  return PrefixFormatter { prefix: prefix, format: format }
+}
+
+fn print_log(message: String) needs { console } {
+  console.print(message)
+}

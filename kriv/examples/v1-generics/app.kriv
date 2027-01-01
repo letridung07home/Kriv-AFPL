@@ -1,0 +1,77 @@
+import { Box, Formatter, Keyed, Maybe, MaybeInt } from "./contracts.kriv"
+
+import { ConsoleLogger, IntBox, Node, PrefixFormatter, Row, Scores, apply_twice, emit, first, inc, key_of, pair_box, prefix_formatter, print_log, render, wrap } from "./ops.kriv"
+
+fn describe<T: Formatter>(f: T, n: Int) -> String {
+  return render(f, n)
+}
+
+fn label_of<T: Keyed<String>>(item: T) -> String {
+  return key_of(item)
+}
+
+fn main() {
+  let _ = describe(prefix_formatter("v"), 1)
+}
+
+test "generic types and aliases" {
+  let scores: Scores = { "a": [1, 2] }
+  let row = scores.get("a")
+  if row == null {
+    fail "missing row"
+  }
+  expect row == [1, 2]
+  let present: MaybeInt = MaybeInt.Some(7)
+  let chosen = match present {
+    Maybe.Some(v) => v,
+    Maybe.None => 0,
+  }
+  expect chosen == 7
+  let absent: MaybeInt = MaybeInt.None
+  let fallback = match absent {
+    Maybe.Some(v) => v,
+    Maybe.None => 0,
+  }
+  expect fallback == 0
+  let boxed: Box<Box<String>> = wrap(wrap("ok"))
+  expect boxed.value.value == "ok"
+  let int_box: IntBox = IntBox { value: 4 }
+  expect int_box.value == 4
+  let both = pair_box(1, 2)
+  expect both.value == [1, 2]
+  let node: Node<Int> = Node<Int> { value: 1, next: Node<Int> { value: 2, next: null } }
+  let next = node.next
+  if next == null {
+    fail "missing node"
+  }
+  expect next.value == 2
+}
+
+test "interfaces and bounds" {
+  let formatter = prefix_formatter("v")
+  expect render(formatter, 3) == "v:3"
+  expect describe(formatter, 4) == "v:4"
+  let row = Row { key: "a", value: 1, label: "extra" }
+  expect key_of(row) == "a"
+  expect label_of(row) == "a"
+  let apply: fn(fn(Int) -> Int, Int) -> Int = apply_twice
+  expect apply(inc, 2) == 4
+}
+
+test "first and needs" {
+  let found = match first([3, 4]) {
+    Maybe.Some(v) => v,
+    Maybe.None => 0,
+  }
+  expect found == 3
+  let empty: [Int] = []
+  let none = first(empty)
+  let value = match none {
+    Maybe.Some(v) => v,
+    Maybe.None => 0,
+  }
+  expect value == 0
+  let logger = ConsoleLogger { log: print_log }
+  emit(logger, "hello")
+  expect fake.output() == ["hello"]
+}

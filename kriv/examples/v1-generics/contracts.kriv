@@ -1,0 +1,11 @@
+interface Formatter { format: fn(Int) -> String }
+
+interface Keyed<K> { key: K }
+
+interface Logger { log: fn(String) needs { console } }
+
+type Maybe<T> = Some(T) | None
+
+type Box<T> = { value: T }
+
+type MaybeInt = Maybe<Int>

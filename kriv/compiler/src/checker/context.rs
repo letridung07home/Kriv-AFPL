@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use crate::ast::*;
 use crate::diagnostics::{make_edit, make_error, with_fix};
 use super::model::*;
-use super::types::{type_from_id, TypeResolver};
+use super::types::*;
 
 #[derive(Default)]
 pub struct Uses {
@@ -37,9 +37,7 @@ pub(super) struct LambdaCtx {
 
 pub(super) struct Checker<'a> {
     pub(super) sources: &'a Sources,
-    pub(super) infos: &'a [ModuleInfo],
-    pub(super) type_defs: &'a [TypeDef],
-    pub(super) fn_sigs: &'a [FnSig],
+    pub(super) env: &'a mut Env,
     pub(super) errors: &'a mut Vec<Error>,
     pub(super) scopes: Vec<Vec<Local>>,
     pub(super) narrow: HashMap<u32, Type>,
@@ -61,6 +59,12 @@ pub(super) struct Checker<'a> {
     pub(super) binding_owner: HashMap<u32, u32>,
     pub(super) lambda_captures: HashMap<u32, Vec<u32>>,
     pub(super) captured_bindings: HashSet<u32>,
+    /// Type parameters in scope while checking a generic declaration body.
+    pub(super) type_scope: Vec<(String, Type)>,
+    /// Declared bounds of the current generic function's type parameters.
+    pub(super) current_bounds: HashMap<u32, BoundInfo>,
+    /// Signature index of the generic function whose body is being checked.
+    pub(super) current_generic_sig: Option<usize>,
 }
 
 impl<'a> Checker<'a> {
@@ -69,12 +73,7 @@ impl<'a> Checker<'a> {
     }
 
     pub(super) fn type_name(&self, t: &Type) -> String {
-        let defs = self.type_defs;
-        t.display(&|id| {
-            defs.get(id as usize)
-                .map(|d| d.name.clone())
-                .unwrap_or_else(|| "?".to_string())
-        })
+        self.env.type_display(t)
     }
 
     pub(super) fn fresh_binding(&mut self) -> u32 {
@@ -152,7 +151,7 @@ impl<'a> Checker<'a> {
     }
 
     pub(super) fn fn_type_of_sig(&self, sig_idx: usize) -> Type {
-        let sig = &self.fn_sigs[sig_idx];
+        let sig = &self.env.fn_sigs[sig_idx];
         Type::Fn(FnType {
             params: sig.params.iter().map(|(_, t)| t.clone()).collect(),
             ret: sig.ret.clone().map(Box::new),
@@ -192,14 +191,145 @@ impl<'a> Checker<'a> {
     }
 
     pub(super) fn resolve_type(&mut self, te: &TypeExpr) -> Type {
-        let mut tr = TypeResolver {
-            sources: self.sources,
-            infos: self.infos,
-            type_defs: self.type_defs,
-            errors: self.errors,
-            module: self.module,
+        resolve_type_expr(
+            self.sources,
+            self.env,
+            self.errors,
+            self.module,
+            &self.type_scope,
+            te,
+        )
+    }
+
+    pub(super) fn subst_type(&mut self, t: &Type, map: &[(u32, Type)]) -> Type {
+        subst_type_env(self.env, self.sources, self.errors, self.module, t, map)
+    }
+
+    /// Resolve a type name written in a literal or pattern position.
+    pub(super) fn resolve_literal_type(
+        &mut self,
+        name: &str,
+        name_span: &Span,
+        type_args: &[TypeExpr],
+        _full_span: &Span,
+    ) -> Type {
+        let te = if type_args.is_empty() {
+            TypeExpr { kind: TypeExprKind::Named(name.to_string()), span: name_span.clone() }
+        } else {
+            let end = self.generic_end(type_args);
+            TypeExpr {
+                kind: TypeExprKind::Generic {
+                    name: name.to_string(),
+                    name_span: name_span.clone(),
+                    args: type_args.to_vec(),
+                },
+                span: Span::new(name_span.file, name_span.start, end),
+            }
         };
-        tr.resolve(te)
+        self.resolve_type(&te)
+    }
+
+    fn generic_end(&self, type_args: &[TypeExpr]) -> usize {
+        let last = type_args.last().map(|a| a.span.end).unwrap_or(0);
+        let file = type_args.first().map(|a| a.span.file).unwrap_or(0);
+        let text = self.sources.files.get(file).map(|f| f.text.as_bytes());
+        if let Some(bytes) = text {
+            let mut end = last;
+            while end < bytes.len() && bytes[end] != b'>' {
+                end += 1;
+            }
+            if end < bytes.len() {
+                end += 1;
+            }
+            end
+        } else {
+            last
+        }
+    }
+
+    pub(super) fn known_type_name(&self, name: &str) -> bool {
+        if matches!(
+            name,
+            "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
+        ) {
+            return true;
+        }
+        let info = &self.env.infos[self.module];
+        if let Some(item) = info.top.get(name) {
+            return item.is_type_like();
+        }
+        if let Some((_, item)) = info.import_scope.get(name) {
+            return item.is_type_like();
+        }
+        false
+    }
+
+    pub(super) fn check_conforms_here(&mut self, ty: &Type, bound: &BoundInfo) -> bool {
+        let sym = self.current_bounds.clone();
+        check_conforms(self.env, self.sources, self.errors, ty, bound, &sym)
+    }
+
+    /// Look up a field of a symbolic type parameter through its declared
+    /// bound. Returns the bound and the substituted field type.
+    pub(super) fn bound_field(&mut self, p: u32, name: &str) -> Option<(BoundInfo, Type)> {
+        let bound = self.current_bounds.get(&p).cloned()?;
+        let fields = iface_fields(self.env, self.sources, self.errors, &bound);
+        fields
+            .into_iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, t)| (bound, t))
+    }
+
+    /// Register a generic function call or value: concrete instantiations are
+    /// collected; symbolic ones inside a generic body record a template.
+    pub(super) fn instantiate_fn_use(&mut self, sig_idx: usize, type_args: &[Type], place: &Span) -> Option<usize> {
+        if type_args.iter().any(|t| t.is_error()) {
+            return None;
+        }
+        let symbolic = type_args.iter().any(|t| contains_param(t, &self.env.type_defs));
+        if symbolic {
+            if let Some(cur) = self.current_generic_sig {
+                self.env.fn_templates.entry(cur).or_default().push(FnTemplateCall {
+                    callee_sig: sig_idx,
+                    type_args: type_args.to_vec(),
+                    place: place.clone(),
+                });
+            }
+            return None;
+        }
+        add_fn_instance(self.env, self.sources, self.errors, sig_idx, type_args)
+    }
+
+    /// Substitute and check every bound of `sig_idx` with concrete or
+    /// symbolic `type_args`. Reports KRV-E358 at `place`.
+    pub(super) fn check_generic_bounds(&mut self, sig_idx: usize, type_args: &[Type], place: &Span) {
+        let (params, map) = {
+            let sig = &self.env.fn_sigs[sig_idx];
+            let map: Vec<(u32, Type)> = sig
+                .type_params
+                .iter()
+                .map(|p| p.id)
+                .zip(type_args.iter().cloned())
+                .collect();
+            (sig.type_params.clone(), map)
+        };
+        for (i, tp) in params.iter().enumerate() {
+            let Some(bound) = &tp.bound else { continue };
+            let new_args: Vec<Type> = bound.args.iter().map(|a| self.subst_type(a, &map)).collect();
+            let bound2 = BoundInfo {
+                interface: bound.interface,
+                interface_span: bound.interface_span.clone(),
+                args: new_args,
+                span: bound.span.clone(),
+            };
+            let actual = type_args.get(i).cloned().unwrap_or(Type::Error);
+            if actual.is_error() {
+                continue;
+            }
+            if !self.check_conforms_here(&actual, &bound2) {
+                report_bound_failure(self.env, self.sources, self.errors, &actual, &bound2, place);
+            }
+        }
     }
 
     pub(super) fn err_e101(&mut self, span: &Span, name: &str) {
@@ -226,22 +356,22 @@ impl<'a> Checker<'a> {
             "Tcp" => return Some(Type::Tcp),
             _ => {}
         }
-        let info = &self.infos[self.module];
+        let info = &self.env.infos[self.module];
         if let Some(TopItem::Type(id)) = info.top.get(name) {
-            return Some(type_from_id(*id, self.type_defs));
+            return Some(type_from_id(*id, &self.env.type_defs));
         }
         if let Some((_, TopItem::Type(id))) = info.import_scope.get(name) {
-            return Some(type_from_id(*id, self.type_defs));
+            return Some(type_from_id(*id, &self.env.type_defs));
         }
         None
     }
 
     pub(super) fn find_import_with_item(&self, name: &str, want_type: bool) -> Option<usize> {
-        let info = &self.infos[self.module];
+        let info = &self.env.infos[self.module];
         let mut found = None;
         for (i, imp) in info.imports.iter().enumerate() {
-            if imp.module < self.infos.len() {
-                if let Some(item) = self.infos[imp.module].top.get(name) {
+            if imp.module < self.env.infos.len() {
+                if let Some(item) = self.env.infos[imp.module].top.get(name) {
                     if item.is_type() == want_type {
                         if found.is_some() {
                             return None;
