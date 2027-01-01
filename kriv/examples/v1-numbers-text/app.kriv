@@ -1,0 +1,115 @@
+import { digits_only, format_rate, parse_rate, round2, shift_code } from "./metrics.kriv"
+
+fn main() {
+  let _ = format_rate(0.125)
+}
+
+test "float numbers and math" {
+  expect 1.5 + 2.25 == 3.75
+  expect 1.0e+15 > 999999999999999.0
+  expect 2.0 * 3.5 == 7.0
+  expect 7.0 / 2.0 == 3.5
+  expect -1.5 == 0.0 - 1.5
+  expect -0.0 == 0.0
+  expect math.abs(-4.5) == 4.5
+  expect math.floor(2.7) == 2.0
+  expect math.ceil(2.1) == 3.0
+  expect math.round(-2.5) == -3.0
+  expect math.sqrt(9.0) == 3.0
+  expect math.pow(2.0, 3.0) == 8.0
+  expect math.min(1.5, 2.5) == 1.5
+  expect math.max(1.5, 2.5) == 2.5
+  expect math.to_float(3) == 3.0
+  expect math.to_int(3.9) == 3
+  expect math.to_int(-3.9) == -3
+  expect str.from_float(round2(1.236)) == "1.24"
+}
+
+test "text helpers and code points" {
+  expect "5".is_digit()
+  expect not "x".is_digit()
+  expect not "12".is_alpha()
+  expect "Z".is_upper()
+  expect "z".is_lower()
+  expect "a".is_alphanumeric()
+  expect "\t".is_space()
+  expect digits_only("2048")
+  expect not digits_only("20.48")
+  expect "é".code_point(0) == 233
+  expect str.from_code_point(233) == "é"
+  expect shift_code("A", 1) == "B"
+  expect str.from_float(1.5) == "1.5"
+  let parsed_two = str.parse_float("2.5")
+  if parsed_two == null {
+    fail "invalid parse_float"
+  }
+  expect parsed_two == 2.5
+  let bad = str.parse_float("2.5 ")
+  expect bad == null
+  let rate = parse_rate(" 0.075 ")
+  if rate == null {
+    fail "invalid rate"
+  }
+  expect rate == 0.075
+  expect format_rate(1.236) == "1.24%"
+}
+
+test "float JSON and sorting" {
+  let parsed = json.parse("{\"rate\":0.075,\"label\":\"tax\"}")
+  if parsed == null {
+    fail "invalid json"
+  }
+  let rate = 0.0
+  let label = ""
+  match parsed {
+    Json.Obj(obj) => {
+      let r = obj.get("rate")
+      if r == null {
+        fail "missing rate"
+      }
+      match r {
+        Json.Float(value) => {
+          rate = value
+        },
+        _ => {
+          fail "rate is not Float"
+        },
+      }
+      let l = obj.get("label")
+      if l == null {
+        fail "missing label"
+      }
+      match l {
+        Json.Str(text) => {
+          label = text
+        },
+        _ => {
+          fail "label is not Str"
+        },
+      }
+    },
+    _ => {
+      fail "not an object"
+    },
+  }
+  expect rate == 0.075
+  expect label == "tax"
+  expect json.stringify(Json.Float(1.5), 0) == "1.5"
+  let parsed_float = json.parse("80.5")
+  if parsed_float == null {
+    fail "invalid float json"
+  }
+  let got = 0.0
+  match parsed_float {
+    Json.Float(value) => {
+      got = value
+    },
+    _ => {
+      fail "not a Float"
+    },
+  }
+  expect got == 80.5
+  let values: [Float] = [2.5, 1.0, 2.5, -3.5]
+  values.sort()
+  expect values == [-3.5, 1.0, 2.5, 2.5]
+}

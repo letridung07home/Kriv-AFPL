@@ -1,0 +1,39 @@
+fn round2(x: Float) -> Float {
+  return math.round(x * 100.0) / 100.0
+}
+
+fn format_rate(x: Float) -> String {
+  return str.from_float(round2(x)) + "%"
+}
+
+fn parse_rate(text: String) -> Float | Null {
+  let trimmed = text.trim()
+  if trimmed.len == 0 {
+    return null
+  }
+  let value = str.parse_float(trimmed)
+  if value == null {
+    return null
+  }
+  if value < 0.0 or value > 1.0 {
+    return null
+  }
+  return value
+}
+
+fn digits_only(text: String) -> Bool {
+  if text.len == 0 {
+    return false
+  }
+  for i in 0..text.len {
+    if not text[i].is_digit() {
+      return false
+    }
+  }
+  return true
+}
+
+fn shift_code(text: String, delta: Int) -> String {
+  let code = text.code_point(0) + delta
+  return str.from_code_point(code)
+}

@@ -322,6 +322,12 @@ impl<'a> Checker<'a> {
                     self.pat_mismatch(&pspan, st);
                 }
             }
+            PatKind::Float(_) => {
+                let ok = matches!(st, Type::Float | Type::Error) || matches!(st, Type::Nullable(inner) if matches!(**inner, Type::Float | Type::Error));
+                if !ok {
+                    self.pat_mismatch(&pspan, st);
+                }
+            }
             PatKind::Str(_) => {
                 let ok = matches!(st, Type::String | Type::Error) || matches!(st, Type::Nullable(inner) if matches!(**inner, Type::String | Type::Error));
                 if !ok {

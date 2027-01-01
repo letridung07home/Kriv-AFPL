@@ -4,18 +4,18 @@ Generated from [errors.md](errors.md), [stdlib.md](stdlib.md), [reference.md](re
 
 | Count | Value |
 | --- | --- |
-| Error codes | 100 |
-| Compile codes | 85 (17 `fix`, 68 `no-fix` with reasons) |
-| Runtime codes | 9 |
+| Error codes | 102 |
+| Compile codes | 86 (17 `fix`, 69 `no-fix` with reasons) |
+| Runtime codes | 10 |
 | Test codes | 6 |
-| Fix share of compile codes | 17 of 85 (20.0%) |
+| Fix share of compile codes | 17 of 86 (19.8%) |
 | Repair fixtures | 19 |
-| Stdlib signatures | 58 |
-| Reference characters | 9,168 |
-| Reference words | 1,413 |
-| CI token gate | `ceil(chars / 3.4)` = 2,697 (budget 2,700) |
-| Measured `cl100k_base` tokens | 2,659 |
-| Measured `o200k_base` tokens | 2,666 |
+| Stdlib signatures | 78 |
+| Reference characters | 9,682 |
+| Reference words | 1,482 |
+| CI token gate | `ceil(chars / 3.4)` = 2,848 (budget 2,850) |
+| Measured `cl100k_base` tokens | 2,818 |
+| Measured `o200k_base` tokens | 2,827 |
 | Dev tasks | 25 |
 | Held-out tasks | 25 |
 | Held-out v2 tasks | 12 |

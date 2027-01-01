@@ -1,6 +1,6 @@
-//! v1 integration test for the v1 scaffold with the G1 core syntax set
-//! (Phase 1): `while`, bare statement `match` arms, `from` names, and
-//! `?.`/`??`/`?:`.
+//! v1 integration test for the v1 scaffold baseline: G1 core syntax (`while`,
+//! bare statement `match` arms, `from` names, `?.`/`??`/`?:`), G2 stdlib
+//! updates, G3 generics/interfaces/aliases, and G4 numbers and text.
 
 use std::fs;
 use std::path::PathBuf;
@@ -188,4 +188,60 @@ test "baseline" {
     ] {
         assert!(text.contains(line), "v1 stdlib must stay unchanged: {line}");
     }
+    // G4 baseline: Float, Float literals, Json.Float, math, the new catalog
+    // rows, and the extended stdlib. The keyword list stays unchanged.
+    assert!(
+        reference.contains("Float literals: digits, optional `.` fraction, optional `e`/`E` exponent, at least one (`1.5`, `1e3`; no `1.`/`.5`); non-finite KRV-E362."),
+        "the v1 reference must include Float literals"
+    );
+    assert!(
+        reference.contains("`Float` (finite IEEE binary64; no NaN/Infinity; `/0` KRV-R002; overflow KRV-R010)"),
+        "the v1 reference must include the Float type"
+    );
+    assert!(
+        reference.contains("`Json = Null | Bool(Bool) | Int(Int) | Float(Float) | Str(String) | Arr([Json]) | Obj(Map<Json>)`"),
+        "the v1 reference must include Json.Float"
+    );
+    assert!(
+        reference.contains("stdlib namespaces `console fs http json math net random str time fake`"),
+        "the v1 reference must reserve the math namespace"
+    );
+    assert!(
+        reference.contains("Float literals/patterns print canonically as `str.from_float`"),
+        "the v1 reference must cover Float formatting"
+    );
+    let keywords = "Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail`";
+    assert!(reference.contains(keywords), "the v1 keyword list must stay unchanged");
+    assert!(!keywords.contains("Float"), "Float is a built-in type name, not a keyword");
+    for line in [
+        "- `KRV-E362` no-fix — `number literal out of range`",
+        "- `KRV-R010` no-fix — `number out of range`",
+    ] {
+        assert!(text.contains(line), "v1 catalog must list: {line}");
+    }
+    for line in [
+        "- `str.from_float(x: Float) -> String` — canonical finite decimal text",
+        "- `str.parse_float(s: String) -> Float | Null` — optional leading `-`",
+        "- `str.from_code_point(code: Int) -> String` — one-scalar String",
+        "- `math.abs(x: Float) -> Float` — absolute value.",
+        "- `math.to_int(x: Float) -> Int` — truncate toward zero; out of Int range: KRV-R010.",
+        "- `String.is_digit() -> Bool` — true when `s` is one ASCII digit `0`-`9`.",
+        "- `String.code_point(i: Int) -> Int` — Unicode scalar value at scalar index `i`; out of range: KRV-R003.",
+        "- `List.sort()` — in place, stable, ascending (Int and Float numeric, String by scalar order). Only `[Int]`, `[Float]`, and `[String]`; other element types: KRV-E332.",
+    ] {
+        assert!(text.contains(line), "v1 spec must print the G4 stdlib line: {line}");
+    }
+    let stdlib = fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spec/v1/stdlib.md"),
+    )
+    .unwrap();
+    let sigs = stdlib.lines().filter(|l| l.starts_with("- `")).count();
+    assert_eq!(sigs, 78, "the v1 stdlib must have 78 signature lines");
+    let counts = fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../spec/v1/counts.md"),
+    )
+    .unwrap();
+    assert!(counts.contains("| Stdlib signatures | 78 |"), "the v1 counts ledger must record 78 stdlib signatures");
+    assert!(counts.contains("| Error codes | 102 |"), "the v1 counts ledger must record 102 error codes");
+    assert!(counts.contains("2,848 (budget 2,850)"), "the v1 counts ledger must record the CI token gate");
 }

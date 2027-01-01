@@ -430,6 +430,7 @@ impl<'a> Formatter<'a> {
             PatKind::Wildcard => out.push('_'),
             PatKind::Binding { name, .. } => out.push_str(name),
             PatKind::Int(n) => out.push_str(&n.to_string()),
+            PatKind::Float(x) => out.push_str(&crate::float_fmt::format_float(*x)),
             PatKind::Str(s) => out.push_str(&quote_string(s)),
             PatKind::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
             PatKind::Null => out.push_str("null"),
@@ -533,6 +534,7 @@ impl<'a> Formatter<'a> {
         match &e.kind {
             ExprKind::Int(n) => out.push_str(&n.to_string()),
             ExprKind::IntBad => out.push('0'),
+            ExprKind::Float(x) => out.push_str(&crate::float_fmt::format_float(*x)),
             ExprKind::Str(s) => out.push_str(&quote_string(s)),
             ExprKind::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
             ExprKind::Null => out.push_str("null"),

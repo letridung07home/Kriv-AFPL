@@ -727,6 +727,19 @@ impl<'a> Checker<'a> {
             ("json", "stringify") => Some((vec![Type::Json, Type::Int], Type::String, None)),
             ("str", "from_int") => Some((vec![Type::Int], Type::String, None)),
             ("str", "parse_int") => Some((vec![Type::String], Type::Nullable(Box::new(Type::Int)), None)),
+            ("str", "from_float") if crate::v1::enabled() => Some((vec![Type::Float], Type::String, None)),
+            ("str", "parse_float") if crate::v1::enabled() => Some((vec![Type::String], Type::Nullable(Box::new(Type::Float)), None)),
+            ("str", "from_code_point") if crate::v1::enabled() => Some((vec![Type::Int], Type::String, None)),
+            ("math", "abs") if crate::v1::enabled() => Some((vec![Type::Float], Type::Float, None)),
+            ("math", "floor") if crate::v1::enabled() => Some((vec![Type::Float], Type::Float, None)),
+            ("math", "ceil") if crate::v1::enabled() => Some((vec![Type::Float], Type::Float, None)),
+            ("math", "round") if crate::v1::enabled() => Some((vec![Type::Float], Type::Float, None)),
+            ("math", "sqrt") if crate::v1::enabled() => Some((vec![Type::Float], Type::Float, None)),
+            ("math", "pow") if crate::v1::enabled() => Some((vec![Type::Float, Type::Float], Type::Float, None)),
+            ("math", "min") if crate::v1::enabled() => Some((vec![Type::Float, Type::Float], Type::Float, None)),
+            ("math", "max") if crate::v1::enabled() => Some((vec![Type::Float, Type::Float], Type::Float, None)),
+            ("math", "to_float") if crate::v1::enabled() => Some((vec![Type::Int], Type::Float, None)),
+            ("math", "to_int") if crate::v1::enabled() => Some((vec![Type::Float], Type::Int, None)),
             _ => None,
         };
         let Some((params, ret, cap)) = spec else {
@@ -860,6 +873,13 @@ impl<'a> Checker<'a> {
                     "slice" => Some((lookup.to_string(), vec![Type::Int, Type::Int], Type::String, None)),
                     "split" => Some((lookup.to_string(), vec![Type::String], Type::List(Box::new(Type::String)), None)),
                     "trim" | "to_lower" | "to_upper" => Some((lookup.to_string(), vec![], Type::String, None)),
+                    "is_digit" | "is_alpha" | "is_alphanumeric" | "is_space" | "is_upper" | "is_lower"
+                        if crate::v1::enabled() => {
+                            Some((lookup.to_string(), vec![], Type::Bool, None))
+                        }
+                    "code_point" if crate::v1::enabled() => {
+                        Some((lookup.to_string(), vec![Type::Int], Type::Int, None))
+                    }
                     _ => None,
                 }
             }
@@ -872,11 +892,18 @@ impl<'a> Checker<'a> {
                     "insert" => Some((lookup.to_string(), vec![Type::Int, elem_ty], Type::Null, None)),
                     "remove" => Some((lookup.to_string(), vec![Type::Int], elem_ty, None)),
                     "sort" => {
-                        if matches!(elem_ty, Type::Int | Type::String) {
+                        let sortable = matches!(elem_ty, Type::Int | Type::String)
+                            || (crate::v1::enabled() && matches!(elem_ty, Type::Float));
+                        if sortable {
                             Some((lookup.to_string(), vec![], Type::Null, None))
                         } else {
                             let td = self.type_name(bt);
-                            let err = make_error(self.sources, "KRV-E332", member_span, &format!(".{}", name), "`[Int]` or `[String]`", &[("member", "sort"), ("found", &td)]);
+                            let sort_needed = if crate::v1::enabled() {
+                                "`[Int]`, `[Float]`, or `[String]`"
+                            } else {
+                                "`[Int]` or `[String]`"
+                            };
+                            let err = make_error(self.sources, "KRV-E332", member_span, &format!(".{}", name), sort_needed, &[("member", "sort"), ("found", &td)]);
                             self.errors.push(err);
                             for a in args.iter_mut() {
                                 self.check_expr(a, None);

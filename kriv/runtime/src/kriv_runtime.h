@@ -19,12 +19,14 @@ enum {
   K_VARIANT = 7,
   K_TCP = 8,
   K_BOX = 9,
-  K_CLOSURE = 10
+  K_CLOSURE = 10,
+  K_FLOAT = 11
 };
 
 static inline KVal KNull(void) { KVal v; v.tag = K_NULL; v.payload = 0; return v; }
 static inline KVal KBool(int b) { KVal v; v.tag = K_BOOL; v.payload = b ? 1 : 0; return v; }
 static inline KVal KInt(int64_t i) { KVal v; v.tag = K_INT; v.payload = i; return v; }
+static inline KVal KFloatBits(int64_t bits) { KVal v; v.tag = K_FLOAT; v.payload = bits; return v; }
 static inline int64_t k_i(KVal v) { return v.payload; }
 static inline int k_b(KVal v) { return v.payload != 0; }
 
@@ -68,6 +70,38 @@ KVal kriv_str_to_upper(KVal s);
 KVal kriv_str_len(KVal s);
 KVal kriv_str_from_int(KVal n);
 KVal kriv_str_parse_int(KVal s);
+KVal kriv_str_from_float(KVal x);
+KVal kriv_str_parse_float(KVal s);
+KVal kriv_str_from_code_point(KVal code, int32_t line);
+KVal kriv_str_is_digit(KVal s);
+KVal kriv_str_is_alpha(KVal s);
+KVal kriv_str_is_alphanumeric(KVal s);
+KVal kriv_str_is_space(KVal s);
+KVal kriv_str_is_upper(KVal s);
+KVal kriv_str_is_lower(KVal s);
+KVal kriv_str_code_point(KVal s, KVal i, int32_t line);
+
+/* Float operations and math helpers */
+KVal kriv_float_add(KVal a, KVal b, int32_t line);
+KVal kriv_float_sub(KVal a, KVal b, int32_t line);
+KVal kriv_float_mul(KVal a, KVal b, int32_t line);
+KVal kriv_float_div(KVal a, KVal b, int32_t line);
+KVal kriv_float_neg(KVal a);
+KVal kriv_float_lt(KVal a, KVal b);
+KVal kriv_float_le(KVal a, KVal b);
+KVal kriv_float_gt(KVal a, KVal b);
+KVal kriv_float_ge(KVal a, KVal b);
+int32_t kriv_float_pat(KVal v, int64_t bits);
+KVal kriv_math_abs(KVal x);
+KVal kriv_math_floor(KVal x);
+KVal kriv_math_ceil(KVal x);
+KVal kriv_math_round(KVal x);
+KVal kriv_math_sqrt(KVal x, int32_t line);
+KVal kriv_math_pow(KVal x, KVal y, int32_t line);
+KVal kriv_math_min(KVal a, KVal b);
+KVal kriv_math_max(KVal a, KVal b);
+KVal kriv_math_to_float(KVal n);
+KVal kriv_math_to_int(KVal x, int32_t line);
 
 /* Lists */
 KVal kriv_list_len(KVal l);
@@ -79,6 +113,7 @@ void kriv_list_insert(KVal l, KVal i, KVal v, int32_t line);
 KVal kriv_list_remove(KVal l, KVal i, int32_t line);
 void kriv_list_sort_int(KVal l);
 void kriv_list_sort_str(KVal l);
+void kriv_list_sort_float(KVal l);
 KVal kriv_list_join(KVal l, KVal sep);
 void kriv_list_sort_by(KVal l, KVal cmp, int32_t line);
 KVal kriv_list_map(KVal l, KVal f, int32_t line);
@@ -112,6 +147,7 @@ KVal kriv_equal(KVal a, KVal b, int32_t line);
 
 /* JSON */
 KVal kriv_json_parse(KVal text, int32_t line);
+KVal kriv_json_parse_v1(KVal text, int32_t line);
 KVal kriv_json_stringify(KVal v, KVal indent, int32_t line);
 
 /* World capabilities: real providers in build/run builds, fake providers in test builds */

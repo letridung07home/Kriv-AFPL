@@ -248,6 +248,9 @@ impl<'a> Checker<'a> {
     }
 
     pub(super) fn known_type_name(&self, name: &str) -> bool {
+        if crate::v1::enabled() && name == "Float" {
+            return true;
+        }
         if matches!(
             name,
             "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
@@ -346,6 +349,7 @@ impl<'a> Checker<'a> {
 
     pub(super) fn type_lookup(&self, name: &str) -> Option<Type> {
         match name {
+            "Float" if crate::v1::enabled() => return Some(Type::Float),
             "Int" => return Some(Type::Int),
             "Bool" => return Some(Type::Bool),
             "String" => return Some(Type::String),

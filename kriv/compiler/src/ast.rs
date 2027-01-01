@@ -221,6 +221,7 @@ impl FnType {
 pub enum Type {
     Error,
     Int,
+    Float,
     Bool,
     String,
     Null,
@@ -247,6 +248,7 @@ impl Type {
         match self {
             Type::Error => "?".to_string(),
             Type::Int => "Int".to_string(),
+            Type::Float => "Float".to_string(),
             Type::Bool => "Bool".to_string(),
             Type::String => "String".to_string(),
             Type::Null => "Null".to_string(),
@@ -529,6 +531,7 @@ pub enum PatKind {
     Wildcard,
     Binding { name: String, binding: u32 },
     Int(i64),
+    Float(f64),
     Str(String),
     Bool(bool),
     Null,
@@ -601,6 +604,7 @@ pub enum VariantLitKind {
 pub enum ExprKind {
     Int(i64),
     IntBad,
+    Float(f64),
     Str(String),
     Bool(bool),
     Null,

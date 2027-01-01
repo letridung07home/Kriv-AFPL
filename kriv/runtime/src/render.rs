@@ -6,10 +6,11 @@ use std::os::raw::c_char;
 use crate::collections::map_find;
 use crate::escape::quote_scalars;
 use crate::equality::eq_quiet;
+use crate::float::format_float;
 use crate::value::{
-    as_bool, as_int, list_items, map_entries, str_ref, struct_fields, struct_type_id,
-    variant_fields, variant_index, variant_type_id, KProgramInfo, KTypeInfo, KVal, K_BOOL, K_INT,
-    K_LIST, K_MAP, K_NULL, K_STR, K_STRUCT, K_TCP, K_VARIANT,
+    as_bool, as_float, as_int, list_items, map_entries, str_ref, struct_fields, struct_type_id,
+    variant_fields, variant_index, variant_type_id, KProgramInfo, KTypeInfo, KVal, K_BOOL, K_FLOAT,
+    K_INT, K_LIST, K_MAP, K_NULL, K_STR, K_STRUCT, K_TCP, K_VARIANT,
 };
 
 extern "C" {
@@ -52,6 +53,7 @@ pub(crate) fn render(v: KVal) -> String {
             K_NULL => "null".to_string(),
             K_BOOL => if as_bool(v) { "true" } else { "false" }.to_string(),
             K_INT => as_int(v).to_string(),
+            K_FLOAT => format_float(as_float(v)),
             K_STR => render_string_escaped(str_ref(v)),
             K_LIST => {
                 let items = list_items(v);
@@ -139,7 +141,7 @@ pub(crate) fn diff_path(a: KVal, b: KVal) -> String {
             return String::new();
         }
         match a.tag {
-            K_NULL | K_BOOL | K_INT | K_TCP => String::new(),
+            K_NULL | K_BOOL | K_INT | K_FLOAT | K_TCP => String::new(),
             K_STR => {
                 let sa = str_ref(a);
                 let sb = str_ref(b);

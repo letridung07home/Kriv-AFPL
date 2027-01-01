@@ -101,6 +101,7 @@ fn sanitize(s: &str) -> String {
 fn encode_type(t: &Type, defs: &[TypeDef]) -> String {
     match t {
         Type::Int => "i".to_string(),
+        Type::Float => "d".to_string(),
         Type::Bool => "b".to_string(),
         Type::String => "s".to_string(),
         Type::Null => "z".to_string(),
@@ -827,6 +828,7 @@ impl<'a> Cg<'a> {
         match &pat.kind {
             PatKind::Wildcard | PatKind::Binding { .. } => "1".to_string(),
             PatKind::Int(n) => format!("({}.tag == K_INT && k_i({}) == {})", val, val, n),
+            PatKind::Float(x) => format!("(kriv_float_pat({}, (int64_t)0x{:016x}ULL) != 0)", val, x.to_bits()),
             PatKind::Str(s) => {
                 let k = self.new_tmp();
                 let _ = writeln!(out, "  KVal {} = {};", k, self.keep(&format!("kriv_str_lit({})", c_string(s))));
@@ -876,7 +878,7 @@ impl<'a> Cg<'a> {
                     let _ = writeln!(out, "  KVal v{} = {};", binding, val);
                 }
             }
-            PatKind::Int(_) | PatKind::Str(_) | PatKind::Bool(_) | PatKind::Null => {}
+            PatKind::Int(_) | PatKind::Float(_) | PatKind::Str(_) | PatKind::Bool(_) | PatKind::Null => {}
             PatKind::Variant { payload, res, .. } => {
                 match payload {
                     PatPayload::Unit => {}
@@ -1004,6 +1006,7 @@ impl<'a> Cg<'a> {
                     format!("KInt({})", n)
                 }
             }
+            ExprKind::Float(x) => format!("KFloatBits((int64_t)0x{:016x}ULL)", x.to_bits()),
             ExprKind::Str(s) => self.temp_keep(out, &format!("kriv_str_lit({})", c_string(s))),
             ExprKind::Bool(b) => format!("KBool({})", if *b { 1 } else { 0 }),
             ExprKind::Null => "KNull()".to_string(),
@@ -1067,7 +1070,13 @@ impl<'a> Cg<'a> {
             ExprKind::Unary { op, expr } => {
                 let x = self.emit_expr(expr, out);
                 match op {
-                    UnOp::Neg => format!("kriv_int_neg({})", x),
+                    UnOp::Neg => {
+                        if matches!(expr.ty, Type::Float) {
+                            format!("kriv_float_neg({})", x)
+                        } else {
+                            format!("kriv_int_neg({})", x)
+                        }
+                    }
                     UnOp::Not => format!("KBool(!k_b({}))", x),
                 }
             }
@@ -1092,13 +1101,33 @@ impl<'a> Cg<'a> {
                     BinOp::Add => {
                         if matches!(e.ty, Type::String) {
                             self.temp_keep(out, &format!("kriv_str_concat({}, {})", l, r))
+                        } else if matches!(e.ty, Type::Float) {
+                            self.temp_keep(out, &format!("kriv_float_add({}, {}, {})", l, r, line))
                         } else {
                             format!("kriv_int_add({}, {})", l, r)
                         }
                     }
-                    BinOp::Sub => format!("kriv_int_sub({}, {})", l, r),
-                    BinOp::Mul => format!("kriv_int_mul({}, {})", l, r),
-                    BinOp::Div => format!("kriv_int_div({}, {}, {})", l, r, line),
+                    BinOp::Sub => {
+                        if matches!(e.ty, Type::Float) {
+                            self.temp_keep(out, &format!("kriv_float_sub({}, {}, {})", l, r, line))
+                        } else {
+                            format!("kriv_int_sub({}, {})", l, r)
+                        }
+                    }
+                    BinOp::Mul => {
+                        if matches!(e.ty, Type::Float) {
+                            self.temp_keep(out, &format!("kriv_float_mul({}, {}, {})", l, r, line))
+                        } else {
+                            format!("kriv_int_mul({}, {})", l, r)
+                        }
+                    }
+                    BinOp::Div => {
+                        if matches!(e.ty, Type::Float) {
+                            self.temp_keep(out, &format!("kriv_float_div({}, {}, {})", l, r, line))
+                        } else {
+                            format!("kriv_int_div({}, {}, {})", l, r, line)
+                        }
+                    }
                     BinOp::Mod => format!("kriv_int_mod({}, {}, {})", l, r, line),
                     BinOp::Eq => format!("KBool(k_b(kriv_equal({}, {}, {})))", l, r, line),
                     BinOp::Ne => format!("KBool(!k_b(kriv_equal({}, {}, {})))", l, r, line),
@@ -1106,6 +1135,14 @@ impl<'a> Cg<'a> {
                         let cop = bin_op_c(*op);
                         if matches!(left.ty, Type::String) {
                             format!("KBool(k_i(kriv_str_cmp({}, {})) {} 0)", l, r, cop)
+                        } else if matches!(left.ty, Type::Float) {
+                            let f = match op {
+                                BinOp::Lt => "kriv_float_lt",
+                                BinOp::Le => "kriv_float_le",
+                                BinOp::Gt => "kriv_float_gt",
+                                _ => "kriv_float_ge",
+                            };
+                            format!("KBool(k_b({}({}, {})))", f, l, r)
                         } else {
                             format!("KBool(k_i({}) {} k_i({}))", l, cop, r)
                         }
@@ -1385,6 +1422,13 @@ impl<'a> Cg<'a> {
             "String.trim" => self.temp_keep(out, &format!("kriv_str_trim({})", b)),
             "String.to_lower" => self.temp_keep(out, &format!("kriv_str_to_lower({})", b)),
             "String.to_upper" => self.temp_keep(out, &format!("kriv_str_to_upper({})", b)),
+            "String.is_digit" => self.temp_keep(out, &format!("kriv_str_is_digit({})", b)),
+            "String.is_alpha" => self.temp_keep(out, &format!("kriv_str_is_alpha({})", b)),
+            "String.is_alphanumeric" => self.temp_keep(out, &format!("kriv_str_is_alphanumeric({})", b)),
+            "String.is_space" => self.temp_keep(out, &format!("kriv_str_is_space({})", b)),
+            "String.is_upper" => self.temp_keep(out, &format!("kriv_str_is_upper({})", b)),
+            "String.is_lower" => self.temp_keep(out, &format!("kriv_str_is_lower({})", b)),
+            "String.code_point" => self.temp_keep(out, &format!("kriv_str_code_point({}, {}, {})", b, a[0], line)),
             "List.push" => {
                 let _ = writeln!(out, "  kriv_list_push({}, {});", b, a[0]);
                 "KNull()".to_string()
@@ -1399,6 +1443,8 @@ impl<'a> Cg<'a> {
                 if let Type::List(elem) = base_ty {
                     if matches!(**elem, Type::Int) {
                         let _ = writeln!(out, "  kriv_list_sort_int({});", b);
+                    } else if matches!(**elem, Type::Float) {
+                        let _ = writeln!(out, "  kriv_list_sort_float({});", b);
                     } else {
                         let _ = writeln!(out, "  kriv_list_sort_str({});", b);
                     }
@@ -1514,10 +1560,26 @@ impl<'a> Cg<'a> {
                     arg_vals.push(self.emit_expr(a, out));
                 }
                 match path.as_str() {
-                    "json.parse" => self.temp_keep(out, &format!("kriv_json_parse({}, {})", arg_vals[0], line)),
+                    "json.parse" => {
+                        let f = if crate::v1::enabled() { "kriv_json_parse_v1" } else { "kriv_json_parse" };
+                        self.temp_keep(out, &format!("{}({}, {})", f, arg_vals[0], line))
+                    }
                     "json.stringify" => self.temp_keep(out, &format!("kriv_json_stringify({}, {}, {})", arg_vals[0], arg_vals[1], line)),
                     "str.from_int" => self.temp_keep(out, &format!("kriv_str_from_int({})", arg_vals[0])),
                     "str.parse_int" => self.temp_keep(out, &format!("kriv_str_parse_int({})", arg_vals[0])),
+                    "str.from_float" => self.temp_keep(out, &format!("kriv_str_from_float({})", arg_vals[0])),
+                    "str.parse_float" => self.temp_keep(out, &format!("kriv_str_parse_float({})", arg_vals[0])),
+                    "str.from_code_point" => self.temp_keep(out, &format!("kriv_str_from_code_point({}, {})", arg_vals[0], line)),
+                    "math.abs" => self.temp_keep(out, &format!("kriv_math_abs({})", arg_vals[0])),
+                    "math.floor" => self.temp_keep(out, &format!("kriv_math_floor({})", arg_vals[0])),
+                    "math.ceil" => self.temp_keep(out, &format!("kriv_math_ceil({})", arg_vals[0])),
+                    "math.round" => self.temp_keep(out, &format!("kriv_math_round({})", arg_vals[0])),
+                    "math.sqrt" => self.temp_keep(out, &format!("kriv_math_sqrt({}, {})", arg_vals[0], line)),
+                    "math.pow" => self.temp_keep(out, &format!("kriv_math_pow({}, {}, {})", arg_vals[0], arg_vals[1], line)),
+                    "math.min" => self.temp_keep(out, &format!("kriv_math_min({}, {})", arg_vals[0], arg_vals[1])),
+                    "math.max" => self.temp_keep(out, &format!("kriv_math_max({}, {})", arg_vals[0], arg_vals[1])),
+                    "math.to_float" => self.temp_keep(out, &format!("kriv_math_to_float({})", arg_vals[0])),
+                    "math.to_int" => self.temp_keep(out, &format!("kriv_math_to_int({}, {})", arg_vals[0], line)),
                     "console.print" => {
                         let _ = writeln!(out, "  kriv_console_print({});", arg_vals[0]);
                         "KNull()".to_string()
@@ -1605,6 +1667,13 @@ impl<'a> Cg<'a> {
                     "String.trim" => self.temp_keep(out, &format!("kriv_str_trim({})", b)),
                     "String.to_lower" => self.temp_keep(out, &format!("kriv_str_to_lower({})", b)),
                     "String.to_upper" => self.temp_keep(out, &format!("kriv_str_to_upper({})", b)),
+            "String.is_digit" => self.temp_keep(out, &format!("kriv_str_is_digit({})", b)),
+            "String.is_alpha" => self.temp_keep(out, &format!("kriv_str_is_alpha({})", b)),
+            "String.is_alphanumeric" => self.temp_keep(out, &format!("kriv_str_is_alphanumeric({})", b)),
+            "String.is_space" => self.temp_keep(out, &format!("kriv_str_is_space({})", b)),
+            "String.is_upper" => self.temp_keep(out, &format!("kriv_str_is_upper({})", b)),
+            "String.is_lower" => self.temp_keep(out, &format!("kriv_str_is_lower({})", b)),
+            "String.code_point" => self.temp_keep(out, &format!("kriv_str_code_point({}, {}, {})", b, a[0], line)),
                     "List.push" => {
                         let _ = writeln!(out, "  kriv_list_push({}, {});", b, a[0]);
                         "KNull()".to_string()
@@ -1619,6 +1688,8 @@ impl<'a> Cg<'a> {
                         if let Type::List(elem) = &base_expr.ty {
                             if matches!(**elem, Type::Int) {
                                 let _ = writeln!(out, "  kriv_list_sort_int({});", b);
+                            } else if matches!(**elem, Type::Float) {
+                                let _ = writeln!(out, "  kriv_list_sort_float({});", b);
                             } else {
                                 let _ = writeln!(out, "  kriv_list_sort_str({});", b);
                             }

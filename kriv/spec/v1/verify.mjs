@@ -202,6 +202,32 @@ check("v1 error catalog: KRV-E326, KRV-E331 and KRV-E112 carry the G3 updates", 
   return "E326, E331, E112 updated";
 });
 
+check("v1 error catalog: KRV-E362 and KRV-R010 are present as no-fix rows", () => {
+  const e362 = catalog.get("KRV-E362");
+  assert(e362, "KRV-E362 missing");
+  assert(e362.state === "no-fix", `KRV-E362 state is ${e362.state}`);
+  assert(e362.template === "number literal out of range", "KRV-E362 message template changed");
+  assert(e362.needed.includes("`a finite Float literal`"), `KRV-E362 needed changed: ${e362.needed}`);
+  const r010 = catalog.get("KRV-R010");
+  assert(r010, "KRV-R010 missing");
+  assert(r010.state === "no-fix", `KRV-R010 state is ${r010.state}`);
+  assert(r010.template === "number out of range", "KRV-R010 message template changed");
+  return "E362 and R010 present with no-fix state";
+});
+
+check("v1 error catalog: G4 row updates are present", () => {
+  assert(catalog.get("KRV-E107").rule.includes("`Float`") && catalog.get("KRV-E107").rule.includes("`math`"), "E107 rule names Float and math");
+  assert(catalog.get("KRV-E317").rule.includes("two Ints, two Floats, or two Strings"), "E317 needed text rule");
+  assert(catalog.get("KRV-E318").rule.includes("KRV-E317"), "E318 rule names E317 for Float cases");
+  assert(catalog.get("KRV-E319").rule.includes("Int and Float are distinct types"), "E319 rule notes Int and Float");
+  assert(catalog.get("KRV-E332").needed.includes("`[Float]`"), "E332 needed lists Float");
+  assert(catalog.get("KRV-E341").rule.includes("Float"), "E341 rule notes Float");
+  assert(catalog.get("KRV-R002").rule !== undefined && catalog.get("KRV-R002").needed.includes("Float"), "R002 raised-by list names Float");
+  assert(catalog.get("KRV-R003").needed.includes("String.code_point"), "R003 raised-by list names String.code_point");
+  assert(catalog.get("KRV-R004").needed.includes("math.sqrt") && catalog.get("KRV-R004").needed.includes("math.pow") && catalog.get("KRV-R004").needed.includes("str.from_code_point"), "R004 raised-by list names the G4 helpers");
+  return "R002, R003, R004, E107, E317, E318, E319, E332, E341 updated";
+});
+
 check("v1 catalog: reference cites only v1 catalog codes", () => {
   const cited = [...new Set([...REFERENCE.matchAll(CODE_RE)].map((m) => m[0]))];
   const unknown = cited.filter((c) => !catalog.has(c));
@@ -232,6 +258,53 @@ const V1_STDLIB_ADDED = [
   "- `List.fold(init: U, f: fn(U, T) -> U) -> U` — left fold: `f(acc, x)` for each element in order, from `init`; `f` pure; failure propagates.",
 ];
 
+const V1_G4_PURE_ADDED = [
+  "- `str.from_float(x: Float) -> String` — canonical finite decimal text: shortest round-trip digits; plain decimal for `0` and `1e-4 <= |x| < 1e15`, else lowercase `e` with explicit sign; always includes `.` or `e`; `-0.0` prints `-0.0`.",
+  "- `str.parse_float(s: String) -> Float | Null` — optional leading `-`, digits, optional `.` and digits, optional exponent (`e`/`E`, optional sign, digits); no spaces, leading `+`, `_`, `NaN`, or `Infinity`; `null` if malformed or not finite.",
+  "- `str.from_code_point(code: Int) -> String` — one-scalar String for Unicode scalar value `code` (`0` to `0x10FFFF`, excluding `0xD800` to `0xDFFF`); invalid: KRV-R004.",
+];
+
+const V1_G4_MATH = [
+  "## Math",
+  "",
+  "- `math.abs(x: Float) -> Float` — absolute value.",
+  "- `math.floor(x: Float) -> Float` — largest integral Float `<= x`.",
+  "- `math.ceil(x: Float) -> Float` — smallest integral Float `>= x`.",
+  "- `math.round(x: Float) -> Float` — nearest integral Float; ties away from zero.",
+  "- `math.sqrt(x: Float) -> Float` — square root; `x < 0`: KRV-R004.",
+  "- `math.pow(x: Float, y: Float) -> Float` — `x` raised to `y`; domain error: KRV-R004; overflow: KRV-R010.",
+  "- `math.min(a: Float, b: Float) -> Float` — smaller argument; equal values return `a`.",
+  "- `math.max(a: Float, b: Float) -> Float` — larger argument; equal values return `a`.",
+  "- `math.to_float(n: Int) -> Float` — nearest binary64 value (ties to even).",
+  "- `math.to_int(x: Float) -> Int` — truncate toward zero; out of Int range: KRV-R010.",
+  "",
+];
+
+const V1_G4_STRING_ADDED = [
+  "- `String.is_digit() -> Bool` — true when `s` is one ASCII digit `0`-`9`.",
+  "- `String.is_alpha() -> Bool` — true when `s` is one ASCII letter `A`-`Z` or `a`-`z`.",
+  "- `String.is_alphanumeric() -> Bool` — true when `s` is one ASCII letter or digit.",
+  "- `String.is_space() -> Bool` — true when `s` is one ASCII whitespace scalar (U+0009 to U+000D, U+0020).",
+  "- `String.is_upper() -> Bool` — true when `s` is one ASCII uppercase letter `A`-`Z`.",
+  "- `String.is_lower() -> Bool` — true when `s` is one ASCII lowercase letter `a`-`z`.",
+  "- `String.code_point(i: Int) -> Int` — Unicode scalar value at scalar index `i`; out of range: KRV-R003.",
+];
+
+const V1_G4_UPDATED = [
+  [
+    "- `json.parse(",
+    "- `json.parse(text: String) -> Json | Null` — strict RFC 8259 JSON. Returns `null` when the text is not valid JSON, an integer token is outside Int range, or a number token is not finite. Integer tokens in Int range are `Json.Int`; tokens with a fraction or exponent are `Json.Float`. Text `null` returns `Json.Null`. Duplicate object keys: the last value wins and the key keeps its first position.",
+  ],
+  [
+    "- `json.stringify(",
+    "- `json.stringify(v: Json, indent: Int) -> String` — valid JSON text, no trailing newline. `Json.Float(x)` writes `str.from_float(x)`. `indent == 0`: compact, no spaces (`{\"a\":1}`). `indent > 0`: newlines and exactly `indent` spaces per level; each object member is on its own line as `\"key\": value`, separated by `,` at the end of the line; the closing `}` is indented like the line that holds the opening `{`; arrays put one element per line the same way; `{}` and `[]` stay on one line. Map keys keep insertion order. Strings escape `\\\" \\\\ \\b \\f \\n \\r \\t` and other scalars below U+0020 as `\\u00xx` (lowercase hex). `indent < 0` fails with KRV-R004.",
+  ],
+  [
+    "- `List.sort()",
+    "- `List.sort()` — in place, stable, ascending (Int and Float numeric, String by scalar order). Only `[Int]`, `[Float]`, and `[String]`; other element types: KRV-E332.",
+  ],
+];
+
 function expectedV1Stdlib() {
   const v0 = readText(path.join(V0_SPEC, "stdlib.md"));
   const lines = v0.split("\n");
@@ -240,20 +313,34 @@ function expectedV1Stdlib() {
   const joinIdx = lines.findIndex((line) => line.startsWith("- `List.join("));
   assert(joinIdx >= 0, "kriv/spec/stdlib.md has no List.join line");
   lines.splice(joinIdx + 1, 0, ...V1_STDLIB_ADDED);
+  for (const [prefix, replacement] of V1_G4_UPDATED) {
+    const idx = lines.findIndex((line) => line.startsWith(prefix));
+    assert(idx >= 0, `kriv/spec/stdlib.md has no ${prefix} line`);
+    lines[idx] = replacement;
+  }
+  const parseIntIdx = lines.findIndex((line) => line.startsWith("- `str.parse_int("));
+  assert(parseIntIdx >= 0, "kriv/spec/stdlib.md has no str.parse_int line");
+  lines.splice(parseIntIdx + 1, 0, ...V1_G4_PURE_ADDED);
+  const stringHeading = lines.indexOf("## String");
+  assert(stringHeading >= 0, "kriv/spec/stdlib.md has no String heading");
+  lines.splice(stringHeading, 0, ...V1_G4_MATH);
+  const toUpperIdx = lines.findIndex((line) => line.startsWith("- `String.to_upper("));
+  assert(toUpperIdx >= 0, "kriv/spec/stdlib.md has no String.to_upper line");
+  lines.splice(toUpperIdx + 1, 0, ...V1_G4_STRING_ADDED);
   return lines.join("\n");
 }
 
-check("v1 stdlib: v0 title changed and exactly the four helpers inserted after List.join", () => {
+check("v1 stdlib: v0 title changed, four helpers, and the G4 lines inserted", () => {
   assert(
     STDLIB === expectedV1Stdlib(),
-    "kriv/spec/v1/stdlib.md differs from the v0 stdlib with the v1 title and four helper lines",
+    "kriv/spec/v1/stdlib.md differs from the v0 stdlib with the v1 title, four helpers, and G4 lines",
   );
   assert(SOURCES.stdlibProblems.length === 0, SOURCES.stdlibProblems.join("; "));
   const sigs = SOURCES.signatures.map((s) => s.sig);
   const dupes = sigs.filter((s, i) => sigs.indexOf(s) !== i);
   assert(dupes.length === 0, `duplicate signatures: ${[...new Set(dupes)].join(", ")}`);
   assert(!STDLIB.includes("```"), "stdlib.md must stay a one-line list");
-  return `${sigs.length} signatures: v0 with the v1 title and four helpers`;
+  return `${sigs.length} signatures: v0 with the v1 title, four helpers, and G4 lines`;
 });
 
 check("v1 stdlib: error codes cited exist in the v1 catalog", () => {

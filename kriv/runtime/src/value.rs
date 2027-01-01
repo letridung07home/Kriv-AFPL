@@ -14,6 +14,7 @@ pub(crate) const K_VARIANT: i64 = 7;
 pub(crate) const K_TCP: i64 = 8;
 pub(crate) const K_BOX: i64 = 9;
 pub(crate) const K_CLOSURE: i64 = 10;
+pub(crate) const K_FLOAT: i64 = 11;
 
 #[repr(C)]
 pub(crate) struct KTemps {
@@ -43,6 +44,12 @@ pub(crate) fn as_bool(v: KVal) -> bool {
 }
 pub(crate) fn as_int(v: KVal) -> i64 {
     v.payload
+}
+pub(crate) fn k_float(x: f64) -> KVal {
+    KVal { tag: K_FLOAT, payload: x.to_bits() as i64 }
+}
+pub(crate) fn as_float(v: KVal) -> f64 {
+    f64::from_bits(v.payload as u64)
 }
 
 #[repr(C)]

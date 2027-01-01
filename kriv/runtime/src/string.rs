@@ -1,8 +1,9 @@
 //! String operations.
 
 use crate::construct::str_from_rust;
+use crate::float::{format_float, parse_float_str};
 use crate::runtime::fail_at;
-use crate::value::{alloc_str, alloc_list, as_int, k_bool, k_int, k_null, str_ref, KVal};
+use crate::value::{alloc_str, alloc_list, as_float, as_int, k_bool, k_float, k_int, k_null, str_ref, KVal};
 
 #[no_mangle]
 pub unsafe extern "C" fn kriv_str_concat(a: KVal, b: KVal) -> KVal {
@@ -184,6 +185,84 @@ pub unsafe extern "C" fn kriv_str_parse_int(s: KVal) -> KVal {
         Ok(n) => k_int(n),
         Err(_) => k_null(),
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_from_float(x: KVal) -> KVal {
+    str_from_rust(&format_float(as_float(x)))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_parse_float(s: KVal) -> KVal {
+    match parse_float_str(str_ref(s)) {
+        Some(x) => k_float(x),
+        None => k_null(),
+    }
+}
+
+fn single_scalar(sc: &[u32]) -> Option<u32> {
+    if sc.len() == 1 {
+        Some(sc[0])
+    } else {
+        None
+    }
+}
+
+fn is_ascii_digit(c: u32) -> bool {
+    (0x30..=0x39).contains(&c)
+}
+
+fn is_ascii_alpha(c: u32) -> bool {
+    (0x41..=0x5A).contains(&c) || (0x61..=0x7A).contains(&c)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_is_digit(s: KVal) -> KVal {
+    k_bool(matches!(single_scalar(str_ref(s)), Some(c) if is_ascii_digit(c)))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_is_alpha(s: KVal) -> KVal {
+    k_bool(matches!(single_scalar(str_ref(s)), Some(c) if is_ascii_alpha(c)))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_is_alphanumeric(s: KVal) -> KVal {
+    k_bool(matches!(single_scalar(str_ref(s)), Some(c) if is_ascii_digit(c) || is_ascii_alpha(c)))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_is_space(s: KVal) -> KVal {
+    k_bool(matches!(single_scalar(str_ref(s)), Some(c) if (0x09..=0x0D).contains(&c) || c == 0x20))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_is_upper(s: KVal) -> KVal {
+    k_bool(matches!(single_scalar(str_ref(s)), Some(c) if (0x41..=0x5A).contains(&c)))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_is_lower(s: KVal) -> KVal {
+    k_bool(matches!(single_scalar(str_ref(s)), Some(c) if (0x61..=0x7A).contains(&c)))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kriv_str_code_point(s: KVal, i: KVal, line: i32) -> KVal {
+    let sc = str_ref(s);
+    let idx = as_int(i);
+    if idx < 0 || idx as usize >= sc.len() {
+        fail_at(3, format!("index out of range: {} for length {}", idx, sc.len()), line);
+    }
+    k_int(sc[idx as usize] as i64)
+}
+
+#[no_mangle]
+pub extern "C" fn kriv_str_from_code_point(code: KVal, line: i32) -> KVal {
+    let c = as_int(code);
+    if !(0..=0x10FFFF).contains(&c) || (0xD800..=0xDFFF).contains(&c) {
+        fail_at(4, "invalid argument to str.from_code_point: invalid scalar", line);
+    }
+    alloc_str(vec![c as u32])
 }
 
 #[no_mangle]
