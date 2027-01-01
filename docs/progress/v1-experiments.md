@@ -1,6 +1,6 @@
 # v1 locked experiments (locked 2026-12-24)
 
-Status: locked in v1 Phase 0 (2026-12-24). Moved from [patch-plan.md](patch-plan.md) on 2026-12-24; the locked text is unchanged apart from link targets and heading levels. Gates and keep rule: [patch-plan.md](patch-plan.md#stage-goal-and-gates). Current feature spec delta and file layout: [v1-scope.md](v1-scope.md); evidence: [v1-evidence.md](v1-evidence.md); later features: [v1-later-features.md](v1-later-features.md); reference draft: [v1-reference-draft.md](v1-reference-draft.md); benchmark layout and Phases 3-4: [v1-later-phases.md](v1-later-phases.md).
+Status: locked in v1 Phase 0 (2026-12-24). Moved from the [v1 plan](../archive/plans/2027-01-01-v1-syntax-familiarity.md) on 2026-12-24; the locked text is unchanged apart from link targets and heading levels. Gates and keep rule: [archived v1 plan](../archive/plans/2027-01-01-v1-syntax-familiarity.md#stage-goal-and-gates). Current feature spec delta and file layout: [v1-scope.md](v1-scope.md); evidence: [v1-evidence.md](v1-evidence.md); later features: [v1-later-features.md](v1-later-features.md); reference draft: [v1-reference-draft.md](v1-reference-draft.md); benchmark layout and Phases 3-4: [v1-later-phases.md](v1-later-phases.md).
 
 ## Locked experiments
 
