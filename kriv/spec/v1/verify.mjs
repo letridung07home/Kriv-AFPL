@@ -11,12 +11,13 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import {
   CHARS_PER_TOKEN,
-  TOKEN_BUDGET,
+  V1_TOKEN_BUDGET,
   KRIV_DIR,
   displayV1Ledger,
   loadV1Sources,
   readText,
   renderCatalogV1,
+  renderStdlibV1,
   splitTableRow,
 } from "./spec_sources.mjs";
 
@@ -71,11 +72,13 @@ const CODE_RE = /KRV-[ERT]\d{3}/g;
 // 1. Reference budget
 // ---------------------------------------------------------------------------
 
-check("v1 reference budget: estimated tokens <= 2000", () => {
+check("v1 reference budget: estimated tokens <= 2250", () => {
   assert(
-    SOURCES.reference.estimatedTokens <= TOKEN_BUDGET,
-    `estimated ${SOURCES.reference.estimatedTokens} tokens (${SOURCES.reference.length} chars / ${CHARS_PER_TOKEN}) exceeds ${TOKEN_BUDGET}`,
+    SOURCES.reference.estimatedTokens <= V1_TOKEN_BUDGET,
+    `estimated ${SOURCES.reference.estimatedTokens} tokens (${SOURCES.reference.length} chars / ${CHARS_PER_TOKEN}) exceeds ${V1_TOKEN_BUDGET}`,
   );
+  const maxChars = Math.floor(V1_TOKEN_BUDGET * CHARS_PER_TOKEN);
+  assert(SOURCES.reference.length <= maxChars, `${SOURCES.reference.length} chars exceeds ${maxChars}`);
   return `${SOURCES.reference.estimatedTokens} tokens (chars/${CHARS_PER_TOKEN}), ${SOURCES.reference.length} chars`;
 });
 
@@ -154,6 +157,25 @@ check("v1 error catalog: KRV-E349-E352 are present as no-fix rows", () => {
   return "E349-E352 present with no-fix state";
 });
 
+check("v1 error catalog: KRV-E353 and KRV-E354 are present as no-fix rows", () => {
+  const expected = [
+    ["KRV-E353", "call needs a function, found {found}", "fn(...)"],
+    ["KRV-E354", "cannot compare {found}; it contains a function", "a type without function values"],
+  ];
+  const neededOf = (cell) => {
+    const parts = cell.split("→");
+    return parts[parts.length - 1].trim().replace(/^`(.*)`$/, "$1").replaceAll("\\|", "|");
+  };
+  for (const [code, template, needed] of expected) {
+    const row = catalog.get(code);
+    assert(row, `${code} missing`);
+    assert(row.state === "no-fix", `${code} state is ${row.state}`);
+    assert(row.template === template, `${code} message template changed`);
+    assert(neededOf(row.needed) === needed, `${code} needed changed: ${row.needed}`);
+  }
+  return "E353 and E354 present with no-fix state";
+});
+
 check("v1 catalog: reference cites only v1 catalog codes", () => {
   const cited = [...new Set([...REFERENCE.matchAll(CODE_RE)].map((m) => m[0]))];
   const unknown = cited.filter((c) => !catalog.has(c));
@@ -177,15 +199,35 @@ check("v1 catalog: every fix class reuses a v0 repair fixture", () => {
 // 4. Stdlib
 // ---------------------------------------------------------------------------
 
-check("v1 stdlib: exact copy of the frozen v0 stdlib.md", () => {
+const V1_STDLIB_ADDED = [
+  "- `List.sort_by(cmp: fn(T, T) -> Int)` — in place, stable; `cmp(a, b) < 0` puts `a` before `b`; any element type; `cmp` pure; failure propagates.",
+  "- `List.map(f: fn(T) -> U) -> [U]` — new list of `f(x)` in element order; `f` pure; failure propagates.",
+  "- `List.filter(pred: fn(T) -> Bool) -> [T]` — new list of elements where `pred(x)` is true, in order; `pred` pure; failure propagates.",
+  "- `List.fold(init: U, f: fn(U, T) -> U) -> U` — left fold: `f(acc, x)` for each element in order, from `init`; `f` pure; failure propagates.",
+];
+
+function expectedV1Stdlib() {
   const v0 = readText(path.join(V0_SPEC, "stdlib.md"));
-  assert(STDLIB === v0, "kriv/spec/v1/stdlib.md differs from kriv/spec/stdlib.md");
+  const lines = v0.split("\n");
+  assert(lines[0] === "# Kriv v0 stdlib", "kriv/spec/stdlib.md heading changed");
+  lines[0] = "# Kriv v1 stdlib";
+  const joinIdx = lines.findIndex((line) => line.startsWith("- `List.join("));
+  assert(joinIdx >= 0, "kriv/spec/stdlib.md has no List.join line");
+  lines.splice(joinIdx + 1, 0, ...V1_STDLIB_ADDED);
+  return lines.join("\n");
+}
+
+check("v1 stdlib: v0 title changed and exactly the four helpers inserted after List.join", () => {
+  assert(
+    STDLIB === expectedV1Stdlib(),
+    "kriv/spec/v1/stdlib.md differs from the v0 stdlib with the v1 title and four helper lines",
+  );
   assert(SOURCES.stdlibProblems.length === 0, SOURCES.stdlibProblems.join("; "));
   const sigs = SOURCES.signatures.map((s) => s.sig);
   const dupes = sigs.filter((s, i) => sigs.indexOf(s) !== i);
   assert(dupes.length === 0, `duplicate signatures: ${[...new Set(dupes)].join(", ")}`);
   assert(!STDLIB.includes("```"), "stdlib.md must stay a one-line list");
-  return `${sigs.length} signatures match v0`;
+  return `${sigs.length} signatures: v0 with the v1 title and four helpers`;
 });
 
 check("v1 stdlib: error codes cited exist in the v1 catalog", () => {
@@ -279,6 +321,15 @@ check("v1 catalog table: generated catalog_v1.rs matches the v1 catalog", () => 
     "catalog_v1.rs differs from the generator output; run node kriv/compiler/tools/gen_tables_v1.mjs",
   );
   return `${catalog.size} rows`;
+});
+
+check("v1 stdlib table: generated stdlib_v1.rs matches the v1 stdlib", () => {
+  const rust = readText(path.join(KRIV_DIR, "compiler", "src", "stdlib_v1.rs"));
+  assert(
+    rust === renderStdlibV1(SOURCES),
+    "stdlib_v1.rs differs from the generator output; run node kriv/compiler/tools/gen_tables_v1.mjs",
+  );
+  return `${SOURCES.signatures.length} signatures`;
 });
 
 // ---------------------------------------------------------------------------

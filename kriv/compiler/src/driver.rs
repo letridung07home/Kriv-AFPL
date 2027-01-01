@@ -344,7 +344,15 @@ fn compile_c(dir: &Path, c_source: &str, out_bin: &Path, fake: bool) -> Result<(
 }
 
 fn emit_and_compile(fe: &FrontEnd, mode: &GenMode, out_bin: &Path) -> Result<(), String> {
-    let c = codegen::generate(&fe.load.sources, &fe.load.modules, &fe.check.fn_sigs, &fe.check.type_defs, mode)?;
+    let c = codegen::generate(
+        &fe.load.sources,
+        &fe.load.modules,
+        &fe.check.fn_sigs,
+        &fe.check.type_defs,
+        &fe.check.lambda_captures,
+        &fe.check.captured_bindings,
+        mode,
+    )?;
     let dir = temp_build_dir()?;
     let fake = matches!(mode, GenMode::Test(_));
     let res = compile_c(&dir, &c, out_bin, fake);
@@ -495,7 +503,15 @@ fn cmd_test(args: &[String]) -> u8 {
     }
     let tests = collect_tests(&fe);
     let mode = GenMode::Test(&tests);
-    let c = match codegen::generate(&fe.load.sources, &fe.load.modules, &fe.check.fn_sigs, &fe.check.type_defs, &mode) {
+    let c = match codegen::generate(
+        &fe.load.sources,
+        &fe.load.modules,
+        &fe.check.fn_sigs,
+        &fe.check.type_defs,
+        &fe.check.lambda_captures,
+        &fe.check.captured_bindings,
+        &mode,
+    ) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -531,15 +547,15 @@ fn cmd_test(args: &[String]) -> u8 {
 }
 
 fn cmd_spec(_args: &[String]) -> u8 {
-    let (reference, catalog): (&str, &[crate::catalog::ErrorMeta]) = if crate::v1::enabled() {
-        (REFERENCE_V1, crate::catalog_v1::CATALOG)
+    let (reference, catalog, stdlib): (&str, &[crate::catalog::ErrorMeta], &[(&str, &str)]) = if crate::v1::enabled() {
+        (REFERENCE_V1, crate::catalog_v1::CATALOG, crate::stdlib_v1::STDLIB)
     } else {
-        (REFERENCE, crate::catalog::CATALOG)
+        (REFERENCE, crate::catalog::CATALOG, crate::stdlib::STDLIB)
     };
     let mut out = String::new();
     out.push_str(reference.trim_end());
     out.push_str("\n\n# Stdlib (generated from compiler tables)\n\n");
-    for (sig, rule) in crate::stdlib::STDLIB {
+    for (sig, rule) in stdlib {
         out.push_str(&format!("- `{}` — {}\n", sig, rule));
     }
     out.push_str("\n# Error codes (generated from compiler tables)\n\n");

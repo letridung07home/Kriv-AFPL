@@ -3,7 +3,7 @@ use crate::diagnostics::{make_edit, make_error, with_fix};
 use super::context::Checker;
 use super::is_namespace;
 use super::model::*;
-use super::types::{emit_e103, is_nullable, type_id_of};
+use super::types::{emit_e103, fits, is_nullable, type_id_of};
 
 /// TypeScript member names that map to one exact Kriv member name.
 fn ts_member_target(bt: &Type, name: &str) -> Option<&'static str> {
@@ -26,7 +26,7 @@ fn ts_member_target(bt: &Type, name: &str) -> Option<&'static str> {
 }
 
 impl<'a> Checker<'a> {
-    fn check_args_against(&mut self, fn_path: &str, args: &mut Vec<Expr>, params: &[Type], call_span: &Span) -> bool {
+    pub(super) fn check_args_against(&mut self, fn_path: &str, args: &mut Vec<Expr>, params: &[Type], call_span: &Span) -> bool {
         if args.len() != params.len() {
             let needed = params.len().to_string();
             let found = args.len().to_string();
@@ -53,64 +53,145 @@ impl<'a> Checker<'a> {
         true
     }
 
-    pub(super) fn check_call_expr(&mut self, e: &mut Expr, callee: &mut Expr, args: &mut Vec<Expr>) -> Type {
-        match &mut callee.kind {
-            ExprKind::Name(name) => {
-                let name_c = name.clone();
-                self.check_call_name(e, &name_c, &callee.span, args)
+    pub(super) fn callee_text(&self, callee: &Expr) -> String {
+        let mut c = callee;
+        while let ExprKind::Paren(inner) = &c.kind {
+            c = inner;
+        }
+        if matches!(c.kind, ExprKind::Lambda(_)) {
+            return "function".to_string();
+        }
+        self.src(&callee.span)
+    }
+
+    /// Check a call through a function value of type `ty`: argument checks,
+    /// capability requirements at the call site, and the `KRV-E353` error for a
+    /// non-function value.
+    fn check_value_call(&mut self, e: &mut Expr, callee: &Expr, ty: &Type, args: &mut Vec<Expr>) -> Type {
+        match ty {
+            Type::Fn(f) => {
+                let text = self.callee_text(callee);
+                if crate::v1::enabled() {
+                    self.record_fn_type_needs(&f.needs, &text, &e.span);
+                }
+                let params = f.params.clone();
+                self.check_args_against(&text, args, &params, &e.span);
+                e.res = Res::FnCall;
+                f.ret.as_ref().map(|r| (**r).clone()).unwrap_or(Type::Null)
             }
-            ExprKind::Field { base, name, member_span } => {
-                let name_c = name.clone();
-                let member_span = member_span.clone();
-                if let ExprKind::Name(bname) = &base.kind {
-                    let bname_c = bname.clone();
-                    if self.lookup_local(&bname_c).is_none() {
-                        if let Some(t) = self.type_lookup(&bname_c) {
-                            return self.check_variant_ctor(e, &bname_c, &mut t.clone(), &name_c, &member_span, args, &base.span);
-                        }
-                        if is_namespace(&bname_c) {
-                            base.ty = Type::Error;
-                            base.res = Res::Namespace(bname_c.clone());
-                            if bname_c == "fake" {
-                                return self.check_fake_call(e, &name_c, &member_span, args);
-                            }
-                            return self.check_stdlib_call(e, &bname_c, &name_c, &member_span, args);
-                        }
-                    }
-                }
-                let bt = self.check_expr(base, None);
-                if bt.is_error() {
-                    for a in args.iter_mut() {
-                        self.check_expr(a, None);
-                    }
-                    e.res = Res::Error;
-                    return Type::Error;
-                }
-                if let Type::Nullable(inner) = &bt {
-                    let found_src = self.src(&base.span);
-                    let needed = self.type_name(inner);
-                    let err = make_error(self.sources, "KRV-E324", &base.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
-                    self.errors.push(err);
-                    for a in args.iter_mut() {
-                        self.check_expr(a, None);
-                    }
-                    e.res = Res::Error;
-                    return Type::Error;
-                }
-                self.check_method_call(e, &bt, &name_c, &member_span, args)
-            }
-            _ => {
-                self.check_expr(callee, None);
+            Type::Error => {
                 for a in args.iter_mut() {
                     self.check_expr(a, None);
                 }
-                let src = self.src(&callee.span);
-                let err = make_error(self.sources, "KRV-E330", &callee.span, &src, "function name or constructor", &[("found", &src)]);
+                e.res = Res::Error;
+                Type::Error
+            }
+            other => {
+                let found = self.type_name(other);
+                let err = make_error(self.sources, "KRV-E353", &callee.span, &found, "fn(...)", &[("found", &found)]);
                 self.errors.push(err);
+                for a in args.iter_mut() {
+                    self.check_expr(a, None);
+                }
                 e.res = Res::Error;
                 Type::Error
             }
         }
+    }
+
+    pub(super) fn check_call_expr(&mut self, e: &mut Expr, callee: &mut Expr, args: &mut Vec<Expr>) -> Type {
+        if let ExprKind::Name(name) = &callee.kind {
+            let name_c = name.clone();
+            if crate::v1::enabled() {
+                if let Some((b, ty)) = self.lookup_local(&name_c) {
+                    callee.res = Res::Local(b);
+                    callee.ty = ty.clone();
+                    self.record_capture(b);
+                    return self.check_value_call(e, callee, &ty, args);
+                }
+            }
+            return self.check_call_name(e, &name_c, &callee.span, args);
+        }
+        if matches!(callee.kind, ExprKind::Field { .. }) {
+            let kind = std::mem::replace(&mut callee.kind, ExprKind::Error);
+            if let ExprKind::Field { mut base, name, member_span } = kind {
+                let ty = self.check_field_call_expr(e, callee, &mut base, &name, &member_span, args);
+                callee.kind = ExprKind::Field { base, name, member_span };
+                return ty;
+            }
+        }
+        let t = self.check_expr(callee, None);
+        if t.is_error() {
+            for a in args.iter_mut() {
+                self.check_expr(a, None);
+            }
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        if crate::v1::enabled() {
+            return self.check_value_call(e, callee, &t, args);
+        }
+        for a in args.iter_mut() {
+            self.check_expr(a, None);
+        }
+        let src = self.src(&callee.span);
+        let err = make_error(self.sources, "KRV-E330", &callee.span, &src, "function name or constructor", &[("found", &src)]);
+        self.errors.push(err);
+        e.res = Res::Error;
+        Type::Error
+    }
+
+    fn check_field_call_expr(&mut self, e: &mut Expr, callee: &mut Expr, base: &mut Expr, name: &str, member_span: &Span, args: &mut Vec<Expr>) -> Type {
+        if let ExprKind::Name(bname) = &base.kind {
+            let bname_c = bname.clone();
+            if self.lookup_local(&bname_c).is_none() {
+                if let Some(t) = self.type_lookup(&bname_c) {
+                    let mut tt = t.clone();
+                    return self.check_variant_ctor(e, &bname_c, &mut tt, name, member_span, args, &base.span);
+                }
+                if is_namespace(&bname_c) {
+                    base.ty = Type::Error;
+                    base.res = Res::Namespace(bname_c.clone());
+                    if bname_c == "fake" {
+                        return self.check_fake_call(e, name, member_span, args);
+                    }
+                    return self.check_stdlib_call(e, &bname_c, name, member_span, args);
+                }
+            }
+        }
+        let bt = self.check_expr(base, None);
+        if bt.is_error() {
+            for a in args.iter_mut() {
+                self.check_expr(a, None);
+            }
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        if let Type::Nullable(inner) = &bt {
+            let found_src = self.src(&base.span);
+            let needed = self.type_name(inner);
+            let err = make_error(self.sources, "KRV-E324", &base.span, &found_src, &needed, &[("found", &found_src), ("needed", &needed)]);
+            self.errors.push(err);
+            for a in args.iter_mut() {
+                self.check_expr(a, None);
+            }
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        if crate::v1::enabled() {
+            if let Some(id) = type_id_of(&bt) {
+                let def = self.type_defs[id as usize].clone();
+                if def.kind == TypeKind::Struct {
+                    if let Some(idx) = def.fields.iter().position(|(f, _)| f == name) {
+                        let fty = def.fields[idx].1.clone();
+                        callee.ty = fty.clone();
+                        callee.res = Res::FieldGet(idx as i32, false);
+                        return self.check_value_call(e, callee, &fty, args);
+                    }
+                }
+            }
+        }
+        self.check_method_call(e, &bt, name, member_span, args)
     }
 
     fn check_call_name(&mut self, e: &mut Expr, name: &str, callee_span: &Span, args: &mut Vec<Expr>) -> Type {
@@ -174,7 +255,8 @@ impl<'a> Checker<'a> {
         let sig = self.fn_sigs[sig_idx].clone();
         let params: Vec<Type> = sig.params.iter().map(|(_, t)| t.clone()).collect();
         self.check_args_against(name, args, &params, &e.span);
-        self.fn_calls.push((sig.module, sig.name.clone()));
+        let declared = declared_caps(&sig.needs);
+        self.record_named_call(sig.module, &sig.name.clone(), &declared);
         e.res = Res::FnRef(sig.module, sig.name.clone());
         sig.ret.clone().unwrap_or(Type::Null)
     }
@@ -291,13 +373,110 @@ impl<'a> Checker<'a> {
         let path = format!("{}.{}", ns, name);
         self.check_args_against(&path, args, &params, &e.span);
         if let Some(cap) = cap {
-            self.direct_caps.push(DirectCap { cap: cap.to_string(), callee: path.clone(), span: e.span.clone() });
+            self.record_direct_cap(cap, &path.clone(), &e.span.clone());
         }
         e.res = if log_fix { Res::Error } else { Res::Stdlib(path) };
         ret
     }
 
+    fn check_list_map(&mut self, e: &mut Expr, elem: &Type, args: &mut Vec<Expr>) -> Type {
+        if args.len() != 1 {
+            let needed = "1";
+            let found = args.len().to_string();
+            let span = args.first().map_or_else(|| e.span.clone(), |a| a.span.clone());
+            let err = make_error(self.sources, "KRV-E322", &span, &found, needed, &[("fn", "List.map"), ("needed", needed), ("found", &found)]);
+            self.errors.push(err);
+            for a in args.iter_mut() {
+                self.check_expr(a, None);
+            }
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        let t = self.check_expr(&mut args[0], None);
+        if t.is_error() {
+            e.res = Res::Error;
+            return Type::List(Box::new(Type::Error));
+        }
+        if let Type::Fn(f) = &t {
+            if f.params.len() == 1 && f.params[0] == *elem && f.ret.is_some() && f.needs.is_empty() {
+                let ret = (**f.ret.as_ref().unwrap()).clone();
+                e.res = Res::Method("List.map".to_string());
+                return Type::List(Box::new(ret));
+            }
+        }
+        let needed = format!("fn({}) -> U", self.type_name(elem));
+        let found = self.type_name(&t);
+        let err = make_error(self.sources, "KRV-E323", &args[0].span, &found, &needed, &[("n", "1"), ("fn", "List.map"), ("needed", &needed), ("found", &found)]);
+        self.errors.push(err);
+        e.res = Res::Error;
+        Type::List(Box::new(Type::Error))
+    }
+
+    fn check_list_fold(&mut self, e: &mut Expr, elem: &Type, args: &mut Vec<Expr>) -> Type {
+        if args.len() != 2 {
+            let needed = "2";
+            let found = args.len().to_string();
+            let span = args.first().map_or_else(|| e.span.clone(), |a| a.span.clone());
+            let err = make_error(self.sources, "KRV-E322", &span, &found, needed, &[("fn", "List.fold"), ("needed", needed), ("found", &found)]);
+            self.errors.push(err);
+            for a in args.iter_mut() {
+                self.check_expr(a, None);
+            }
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        let init_ty = self.check_expr(&mut args[0], None);
+        if init_ty.is_error() {
+            self.check_expr(&mut args[1], None);
+            e.res = Res::Error;
+            return Type::Error;
+        }
+        let cb = Type::Fn(FnType {
+            params: vec![init_ty.clone(), elem.clone()],
+            ret: Some(Box::new(init_ty.clone())),
+            needs: Vec::new(),
+        });
+        let ft = self.check_expr(&mut args[1], Some(&cb));
+        self.check_expected_arg(&args[1], &ft, &cb, "List.fold", 2);
+        if fits(&ft, &cb) {
+            e.res = Res::Method("List.fold".to_string());
+            return init_ty;
+        }
+        e.res = Res::Error;
+        init_ty
+    }
+
     pub(super) fn check_method_call(&mut self, e: &mut Expr, bt: &Type, name: &str, member_span: &Span, args: &mut Vec<Expr>) -> Type {
+        if crate::v1::enabled() {
+            if let Type::List(elem) = bt {
+                let elem_ty = (**elem).clone();
+                match name {
+                    "sort_by" => {
+                        let cb = Type::Fn(FnType {
+                            params: vec![elem_ty.clone(), elem_ty.clone()],
+                            ret: Some(Box::new(Type::Int)),
+                            needs: Vec::new(),
+                        });
+                        self.check_args_against("List.sort_by", args, &[cb], &e.span);
+                        e.res = Res::Method("List.sort_by".to_string());
+                        return Type::Null;
+                    }
+                    "map" => return self.check_list_map(e, &elem_ty, args),
+                    "filter" => {
+                        let cb = Type::Fn(FnType {
+                            params: vec![elem_ty.clone()],
+                            ret: Some(Box::new(Type::Bool)),
+                            needs: Vec::new(),
+                        });
+                        self.check_args_against("List.filter", args, &[cb], &e.span);
+                        e.res = Res::Method("List.filter".to_string());
+                        return Type::List(Box::new(elem_ty));
+                    }
+                    "fold" => return self.check_list_fold(e, &elem_ty, args),
+                    _ => {}
+                }
+            }
+        }
         let mut len_like = false;
         // A TypeScript member name resolves to the Kriv member it is renamed to,
         // so the call keeps that member's argument and capability checks.
@@ -437,7 +616,7 @@ impl<'a> Checker<'a> {
         }
         self.check_args_against(&path, args, &params, &e.span);
         if let Some(cap) = cap {
-            self.direct_caps.push(DirectCap { cap: cap.to_string(), callee: path.clone(), span: e.span.clone() });
+            self.record_direct_cap(cap, &path.clone(), &e.span.clone());
         }
         e.res = if mapped.is_some() { Res::Error } else { Res::Method(path) };
         ret

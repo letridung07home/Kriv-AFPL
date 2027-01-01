@@ -1,4 +1,4 @@
-# Kriv v0 stdlib
+# Kriv v1 stdlib
 
 One line per signature. `kriv spec` prints this list after the reference. In M2 the list is generated from the compiler's tables; until then this file is the table. Each capability namespace needs the capability named in its heading. Methods on values need the capabilities noted below (`Tcp` methods need `net`).
 
@@ -35,6 +35,10 @@ One line per signature. `kriv spec` prints this list after the reference. In M2 
 - `List.remove(i: Int) -> T` — removes and returns element `i`; `0 <= i < len`, else KRV-R003.
 - `List.sort()` — in place, stable, ascending (Int numeric, String by scalar order). Only `[Int]` and `[String]`; other element types: KRV-E332.
 - `List.join(sep: String) -> String` — joins elements with `sep` (empty list: `""`). Only `[String]`; other element types: KRV-E332.
+- `List.sort_by(cmp: fn(T, T) -> Int)` — in place, stable; `cmp(a, b) < 0` puts `a` before `b`; any element type; `cmp` pure; failure propagates.
+- `List.map(f: fn(T) -> U) -> [U]` — new list of `f(x)` in element order; `f` pure; failure propagates.
+- `List.filter(pred: fn(T) -> Bool) -> [T]` — new list of elements where `pred(x)` is true, in order; `pred` pure; failure propagates.
+- `List.fold(init: U, f: fn(U, T) -> U) -> U` — left fold: `f(acc, x)` for each element in order, from `init`; `f` pure; failure propagates.
 
 ## Map `Map<V>`
 

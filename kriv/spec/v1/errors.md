@@ -61,11 +61,11 @@ Rules: the compiler reports all independent errors in one run; message text is f
 
 | Code | Message template | Found → needed | State | Fix patch rule or no-fix reason |
 | --- | --- | --- | --- | --- |
-| KRV-E201 | `unknown capability {cap}` | `{cap}` → one of console, fs, http, net, random, time | no-fix | The capability list is closed. |
-| KRV-E202 | `duplicate capability {cap}` | list with repeat → list without it | fix | Keep the first occurrence of each capability; delete every later occurrence together with the `, ` before it. |
-| KRV-E203 | `capabilities must be in canonical order` | unsorted list → sorted list | fix | Sort the capabilities: console, fs, http, net, random, time. |
-| KRV-E204 | `{fn} calls {callee}, which needs {cap}. {fn} does not list it.` | with a clause: old clause → clause with `{cap}`; without one: `{` → `needs { {cap} } {` | fix | Place: the `needs` clause if present; otherwise the `{` of the function body. Roots are `main`, every `test` block, and every function with no caller in the project (in any module). One patch: for every function from the reported one up the call chain to each root that lacks `{cap}`, insert `{cap}` into its sorted `needs` list, or insert ` needs { {cap} }` before its `{` when it has no clause; the edit replaces the clause or the `{`. Callers in other modules are included. Report once, at the deepest function missing `{cap}` (closest to the direct call). |
-| KRV-E205 | `{fn} lists {cap}, but nothing in it needs {cap}.` | current needs clause → clause without `{cap}`, or empty when the clause is deleted | fix | Remove `{cap}` with one adjacent comma and its space (the preceding `, ` for the last item, the following `, ` otherwise); if the list becomes empty, delete the whole ` needs { ... }` clause together with the space before it. |
+| KRV-E201 | `unknown capability {cap}` | `{cap}` → one of console, fs, http, net, random, time | no-fix | The capability list is closed. Also covers function-type `needs` lists. |
+| KRV-E202 | `duplicate capability {cap}` | list with repeat → list without it | fix | Keep the first occurrence of each capability; delete every later occurrence together with the `, ` before it. Also covers function-type `needs` lists. |
+| KRV-E203 | `capabilities must be in canonical order` | unsorted list → sorted list | fix | Sort the capabilities: console, fs, http, net, random, time. Also covers function-type `needs` lists. |
+| KRV-E204 | `{fn} calls {callee}, which needs {cap}. {fn} does not list it.` | with a clause: old clause → clause with `{cap}`; without one: `{` → `needs { {cap} } {` | fix | Place: the `needs` clause if present; otherwise the `{` of the function body. Roots are `main`, every `test` block, and every function with no caller in the project (in any module). One patch: for every function from the reported one up the call chain to each root that lacks `{cap}`, insert `{cap}` into its sorted `needs` list, or insert ` needs { {cap} }` before its `{` when it has no clause; the edit replaces the clause or the `{`. Callers in other modules are included. Report once, at the deepest function missing `{cap}` (closest to the direct call). A call to a function value records every capability in its type at the call site like a direct capability call; `{callee}` is the callee source text, or `function` for a lambda literal. |
+| KRV-E205 | `{fn} lists {cap}, but nothing in it needs {cap}.` | current needs clause → clause without `{cap}`, or empty when the clause is deleted | fix | Remove `{cap}` with one adjacent comma and its space (the preceding `, ` for the last item, the following `, ` otherwise); if the list becomes empty, delete the whole ` needs { ... }` clause together with the space before it. Creating, passing, or returning a function value does not use its capabilities, and a function type has no unused-capability check. |
 
 ## Compile errors: types and calls (E3xx)
 
@@ -92,17 +92,17 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E319 | `cannot compare {left} with {right}` | left operand → operand of the other type | no-fix | `==` and `!=` need matching types or `T \| Null` against `Null`; compare unions with `match`. |
 | KRV-E320 | `index must be Int, found {found}` | index expression → Int expression | no-fix | List and String indices are Int; check a nullable index first. |
 | KRV-E321 | `{found} is not indexable` | indexed value → `[T]` or String | no-fix | Only lists and Strings support `[i]`; Map uses `.get`. |
-| KRV-E322 | `{fn} takes {needed} argument(s), found {found}` | call arguments → matching count | no-fix | Add or remove arguments; defaults do not exist. |
-| KRV-E323 | `argument {n} of {fn} has type {needed}, found {found}` | argument → parameter type | no-fix | The argument type does not match the parameter; no safe conversion exists. An `Int` argument for a `String` parameter is reported as KRV-E339 with a fix. |
+| KRV-E322 | `{fn} takes {needed} argument(s), found {found}` | call arguments → matching count | no-fix | Add or remove arguments; defaults do not exist. `{fn}` is the callee source text, `function` for a lambda literal, or the `List.<helper>` path for a library helper. |
+| KRV-E323 | `argument {n} of {fn} has type {needed}, found {found}` | argument → parameter type | no-fix | The argument type does not match the parameter; no safe conversion exists. An `Int` argument for a `String` parameter is reported as KRV-E339 with a fix. `{fn}` follows the KRV-E322 rule. |
 | KRV-E324 | `{found} is nullable here; {needed} is needed` | nullable expression → non-null value | no-fix | Check the value against `null` first (narrowing). |
 | KRV-E325 | `{name} has type {needed}, found {found}` | assigned value type → binding type | no-fix | Assignment must keep the variable's type. |
 | KRV-E326 | `cannot assign to {target}` | target → name, field or list element | no-fix | Only names, struct fields and list elements are assignable; String is immutable. |
 | KRV-E327 | `cannot iterate over {found}` | iterable → `[T]` or `a..b` | no-fix | `for` iterates a list or a range. |
 | KRV-E328 | `cannot infer type; add a type annotation` | `let x = []` / `{}` → `let x: Type = ...` | no-fix | Empty list and map literals have no element type. |
 | KRV-E329 | `duplicate map key {key}` | repeated key → unique keys | no-fix | Remove or rename one key; which value is intended is not known. |
-| KRV-E330 | `{found} is not callable` | callee → function name or constructor | no-fix | Only functions, variants and stdlib functions can be called. |
+| KRV-E330 | `{found} is not callable` | callee → function name or constructor | no-fix | Only functions, function values, variants and stdlib functions can be called. |
 | KRV-E331 | `main must take no parameters and have no result` | main header → `fn main()` | no-fix | The entry point has a fixed shape. |
-| KRV-E332 | `{member} is not available on {found}` | receiver → `[Int]`/`[String]` for `sort`, `[String]` for `join` | no-fix | Built-in list helpers exist only for those element types; write the loop for others. |
+| KRV-E332 | `{member} is not available on {found}` | receiver → `[Int]`/`[String]` for `sort`, `[String]` for `join` | no-fix | Built-in list helpers exist only for those element types; write the loop for others, or use `List.sort_by` for any element type with a comparator. |
 | KRV-E333 | `{keyword} is only allowed inside a loop` | `break`/`continue` → inside `for` or `while` | no-fix | There is no loop to break or continue. |
 | KRV-E334 | `{name} is not a struct` | literal type name → struct type | no-fix | Struct literals need a struct type; variants use `Type.Variant { ... }`. |
 | KRV-E335 | `duplicate binding {name} in pattern` | repeated binding name → distinct names | no-fix | One pattern cannot bind the same name twice. |
@@ -117,6 +117,8 @@ Rules: the compiler reports all independent errors in one run; message text is f
 | KRV-E350 | `?? needs a nullable left, found {found}` | left type → `T \| Null` or `Null` | no-fix | Coalescing is only for nullable values. |
 | KRV-E351 | `?? right has type {found}, expected {needed}` | right type → `T \| Null` | no-fix | The right must fit `T \| Null`, with no conversion. |
 | KRV-E352 | `?: branch has type {found}, expected {needed}` | failing branch type → context expected type or then-branch type | no-fix | The branches need one type, with no conversion. |
+| KRV-E353 | `call needs a function, found {found}` | callee type → `fn(...)` | no-fix | Only functions, function values, and stdlib methods can be called, and a value of another type is not callable. |
+| KRV-E354 | `cannot compare {found}; it contains a function` | operand type → `a type without function values` | no-fix | Function values have no equality, and a type that contains a function type cannot be compared structurally. |
 
 ## Compile errors: tests (E4xx)
 

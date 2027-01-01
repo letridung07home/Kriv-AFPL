@@ -187,6 +187,33 @@ pub fn json_str(s: &str) -> String {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FnType {
+    pub params: Vec<Type>,
+    pub ret: Option<Box<Type>>,
+    /// Canonical order, empty when pure.
+    pub needs: Vec<String>,
+}
+
+impl FnType {
+    pub fn display(&self, names: &dyn Fn(i32) -> String) -> String {
+        let ps: Vec<String> = self.params.iter().map(|p| p.display(names)).collect();
+        let mut s = format!("fn({})", ps.join(", "));
+        if let Some(r) = &self.ret {
+            let rs = match r.as_ref() {
+                Type::Fn(_) if !self.needs.is_empty() => format!("({})", r.display(names)),
+                _ => r.display(names),
+            };
+            s.push_str(" -> ");
+            s.push_str(&rs);
+        }
+        if !self.needs.is_empty() {
+            s.push_str(&format!(" needs {{ {} }}", self.needs.join(", ")));
+        }
+        s
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
     Error,
     Int,
@@ -202,6 +229,7 @@ pub enum Type {
     HttpResponse,
     Tcp,
     Nullable(Box<Type>),
+    Fn(FnType),
 }
 
 impl Type {
@@ -219,7 +247,11 @@ impl Type {
             Type::HttpRequest => "HttpRequest".to_string(),
             Type::HttpResponse => "HttpResponse".to_string(),
             Type::Tcp => "Tcp".to_string(),
-            Type::Nullable(t) => format!("{} | Null", t.display(names)),
+            Type::Nullable(t) => match t.as_ref() {
+                Type::Fn(f) if f.ret.is_some() => format!("({}) | Null", f.display(names)),
+                _ => format!("{} | Null", t.display(names)),
+            },
+            Type::Fn(f) => f.display(names),
         }
     }
 }
@@ -310,6 +342,7 @@ pub enum TypeExprKind {
     Map(Vec<TypeExpr>),
     Nullable(Box<TypeExpr>),
     Union(Vec<TypeExpr>),
+    Fn { params: Vec<TypeExpr>, ret: Option<Box<TypeExpr>>, needs: Option<NeedsClause> },
     Error,
 }
 
@@ -332,13 +365,13 @@ pub struct Param {
     pub binding: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct NeedsClause {
     pub caps: Vec<CapRef>,
     pub span: Span,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CapRef {
     pub name: String,
     pub span: Span,
@@ -488,6 +521,8 @@ pub enum Res {
     VariantCall(i32, i32, String), // type_id, variant, form: "unit" | "tuple" | "named"
     FieldGet(i32, bool),           // index, is_variant
     Method(String),
+    FnCall,
+    SafeFieldFnCall(i32),
     StructLit { type_id: i32, order: Vec<usize> },
     VariantLit { type_id: i32, variant: i32, order: Vec<usize> },
     Fake(String),
@@ -541,8 +576,24 @@ pub enum ExprKind {
     StructLit { name: String, name_span: Span, fields: Vec<(String, Span, Expr)> },
     VariantLit { ty: String, ty_span: Span, variant: String, variant_span: Span, payload: VariantLitPayload },
     Match { scrutinee: Box<Expr>, arms: Vec<MatchArm> },
+    Lambda(LambdaExpr),
     Paren(Box<Expr>),
     Error,
+}
+
+#[derive(Clone, Debug)]
+pub struct LambdaParam {
+    pub name: String,
+    pub name_span: Span,
+    pub ty: TypeExpr,
+    pub binding: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct LambdaExpr {
+    pub params: Vec<LambdaParam>,
+    pub ret: Option<TypeExpr>,
+    pub body: Block,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

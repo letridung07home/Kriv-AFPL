@@ -17,6 +17,8 @@ impl<'a> Checker<'a> {
         self.direct_caps.clear();
         self.fn_calls.clear();
         self.current_test = None;
+        self.lambdas.clear();
+        self.binding_owner.clear();
         self.push_scope();
         let mut seen: HashSet<String> = HashSet::new();
         for (i, p) in fd.params.iter_mut().enumerate() {
@@ -34,6 +36,7 @@ impl<'a> Checker<'a> {
             let ty = sig.params.get(i).map(|(_, t)| t.clone()).unwrap_or(Type::Error);
             let binding = self.fresh_binding();
             p.binding = binding;
+            self.note_local(binding);
             if let Some(scope) = self.scopes.last_mut() {
                 scope.push(Local { name: p.name.clone(), binding, ty });
             }
@@ -69,6 +72,8 @@ impl<'a> Checker<'a> {
         self.direct_caps.clear();
         self.fn_calls.clear();
         self.current_test = Some(index);
+        self.lambdas.clear();
+        self.binding_owner.clear();
         self.push_scope();
         self.check_block(&mut td.body, 0);
         self.pop_scope();

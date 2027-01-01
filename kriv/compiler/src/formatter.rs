@@ -436,7 +436,33 @@ impl<'a> Formatter<'a> {
                 let ps: Vec<String> = args.iter().map(|a| self.type_str(a)).collect();
                 format!("Map<{}>", ps.join(", "))
             }
-            TypeExprKind::Nullable(inner) => format!("{} | Null", self.type_str(inner)),
+            TypeExprKind::Nullable(inner) => match &inner.kind {
+                TypeExprKind::Fn { ret: Some(_), .. } => format!("({}) | Null", self.type_str(inner)),
+                _ => format!("{} | Null", self.type_str(inner)),
+            },
+            TypeExprKind::Fn { params, ret, needs } => {
+                let ps: Vec<String> = params.iter().map(|p| self.type_str(p)).collect();
+                let mut s = format!("fn({})", ps.join(", "));
+                let has_needs = needs.as_ref().map(|n| !n.caps.is_empty()).unwrap_or(false);
+                if let Some(r) = ret {
+                    let rs = match &r.kind {
+                        TypeExprKind::Fn { .. } if has_needs => format!("({})", self.type_str(r)),
+                        _ => self.type_str(r),
+                    };
+                    s.push_str(" -> ");
+                    s.push_str(&rs);
+                }
+                if let Some(n) = needs {
+                    let mut caps: Vec<String> = n.caps.iter().map(|c| c.name.clone()).collect();
+                    caps.sort_by(|a, b| crate::checker::cap_rank(a).cmp(&crate::checker::cap_rank(b)));
+                    if caps.is_empty() {
+                        s.push_str(" needs { }");
+                    } else {
+                        s.push_str(&format!(" needs {{ {} }}", caps.join(", ")));
+                    }
+                }
+                s
+            }
             TypeExprKind::Union(parts) => {
                 let ps: Vec<String> = parts.iter().map(|a| self.type_str(a)).collect();
                 ps.join(" | ")
@@ -645,6 +671,25 @@ impl<'a> Formatter<'a> {
                 out.push_str(" {\n");
                 self.fmt_match_arms(arms, level + 1, out);
                 out.push_str(&indent_str(level));
+                out.push('}');
+            }
+            ExprKind::Lambda(l) => {
+                out.push_str("fn(");
+                for (i, p) in l.params.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    out.push_str(&p.name);
+                    out.push_str(": ");
+                    out.push_str(&self.type_str(&p.ty));
+                }
+                out.push(')');
+                if let Some(r) = &l.ret {
+                    out.push_str(" -> ");
+                    out.push_str(&self.type_str(r));
+                }
+                out.push_str(" {");
+                self.fmt_block_lines(&l.body, level + 1, out);
                 out.push('}');
             }
         }

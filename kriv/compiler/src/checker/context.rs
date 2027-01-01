@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
 use crate::diagnostics::{make_edit, make_error, with_fix};
@@ -30,6 +30,11 @@ pub(super) struct CondInfo {
     pub(super) else_narrow: Vec<(u32, Type)>,
 }
 
+pub(super) struct LambdaCtx {
+    pub(super) id: u32,
+    pub(super) reqs: HashSet<String>,
+}
+
 pub(super) struct Checker<'a> {
     pub(super) sources: &'a Sources,
     pub(super) infos: &'a [ModuleInfo],
@@ -48,6 +53,14 @@ pub(super) struct Checker<'a> {
     pub(super) fn_calls: Vec<(usize, String)>,
     pub(super) uses: &'a mut Uses,
     pub(super) current_test: Option<usize>,
+    /// Active lambda bodies, outer to inner. Each carries the needs found in
+    /// that body (not including nested lambda bodies).
+    pub(super) lambdas: Vec<LambdaCtx>,
+    /// Binding id -> declaring lambda expression id; 0 means a named function
+    /// or test body.
+    pub(super) binding_owner: HashMap<u32, u32>,
+    pub(super) lambda_captures: HashMap<u32, Vec<u32>>,
+    pub(super) captured_bindings: HashSet<u32>,
 }
 
 impl<'a> Checker<'a> {
@@ -68,6 +81,83 @@ impl<'a> Checker<'a> {
         let b = *self.next_binding;
         *self.next_binding += 1;
         b
+    }
+
+    /// Record where a newly created local binding lives. Called right after
+    /// `fresh_binding` for parameters, lets, loop variables, and pattern
+    /// bindings.
+    pub(super) fn note_local(&mut self, binding: u32) {
+        let owner = self.lambdas.last().map(|l| l.id).unwrap_or(0);
+        self.binding_owner.insert(binding, owner);
+    }
+
+    /// Record that a name expression refers to binding `b`: if it is bound
+    /// outside the innermost active lambda, it is captured by that lambda and
+    /// by every enclosing lambda up to its declaring scope.
+    pub(super) fn record_capture(&mut self, b: u32) {
+        let Some(inner) = self.lambdas.last().map(|l| l.id) else {
+            return;
+        };
+        let owner = self.binding_owner.get(&b).copied().unwrap_or(0);
+        if owner == inner {
+            return;
+        }
+        self.captured_bindings.insert(b);
+        for l in self.lambdas.iter().rev() {
+            if l.id == owner {
+                break;
+            }
+            let entry = self.lambda_captures.entry(l.id).or_default();
+            if !entry.contains(&b) {
+                entry.push(b);
+            }
+        }
+    }
+
+    /// Record a capability use at a call site: inside a lambda it feeds that
+    /// lambda's inferred needs; in a named function or test it is a direct
+    /// requirement of that body.
+    pub(super) fn record_direct_cap(&mut self, cap: &str, callee: &str, span: &Span) {
+        if let Some(l) = self.lambdas.last_mut() {
+            l.reqs.insert(cap.to_string());
+        } else {
+            self.direct_caps.push(DirectCap {
+                cap: cap.to_string(),
+                callee: callee.to_string(),
+                span: span.clone(),
+            });
+        }
+    }
+
+    /// Record a call to a named function: in a named function or test it adds
+    /// the call edge for transitive needs; inside a lambda it adds the callee's
+    /// declared needs to the lambda's inferred needs.
+    pub(super) fn record_named_call(&mut self, module: usize, name: &str, declared: &[String]) {
+        if let Some(l) = self.lambdas.last_mut() {
+            for c in declared {
+                l.reqs.insert(c.clone());
+            }
+        } else {
+            self.fn_calls.push((module, name.to_string()));
+        }
+    }
+
+    /// Record the capabilities of a function type at a call site.
+    pub(super) fn record_fn_type_needs(&mut self, needs: &[String], callee: &str, span: &Span) {
+        for cap in needs {
+            if CAPS.contains(&cap.as_str()) {
+                self.record_direct_cap(cap, callee, span);
+            }
+        }
+    }
+
+    pub(super) fn fn_type_of_sig(&self, sig_idx: usize) -> Type {
+        let sig = &self.fn_sigs[sig_idx];
+        Type::Fn(FnType {
+            params: sig.params.iter().map(|(_, t)| t.clone()).collect(),
+            ret: sig.ret.clone().map(Box::new),
+            needs: declared_caps(&sig.needs),
+        })
     }
 
     pub(super) fn push_scope(&mut self) {

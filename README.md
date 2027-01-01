@@ -9,11 +9,12 @@ Kriv-AFPL is an agent-first programming language. It has two goals. **Growth:** 
 - [Glossary](GLOSSARY.md): the domain terms — fix round, one-try rate, dev set, held-out and held-out v2 sets, and more.
 - [Development workflow](docs/development/workflow.md): the change loop, the growth and performance gates, file checklists, check rules, and templates for fixes, diagnostics, language features, docs, and benchmark runs.
 - [Language target](docs/progress/language-target.md): the growth goal, the feature sets Kriv needs in order, and the growth gate.
-- [Project progress](docs/progress/README.md): current state and next steps; the G1 core syntax set is kept in the v1 files and its plan is archived, and growth set 2 (functions and closures) is in plan under the [G2 plan draft](docs/progress/patch-plan.md).
+- [Project progress](docs/progress/README.md): current state and next steps; the G1 core syntax set is kept in the v1 files and its plan is archived, and growth set 2 (functions and closures) is implemented in the v1 files for Phase 1 under the [G2 plan](docs/progress/patch-plan.md).
 - [Benchmark harness](bench/README.md): how the dev, held-out, and held-out v2 tasks, checks, and run commands work; [benchmark reports](bench/results/README.md) lists the report pairs and results by stage and phase.
 - [Kriv v0 spec](kriv/spec/README.md): the frozen language reference, error catalog, semantics notes, TypeScript baseline error list, broken programs with repairs, the visible no-fix list, and the generated [counts ledger](kriv/spec/counts.md).
 - [M2 sample](kriv/examples/sample/app.kriv): a pure program that compiles to a native binary and passes its tests; [broken copy](kriv/examples/sample-broken/app.kriv) repaired by one `kriv fix`.
 - [G1 core syntax example](kriv/examples/v1-core-syntax/app.kriv): the v1 example for `while`, bare statement `match` arms, `from` names, and `?.`/`??`/`?:`, with [route support](kriv/examples/v1-core-syntax/route.kriv) and 3 tests that pass twice.
+- [G2 functions and closures example](kriv/examples/v1-functions/app.kriv): the v1 example for function types, lambdas, closures, and the four `List` helpers, with [helper module](kriv/examples/v1-functions/ops.kriv) and 3 tests that pass twice.
 - [M3 world example](kriv/examples/world/app.kriv): a program with HTTP retry, files, clock, and random, with 7 tests that pass twice and a real build.
 - [No-fix list](kriv/spec/no-fix.md): the compile error classes without a safe patch, each with its stored reason.
 - [Archive](docs/archive/README.md): stage records (M1-M5 plans and reports), old progress-log entries, old dev results, and the index of archived plans.

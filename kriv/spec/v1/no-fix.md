@@ -2,7 +2,7 @@
 
 Generated from [errors.md](errors.md) by `kriv/compiler/tools/gen_tables_v1.mjs`. Do not edit by hand.
 
-Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-patch repair: 59, each with a stored reason. v1 reuses the frozen v0 repair fixtures under [repairs/](../repairs/README.md) read-only. `kriv-v1 spec` prints the same list.
+Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-patch repair: 61, each with a stored reason. v1 reuses the frozen v0 repair fixtures under [repairs/](../repairs/README.md) read-only. `kriv-v1 spec` prints the same list.
 
 | Code | Message template | Why there is no safe patch |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E112` | `{type} takes {n} type argument(s)` | `Map<V>` takes one type argument and `[T]` one element type. |
 | `KRV-E113` | `duplicate field {field} in {type}` | Field names must be unique inside a struct or variant. |
 | `KRV-E114` | `duplicate variant {variant} in {type}` | Variant names must be unique inside a union. |
-| `KRV-E201` | `unknown capability {cap}` | The capability list is closed. |
+| `KRV-E201` | `unknown capability {cap}` | The capability list is closed. Also covers function-type `needs` lists. |
 | `KRV-E301` | `{name} has type {needed}, found {found}` | The value and the annotation disagree; no safe automatic conversion exists at this place. An `Int` argument for a `String` parameter is reported as KRV-E339 with a fix. |
 | `KRV-E302` | `function returns {needed}, found {found}` | The returned value has the wrong type. |
 | `KRV-E303` | `function can finish without returning {type}` | Every path of a function with a result type must end in `return` or `fail`; the return value needs the author. |
@@ -42,17 +42,17 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E319` | `cannot compare {left} with {right}` | `==` and `!=` need matching types or `T \| Null` against `Null`; compare unions with `match`. |
 | `KRV-E320` | `index must be Int, found {found}` | List and String indices are Int; check a nullable index first. |
 | `KRV-E321` | `{found} is not indexable` | Only lists and Strings support `[i]`; Map uses `.get`. |
-| `KRV-E322` | `{fn} takes {needed} argument(s), found {found}` | Add or remove arguments; defaults do not exist. |
-| `KRV-E323` | `argument {n} of {fn} has type {needed}, found {found}` | The argument type does not match the parameter; no safe conversion exists. An `Int` argument for a `String` parameter is reported as KRV-E339 with a fix. |
+| `KRV-E322` | `{fn} takes {needed} argument(s), found {found}` | Add or remove arguments; defaults do not exist. `{fn}` is the callee source text, `function` for a lambda literal, or the `List.<helper>` path for a library helper. |
+| `KRV-E323` | `argument {n} of {fn} has type {needed}, found {found}` | The argument type does not match the parameter; no safe conversion exists. An `Int` argument for a `String` parameter is reported as KRV-E339 with a fix. `{fn}` follows the KRV-E322 rule. |
 | `KRV-E324` | `{found} is nullable here; {needed} is needed` | Check the value against `null` first (narrowing). |
 | `KRV-E325` | `{name} has type {needed}, found {found}` | Assignment must keep the variable's type. |
 | `KRV-E326` | `cannot assign to {target}` | Only names, struct fields and list elements are assignable; String is immutable. |
 | `KRV-E327` | `cannot iterate over {found}` | `for` iterates a list or a range. |
 | `KRV-E328` | `cannot infer type; add a type annotation` | Empty list and map literals have no element type. |
 | `KRV-E329` | `duplicate map key {key}` | Remove or rename one key; which value is intended is not known. |
-| `KRV-E330` | `{found} is not callable` | Only functions, variants and stdlib functions can be called. |
+| `KRV-E330` | `{found} is not callable` | Only functions, function values, variants and stdlib functions can be called. |
 | `KRV-E331` | `main must take no parameters and have no result` | The entry point has a fixed shape. |
-| `KRV-E332` | `{member} is not available on {found}` | Built-in list helpers exist only for those element types; write the loop for others. |
+| `KRV-E332` | `{member} is not available on {found}` | Built-in list helpers exist only for those element types; write the loop for others, or use `List.sort_by` for any element type with a comparator. |
 | `KRV-E333` | `{keyword} is only allowed inside a loop` | There is no loop to break or continue. |
 | `KRV-E334` | `{name} is not a struct` | Struct literals need a struct type; variants use `Type.Variant { ... }`. |
 | `KRV-E335` | `duplicate binding {name} in pattern` | One pattern cannot bind the same name twice. |
@@ -61,6 +61,8 @@ Compile classes with a safe one-patch fix: 17. Compile classes with no safe one-
 | `KRV-E350` | `?? needs a nullable left, found {found}` | Coalescing is only for nullable values. |
 | `KRV-E351` | `?? right has type {found}, expected {needed}` | The right must fit `T \| Null`, with no conversion. |
 | `KRV-E352` | `?: branch has type {found}, expected {needed}` | The branches need one type, with no conversion. |
+| `KRV-E353` | `call needs a function, found {found}` | Only functions, function values, and stdlib methods can be called, and a value of another type is not callable. |
+| `KRV-E354` | `cannot compare {found}; it contains a function` | Function values have no equality, and a type that contains a function type cannot be compared structurally. |
 | `KRV-E401` | `test needs {cap}, which has no fake provider` | Test mode links only fake providers; `net` is real-only in v0. |
 | `KRV-E402` | `fake.{fn} is only allowed in a test block` | Test setup does not exist at run time. |
 | `KRV-E403` | `expect needs Bool, found {found}` | Write `expect actual == expected` or another Bool condition. |

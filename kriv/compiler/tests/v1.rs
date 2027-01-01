@@ -54,10 +54,20 @@ fn label(edges: [Edge], from: String) -> String {
   }
 }
 
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+  return f(f(x))
+}
+
 test "baseline" {
   let edges = [Edge { from: "a", cost: null }]
   expect label(edges, "a") == "a:1"
   expect label(edges, "b") == "missing b"
+  let inc = fn(x: Int) -> Int {
+    return x + 1
+  }
+  expect apply_twice(inc, 1) == 3
+  let maybe: (fn(Int) -> Int) | Null = inc
+  expect (maybe ?? inc)(4) == 5
 }
 "#;
     fs::write(work.join("app.kriv"), source).unwrap();
@@ -100,7 +110,7 @@ test "baseline" {
     assert!(text.starts_with(reference.trim_end()), "v1 spec must start with the v1 reference");
     assert!(reference.contains("`while`"), "the v1 reference must include while");
     assert!(
-        reference.contains("`from`: field, parameter or local name (not top-level)"),
+        reference.contains("Keywords are reserved except `from`: field, parameter or local name (not top-level)"),
         "the v1 reference must give the from exception"
     );
     assert!(
@@ -112,8 +122,30 @@ test "baseline" {
         "- `KRV-E350` no-fix — `?? needs a nullable left, found {found}`",
         "- `KRV-E351` no-fix — `?? right has type {found}, expected {needed}`",
         "- `KRV-E352` no-fix — `?: branch has type {found}, expected {needed}`",
+        "- `KRV-E353` no-fix — `call needs a function, found {found}`",
+        "- `KRV-E354` no-fix — `cannot compare {found}; it contains a function`",
     ] {
         assert!(text.contains(line), "v1 spec must list: {line}");
     }
+    for line in [
+        "- `List.sort_by(cmp: fn(T, T) -> Int)` — in place, stable",
+        "- `List.map(f: fn(T) -> U) -> [U]` — new list",
+        "- `List.filter(pred: fn(T) -> Bool) -> [T]` — new list",
+        "- `List.fold(init: U, f: fn(U, T) -> U) -> U` — left fold",
+    ] {
+        assert!(text.contains(line), "v1 spec must print the stdlib helper: {line}");
+    }
+    assert!(
+        reference.contains("function types `fn(T, ...) -> R`"),
+        "the v1 reference must include function types"
+    );
+    assert!(
+        reference.contains("is an anonymous function value"),
+        "the v1 reference must include lambdas"
+    );
+    assert!(
+        reference.contains("closures capture by reference"),
+        "the v1 reference must include closure capture"
+    );
     assert!(!text.contains("KRV-E344"), "the v1 catalog must not list KRV-E344");
 }

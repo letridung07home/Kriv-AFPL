@@ -1,6 +1,6 @@
 //! C code generator. Emits C11 that links against the Kriv runtime static library.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::ast::*;
@@ -12,27 +12,50 @@ pub enum GenMode<'a> {
     Test(&'a [(usize, usize, String, String, u32)]), // module, item index, name, file, line
 }
 
+struct LambdaGen {
+    captures: Vec<u32>,
+}
+
 struct Cg<'a> {
     sources: &'a Sources,
     modules: &'a [Module],
     fn_sigs: &'a [FnSig],
     type_defs: &'a [TypeDef],
     sig_by_key: HashMap<(usize, String), usize>,
+    lambda_captures: &'a HashMap<u32, Vec<u32>>,
+    captured_bindings: &'a HashSet<u32>,
+    lambda_ids: Vec<u32>,
+    lambda_stack: Vec<LambdaGen>,
+    pending_lambdas: Vec<String>,
     tmp: u32,
     out: String,
 }
 
-pub fn generate(sources: &Sources, modules: &[Module], fn_sigs: &[FnSig], type_defs: &[TypeDef], mode: &GenMode) -> Result<String, String> {
+pub fn generate(
+    sources: &Sources,
+    modules: &[Module],
+    fn_sigs: &[FnSig],
+    type_defs: &[TypeDef],
+    lambda_captures: &HashMap<u32, Vec<u32>>,
+    captured_bindings: &HashSet<u32>,
+    mode: &GenMode,
+) -> Result<String, String> {
     let mut sig_by_key = HashMap::new();
     for (i, s) in fn_sigs.iter().enumerate() {
         sig_by_key.insert((s.module, s.name.clone()), i);
     }
+    let lambda_ids = collect_lambda_ids(modules);
     let mut cg = Cg {
         sources,
         modules,
         fn_sigs,
         type_defs,
         sig_by_key,
+        lambda_captures,
+        captured_bindings,
+        lambda_ids,
+        lambda_stack: Vec::new(),
+        pending_lambdas: Vec::new(),
         tmp: 0,
         out: String::new(),
     };
@@ -116,6 +139,20 @@ impl<'a> Cg<'a> {
                 }
             }
         }
+        // Named-function value adapters and lambda prototypes.
+        for (mi, module) in self.modules.iter().enumerate() {
+            for item in module.program.items.iter() {
+                if let Item::Fn(fd) = item {
+                    self.out.push_str(&format!(
+                        "static KVal kfna_m{}_{}(const KVal* env, const KVal* args);\n",
+                        mi, fd.name
+                    ));
+                }
+            }
+        }
+        for id in &self.lambda_ids {
+            self.out.push_str(&format!("static KVal klam_{}(const KVal* env, const KVal* args);\n", id));
+        }
         self.out.push('\n');
         if let GenMode::Test(tests) = mode {
             for (mi, ii, _, _, _) in tests.iter() {
@@ -131,11 +168,40 @@ impl<'a> Cg<'a> {
                 }
             }
         }
+        // Named-function value adapters.
+        for (mi, module) in self.modules.iter().enumerate() {
+            for item in module.program.items.iter() {
+                if let Item::Fn(fd) = item {
+                    if let Some(sig) = self.sig_of(mi, &fd.name) {
+                        let sig = sig.clone();
+                        let params: Vec<String> = (0..sig.params.len()).map(|i| format!("args[{}]", i)).collect();
+                        let call = if sig.ret.is_some() {
+                            format!("return {}({});", c_fn_name(mi, &fd.name), params.join(", "))
+                        } else {
+                            format!("{}({}); return KNull();", c_fn_name(mi, &fd.name), params.join(", "))
+                        };
+                        self.out.push_str(&format!(
+                            "static KVal kfna_m{}_{}(const KVal* env, const KVal* args) {{\n  (void)env; (void)args;\n  {}\n}}\n\n",
+                            mi, fd.name, call
+                        ));
+                    }
+                }
+            }
+        }
+        // Lambda function definitions, collected while emitting expressions.
+        let lambdas = std::mem::take(&mut self.pending_lambdas);
+        for def in lambdas {
+            self.out.push_str(&def);
+        }
         if let GenMode::Test(tests) = mode {
             for (mi, ii, _, _, _) in tests.iter() {
                 if let Item::Test(td) = &self.modules[*mi].program.items[*ii] {
                     self.emit_test_fn(*mi, *ii, td);
                 }
+            }
+            let lambdas = std::mem::take(&mut self.pending_lambdas);
+            for def in lambdas {
+                self.out.push_str(&def);
             }
             self.emit_test_main(tests);
         } else {
@@ -213,7 +279,7 @@ impl<'a> Cg<'a> {
             None => return,
         };
         let cname = c_fn_name(mi, &fd.name);
-        let params: Vec<String> = fd.params.iter().map(|p| format!("KVal v{}", p.binding)).collect();
+        let params: Vec<String> = fd.params.iter().map(|p| format!("KVal a{}", p.binding)).collect();
         let ps = if params.is_empty() { "void".to_string() } else { params.join(", ") };
         let ret_c = if sig.ret.is_some() { "KVal" } else { "void" };
         self.out.push_str(&format!("static {} {}({}) {{\n", ret_c, cname, ps));
@@ -223,6 +289,13 @@ impl<'a> Cg<'a> {
             self.out.push_str("  KVal _r = KNull();\n");
         }
         let mut body = String::new();
+        for p in fd.params.iter() {
+            if self.captured_bindings.contains(&p.binding) {
+                let _ = writeln!(body, "  KVal v{} = {};", p.binding, self.keep(&format!("kriv_box_new(a{})", p.binding)));
+            } else {
+                let _ = writeln!(body, "  KVal v{} = a{};", p.binding, p.binding);
+            }
+        }
         for stmt in &fd.body.stmts {
             self.emit_stmt(stmt, &mut body);
         }
@@ -326,14 +399,22 @@ impl<'a> Cg<'a> {
         match &stmt.kind {
             StmtKind::Let { binding, init, .. } => {
                 let v = self.emit_expr(init, out);
-                let _ = writeln!(out, "  KVal v{} = {};", binding, v);
+                if self.captured_bindings.contains(binding) {
+                    let _ = writeln!(out, "  KVal v{} = {};", binding, self.keep(&format!("kriv_box_new({})", v)));
+                } else {
+                    let _ = writeln!(out, "  KVal v{} = {};", binding, v);
+                }
             }
             StmtKind::Assign { target, value } => {
                 match &target.kind {
                     ExprKind::Name(_) => {
                         let v = self.emit_expr(value, out);
                         if let Res::Local(b) = target.res {
-                            let _ = writeln!(out, "  v{} = {};", b, v);
+                            if let Some(bx) = self.box_expr(b) {
+                                let _ = writeln!(out, "  kriv_box_set({}, {});", bx, v);
+                            } else {
+                                let _ = writeln!(out, "  v{} = {};", b, v);
+                            }
                         }
                     }
                     ExprKind::Field { base, .. } => {
@@ -384,7 +465,11 @@ impl<'a> Cg<'a> {
                         let _ = writeln!(out, "  KVal {} = {};", e, ev);
                         let _ = writeln!(out, "  for (int64_t {} = k_i({}); {} < k_i({}); {}++) {{", ix, s, ix, e, ix);
                         if let Some((_, _, b)) = var {
-                            let _ = writeln!(out, "    KVal v{} = KInt({});", b, ix);
+                            if self.captured_bindings.contains(b) {
+                                let _ = writeln!(out, "    KVal v{} = {};", b, self.keep(&format!("kriv_box_new(KInt({}))", ix)));
+                            } else {
+                                let _ = writeln!(out, "    KVal v{} = KInt({});", b, ix);
+                            }
                         }
                         for st in &body.stmts {
                             let mut inner = String::new();
@@ -406,7 +491,13 @@ impl<'a> Cg<'a> {
                         let _ = writeln!(out, "  int64_t {} = k_i(kriv_list_len({}));", n, l);
                         let _ = writeln!(out, "  for (int64_t {} = 0; {} < {}; {}++) {{", ix, ix, n, ix);
                         if let Some((_, _, b)) = var {
-                            let _ = writeln!(out, "    KVal v{} = {};", b, self.keep(&format!("kriv_list_get({}, KInt({}), {})", l, ix, line)));
+                            if self.captured_bindings.contains(b) {
+                                let g = self.new_tmp();
+                                let _ = writeln!(out, "    KVal {} = {};", g, self.keep(&format!("kriv_list_get({}, KInt({}), {})", l, ix, line)));
+                                let _ = writeln!(out, "    KVal v{} = {};", b, self.keep(&format!("kriv_box_new({})", g)));
+                            } else {
+                                let _ = writeln!(out, "    KVal v{} = {};", b, self.keep(&format!("kriv_list_get({}, KInt({}), {})", l, ix, line)));
+                            }
                         }
                         for st in &body.stmts {
                             let mut inner = String::new();
@@ -571,7 +662,11 @@ impl<'a> Cg<'a> {
         match &pat.kind {
             PatKind::Wildcard => {}
             PatKind::Binding { binding, .. } => {
-                let _ = writeln!(out, "  KVal v{} = {};", binding, val);
+                if self.captured_bindings.contains(binding) {
+                    let _ = writeln!(out, "  KVal v{} = {};", binding, self.keep(&format!("kriv_box_new({})", val)));
+                } else {
+                    let _ = writeln!(out, "  KVal v{} = {};", binding, val);
+                }
             }
             PatKind::Int(_) | PatKind::Str(_) | PatKind::Bool(_) | PatKind::Null => {}
             PatKind::Variant { payload, res, .. } => {
@@ -648,6 +743,30 @@ impl<'a> Cg<'a> {
         t
     }
 
+    /// Expression that holds the capture box for binding `b`, if the binding is
+    /// boxed: an `env[i]` slot when the innermost lambda captured it, or the
+    /// local box variable `v{b}` in its declaring frame.
+    fn box_expr(&self, b: u32) -> Option<String> {
+        if let Some(l) = self.lambda_stack.last() {
+            if let Some(i) = l.captures.iter().position(|x| *x == b) {
+                return Some(format!("env[{}]", i));
+            }
+        }
+        if self.captured_bindings.contains(&b) {
+            Some(format!("v{}", b))
+        } else {
+            None
+        }
+    }
+
+    fn read_local(&mut self, b: u32, out: &mut String) -> String {
+        if let Some(bx) = self.box_expr(b) {
+            self.temp_keep(out, &format!("kriv_box_get({})", bx))
+        } else {
+            format!("v{}", b)
+        }
+    }
+
     fn emit_expr(&mut self, e: &Expr, out: &mut String) -> String {
         let line = self.line(&e.span);
         match &e.kind {
@@ -664,7 +783,14 @@ impl<'a> Cg<'a> {
             ExprKind::Null => "KNull()".to_string(),
             ExprKind::Paren(inner) => self.emit_expr(inner, out),
             ExprKind::Name(_) => match &e.res {
-                Res::Local(b) => format!("v{}", b),
+                Res::Local(b) => {
+                    let b = *b;
+                    self.read_local(b, out)
+                }
+                Res::FnRef(m, name) => {
+                    let s = format!("kriv_closure_new(kfna_m{}_{}, 0, NULL)", m, name);
+                    self.temp_keep(out, &s)
+                }
                 Res::VariantUnit(id, vidx) => {
                     let t = self.new_tmp();
                     let _ = writeln!(out, "  KVal {} = {};", t, self.keep(&format!("kriv_variant_new({}, {}, 0, NULL)", id, vidx)));
@@ -840,6 +966,43 @@ impl<'a> Cg<'a> {
                 self.emit_match(scrutinee, arms, Some(&t.clone()), false, out);
                 t
             }
+            ExprKind::Lambda(l) => {
+                let id = e.id;
+                let name = format!("klam_{}", id);
+                let caps = self.lambda_captures.get(&id).cloned().unwrap_or_default();
+                self.lambda_stack.push(LambdaGen { captures: caps.clone() });
+                let mut body = String::new();
+                for (i, p) in l.params.iter().enumerate() {
+                    if self.captured_bindings.contains(&p.binding) {
+                        let _ = writeln!(body, "  KVal v{} = {};", p.binding, self.keep(&format!("kriv_box_new(args[{}])", i)));
+                    } else {
+                        let _ = writeln!(body, "  KVal v{} = args[{}];", p.binding, i);
+                    }
+                }
+                for stmt in &l.body.stmts {
+                    self.emit_stmt(stmt, &mut body);
+                }
+                self.lambda_stack.pop();
+                let mut def = String::new();
+                def.push_str(&format!("static KVal {}(const KVal* env, const KVal* args) {{\n", name));
+                def.push_str("  (void)env; (void)args;\n  KTemps _t = {0};\n");
+                def.push_str("  kriv_enter(\"<lambda>\");\n");
+                def.push_str("  KVal _r = KNull();\n");
+                def.push_str(&body);
+                def.push_str("_exit:\n  kriv_leave();\n  kriv_retain(_r);\n  kriv_temps_release(&_t);\n  return _r;\n}\n\n");
+                self.pending_lambdas.push(def);
+                if caps.is_empty() {
+                    self.temp_keep(out, &format!("kriv_closure_new({}, 0, NULL)", name))
+                } else {
+                    let mut refs = Vec::new();
+                    for b in &caps {
+                        refs.push(self.box_expr(*b).unwrap_or_else(|| format!("v{}", b)));
+                    }
+                    let arr = self.new_tmp();
+                    let _ = writeln!(out, "  KVal {}[] = {{ {} }};", arr, refs.join(", "));
+                    self.temp_keep(out, &format!("kriv_closure_new({}, {}, {})", name, caps.len(), arr))
+                }
+            }
             ExprKind::SafeField { base, .. } => {
                 let b = self.emit_expr(base, out);
                 let t = self.new_tmp();
@@ -904,14 +1067,20 @@ impl<'a> Cg<'a> {
                 for a in args {
                     arg_vals.push(self.emit_expr(a, out));
                 }
-                let path = match &e.res {
-                    Res::Method(p) => p.clone(),
-                    _ => String::new(),
-                };
-                let res = if path.is_empty() {
-                    "KNull()".to_string()
-                } else {
-                    self.emit_method_on(&inner, &t, name, &path, &arg_vals, line, out)
+                let res = match &e.res {
+                    Res::SafeFieldFnCall(idx) => {
+                        let f = self.new_tmp();
+                        let _ = writeln!(out, "    KVal {} = {};", f, self.keep(&format!("kriv_struct_get({}, {})", t, idx)));
+                        if arg_vals.is_empty() {
+                            self.temp_keep(out, &format!("kriv_call_closure({}, 0, NULL)", f))
+                        } else {
+                            let arr = self.new_tmp();
+                            let _ = writeln!(out, "    KVal {}[] = {{ {} }};", arr, arg_vals.join(", "));
+                            self.temp_keep(out, &format!("kriv_call_closure({}, {}, {})", f, arg_vals.len(), arr))
+                        }
+                    }
+                    Res::Method(p) => self.emit_method_on(&inner, &t, name, p, &arg_vals, line, out),
+                    _ => "KNull()".to_string(),
                 };
                 let _ = writeln!(out, "    {} = {};", t, res);
                 out.push_str("  }\n");
@@ -983,6 +1152,13 @@ impl<'a> Cg<'a> {
                 "KNull()".to_string()
             }
             "List.join" => self.temp_keep(out, &format!("kriv_list_join({}, {})", b, a[0])),
+            "List.sort_by" => {
+                let _ = writeln!(out, "  kriv_list_sort_by({}, {}, {});", b, a[0], line);
+                "KNull()".to_string()
+            }
+            "List.map" => self.temp_keep(out, &format!("kriv_list_map({}, {}, {})", b, a[0], line)),
+            "List.filter" => self.temp_keep(out, &format!("kriv_list_filter({}, {}, {})", b, a[0], line)),
+            "List.fold" => self.temp_keep(out, &format!("kriv_list_fold({}, {}, {}, {})", b, a[0], a[1], line)),
             "Map.get" => self.temp_keep(out, &format!("kriv_map_get({}, {})", b, a[0])),
             "Map.set" => {
                 let _ = writeln!(out, "  kriv_map_set({}, {}, {});", b, a[0], a[1]);
@@ -1006,6 +1182,22 @@ impl<'a> Cg<'a> {
 
     fn emit_call(&mut self, e: &Expr, callee: &Expr, args: &[Expr], out: &mut String, line: u32) -> String {
         match &e.res {
+            Res::FnCall => {
+                let c = self.emit_expr(callee, out);
+                let cv = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = {};", cv, c);
+                let mut a = Vec::new();
+                for x in args {
+                    a.push(self.emit_expr(x, out));
+                }
+                if a.is_empty() {
+                    self.temp_keep(out, &format!("kriv_call_closure({}, 0, NULL)", cv))
+                } else {
+                    let arr = self.new_tmp();
+                    let _ = writeln!(out, "  KVal {}[] = {{ {} }};", arr, a.join(", "));
+                    self.temp_keep(out, &format!("kriv_call_closure({}, {}, {})", cv, a.len(), arr))
+                }
+            }
             Res::FnRef(m, name) => {
                 let mut arg_vals = Vec::new();
                 for a in args {
@@ -1161,6 +1353,13 @@ impl<'a> Cg<'a> {
                         "KNull()".to_string()
                     }
                     "List.join" => self.temp_keep(out, &format!("kriv_list_join({}, {})", b, a[0])),
+                    "List.sort_by" => {
+                        let _ = writeln!(out, "  kriv_list_sort_by({}, {}, {});", b, a[0], line);
+                        "KNull()".to_string()
+                    }
+                    "List.map" => self.temp_keep(out, &format!("kriv_list_map({}, {}, {})", b, a[0], line)),
+                    "List.filter" => self.temp_keep(out, &format!("kriv_list_filter({}, {}, {})", b, a[0], line)),
+                    "List.fold" => self.temp_keep(out, &format!("kriv_list_fold({}, {}, {}, {})", b, a[0], a[1], line)),
                     "Map.get" => self.temp_keep(out, &format!("kriv_map_get({}, {})", b, a[0])),
                     "Map.set" => {
                         let _ = writeln!(out, "  kriv_map_set({}, {}, {});", b, a[0], a[1]);
@@ -1189,6 +1388,176 @@ impl<'a> Cg<'a> {
                 "KNull()".to_string()
             }
         }
+    }
+}
+
+fn collect_lambda_ids(modules: &[Module]) -> Vec<u32> {
+    let mut out = Vec::new();
+    for m in modules {
+        for item in &m.program.items {
+            match item {
+                Item::Fn(fd) => {
+                    for s in &fd.body.stmts {
+                        walk_stmt(s, &mut out);
+                    }
+                }
+                Item::Test(td) => {
+                    for s in &td.body.stmts {
+                        walk_stmt(s, &mut out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+fn walk_stmt(s: &Stmt, out: &mut Vec<u32>) {
+    match &s.kind {
+        StmtKind::Let { init, .. } => walk_expr(init, out),
+        StmtKind::Assign { target, value } => {
+            walk_expr(target, out);
+            walk_expr(value, out);
+        }
+        StmtKind::Expr(e) => walk_expr(e, out),
+        StmtKind::If { cond, then_block, else_branch } => {
+            walk_expr(cond, out);
+            for st in &then_block.stmts {
+                walk_stmt(st, out);
+            }
+            match else_branch {
+                Some(ElseBranch::Block(b)) => {
+                    for st in &b.stmts {
+                        walk_stmt(st, out);
+                    }
+                }
+                Some(ElseBranch::If(inner)) => walk_stmt(inner, out),
+                None => {}
+            }
+        }
+        StmtKind::For { iter, body, .. } => {
+            match iter {
+                ForIter::Range { start, end, .. } => {
+                    walk_expr(start, out);
+                    walk_expr(end, out);
+                }
+                ForIter::List(e) => walk_expr(e, out),
+            }
+            for st in &body.stmts {
+                walk_stmt(st, out);
+            }
+        }
+        StmtKind::While { cond, body } => {
+            walk_expr(cond, out);
+            for st in &body.stmts {
+                walk_stmt(st, out);
+            }
+        }
+        StmtKind::Return(e) => {
+            if let Some(e) = e {
+                walk_expr(e, out);
+            }
+        }
+        StmtKind::Fail(e) | StmtKind::Expect { expr: e } => walk_expr(e, out),
+        StmtKind::ExpectFail { expr, .. } => walk_expr(expr, out),
+        StmtKind::Match { scrutinee, arms } => {
+            walk_expr(scrutinee, out);
+            walk_arms(arms, out);
+        }
+        StmtKind::Break | StmtKind::Continue => {}
+    }
+}
+
+fn walk_arms(arms: &[MatchArm], out: &mut Vec<u32>) {
+    for arm in arms {
+        match &arm.body {
+            ArmBody::Expr(e) => walk_expr(e, out),
+            ArmBody::Block(b) => {
+                for st in &b.stmts {
+                    walk_stmt(st, out);
+                }
+            }
+        }
+    }
+}
+
+fn walk_expr(e: &Expr, out: &mut Vec<u32>) {
+    match &e.kind {
+        ExprKind::Paren(x) | ExprKind::Unary { expr: x, .. } => walk_expr(x, out),
+        ExprKind::Binary { left, right, .. } => {
+            walk_expr(left, out);
+            walk_expr(right, out);
+        }
+        ExprKind::List(items) => {
+            for it in items {
+                walk_expr(it, out);
+            }
+        }
+        ExprKind::Map(entries) => {
+            for (_, _, v) in entries {
+                walk_expr(v, out);
+            }
+        }
+        ExprKind::Index { base, index } => {
+            walk_expr(base, out);
+            walk_expr(index, out);
+        }
+        ExprKind::Field { base, .. } | ExprKind::SafeField { base, .. } => walk_expr(base, out),
+        ExprKind::SafeIndex { base, index } => {
+            walk_expr(base, out);
+            walk_expr(index, out);
+        }
+        ExprKind::Call { callee, args } => {
+            walk_expr(callee, out);
+            for a in args {
+                walk_expr(a, out);
+            }
+        }
+        ExprKind::SafeCall { base, args, .. } => {
+            walk_expr(base, out);
+            for a in args {
+                walk_expr(a, out);
+            }
+        }
+        ExprKind::StructLit { fields, .. } => {
+            for (_, _, v) in fields {
+                walk_expr(v, out);
+            }
+        }
+        ExprKind::VariantLit { payload, .. } => match &payload.kind {
+            VariantLitKind::Named(fs) => {
+                for (_, _, v) in fs {
+                    walk_expr(v, out);
+                }
+            }
+            VariantLitKind::Tuple(es) => {
+                for v in es {
+                    walk_expr(v, out);
+                }
+            }
+            VariantLitKind::Unit => {}
+        },
+        ExprKind::Match { scrutinee, arms } => {
+            walk_expr(scrutinee, out);
+            walk_arms(arms, out);
+        }
+        ExprKind::Coalesce { left, right } => {
+            walk_expr(left, out);
+            walk_expr(right, out);
+        }
+        ExprKind::Cond { cond, then_expr, else_expr } => {
+            walk_expr(cond, out);
+            walk_expr(then_expr, out);
+            walk_expr(else_expr, out);
+        }
+        ExprKind::Lambda(l) => {
+            out.push(e.id);
+            for st in &l.body.stmts {
+                walk_stmt(st, out);
+            }
+        }
+        _ => {}
     }
 }
 

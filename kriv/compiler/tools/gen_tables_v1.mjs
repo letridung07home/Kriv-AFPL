@@ -5,7 +5,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { displayV1Ledger, loadV1Sources, renderCatalogV1 } from '../../spec/v1/spec_sources.mjs';
+import { displayV1Ledger, loadV1Sources, renderCatalogV1, renderStdlibV1 } from '../../spec/v1/spec_sources.mjs';
 
 const LANG = path.resolve(import.meta.dirname, '../..');
 const V1 = path.join(LANG, 'spec', 'v1');
@@ -23,6 +23,7 @@ const { counts } = sources;
 mkdirSync(OUT, { recursive: true });
 
 writeFileSync(path.join(OUT, 'catalog_v1.rs'), renderCatalogV1(sources));
+writeFileSync(path.join(OUT, 'stdlib_v1.rs'), renderStdlibV1(sources));
 
 // Visible v1 no-fix list: every v1 no-fix compile code with its stored reason.
 const escCell = (s) => s.replaceAll('|', '\\|');

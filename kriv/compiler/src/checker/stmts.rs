@@ -56,6 +56,7 @@ impl<'a> Checker<'a> {
                 let _ = name_span;
                 let b = self.fresh_binding();
                 *binding = b;
+                self.note_local(b);
                 if let Some(scope) = self.scopes.last_mut() {
                     scope.push(Local { name: name.clone(), binding: b, ty: final_ty });
                 }
@@ -194,6 +195,7 @@ impl<'a> Checker<'a> {
                 if let Some((name, _, binding)) = var {
                     let b = self.fresh_binding();
                     *binding = b;
+                    self.note_local(b);
                     self.scopes.last_mut().unwrap().push(Local { name: name.clone(), binding: b, ty: elem_ty });
                 }
                 self.in_loop += 1;
@@ -436,6 +438,7 @@ impl<'a> Checker<'a> {
             ExprKind::Name(name) => {
                 if let Some((b, ty)) = self.lookup_local(name) {
                     let _ = ty;
+                    self.record_capture(b);
                     let raw = self.lookup_local_raw(name).unwrap();
                     // For assignment the declared (un-narrowed) type is used.
                     let declared = is_nullable(&raw.1) && fits(&raw.1, &raw.1);

@@ -5,6 +5,83 @@ use crate::diagnostics::{make_edit, make_error, with_fix};
 use crate::loader::Module;
 use super::context::Uses;
 use super::model::*;
+
+/// Validate a function-type `needs` clause (KRV-E201 unknown, KRV-E202
+/// duplicate with fix, KRV-E203 order with fix). Returns the known capability
+/// names in canonical order. There is no unused-capability check on types.
+pub(super) fn validate_needs_clause(sources: &Sources, clause: &NeedsClause, errors: &mut Vec<Error>) -> Vec<String> {
+    let file = clause.span.file;
+    let clause_src = sources.slice(&clause.span);
+    let token_caps = &clause.caps;
+    let mut known: Vec<(String, Span)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut dup_positions: Vec<usize> = Vec::new();
+    for (idx, c) in token_caps.iter().enumerate() {
+        if !CAPS.contains(&c.name.as_str()) {
+            errors.push(make_error(
+                sources,
+                "KRV-E201",
+                &c.span,
+                &c.name,
+                "one of console, fs, http, net, random, time",
+                &[("cap", c.name.as_str())],
+            ));
+            continue;
+        }
+        if seen.contains(&c.name) {
+            dup_positions.push(idx);
+        } else {
+            seen.insert(c.name.clone());
+            known.push((c.name.clone(), c.span.clone()));
+        }
+    }
+    if !dup_positions.is_empty() {
+        for idx in dup_positions {
+            let c = &token_caps[idx];
+            let mut edits: Vec<Edit> = Vec::new();
+            let prev_end = token_caps[idx - 1].span.end;
+            let text = &sources.file(file).text.as_bytes();
+            let mut comma = None;
+            for p in prev_end..c.span.start {
+                if text.get(p) == Some(&b',') {
+                    comma = Some(p);
+                    break;
+                }
+            }
+            if let Some(cs) = comma {
+                edits.push(make_edit(sources, file, cs, c.span.end, ""));
+            }
+            let mut remaining: Vec<String> = Vec::new();
+            let mut seen2: HashSet<String> = HashSet::new();
+            for t in token_caps {
+                if CAPS.contains(&t.name.as_str()) && seen2.insert(t.name.clone()) {
+                    remaining.push(t.name.clone());
+                }
+            }
+            let needed = if remaining.is_empty() {
+                String::new()
+            } else {
+                format!("needs {{ {} }}", remaining.join(", "))
+            };
+            let err = make_error(sources, "KRV-E202", &clause.span, &clause_src, &needed, &[("cap", c.name.as_str())]);
+            errors.push(with_fix(err, edits));
+        }
+    } else {
+        let names: Vec<String> = known.iter().map(|(c, _)| c.clone()).collect();
+        let mut sorted = names.clone();
+        sorted.sort_by(|a, b| cap_rank(a).cmp(&cap_rank(b)));
+        if names != sorted {
+            let needed = format!("needs {{ {} }}", sorted.join(", "));
+            let err = make_error(sources, "KRV-E203", &clause.span, &clause_src, &needed, &[]);
+            let edit = make_edit(sources, file, clause.span.start, clause.span.end, &needed);
+            errors.push(with_fix(err, vec![edit]));
+        }
+    }
+    let mut caps: Vec<String> = known.iter().map(|(c, _)| c.clone()).collect();
+    caps.sort_by(|a, b| cap_rank(a).cmp(&cap_rank(b)));
+    caps
+}
+
 pub fn analyze_needs(
     sources: &Sources,
     modules: &[Module],
