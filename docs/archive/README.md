@@ -1,6 +1,6 @@
 # Archive
 
-Finished, replaced, or rejected material kept for history. Current state: [docs/progress/README.md](../progress/README.md). Plan pointer: [docs/progress/patch-plan.md](../progress/patch-plan.md) (no active plan).
+Finished, replaced, or rejected material kept for history. Current state: [docs/progress/README.md](../progress/README.md). Plan pointer: [docs/progress/patch-plan.md](../progress/patch-plan.md) (active G3 generics, interfaces, and type aliases growth plan draft).
 
 Do not edit archived records to match new decisions. Add a short note at the top if you need to link to a newer record.
 

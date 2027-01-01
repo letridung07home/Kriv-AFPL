@@ -10,7 +10,7 @@ Status: locked in v1 Phase 0 (2026-12-24). Moved from the [v1 plan](../archive/p
 
 Phase 0 status: complete, docs-only (2026-12-24). Phase 0 changed planning docs only: it did not create v1 compiler, spec/reference, catalog, counts, fixture, task, benchmark, or report files. The held-out v2 tasks were not read for evidence and stay locked.
 
-Archived v1 plan and gates: [2027-01-01-v1-syntax-familiarity.md](../archive/plans/2027-01-01-v1-syntax-familiarity.md). Kept G1 growth plan: [2027-01-01-g1-core-syntax-set.md](../archive/plans/2027-01-01-g1-core-syntax-set.md). Kept G2 growth plan: [2027-01-01-g2-functions-and-closures.md](../archive/plans/2027-01-01-g2-functions-and-closures.md). No active plan.
+Archived v1 plan and gates: [2027-01-01-v1-syntax-familiarity.md](../archive/plans/2027-01-01-v1-syntax-familiarity.md). Kept G1 growth plan: [2027-01-01-g1-core-syntax-set.md](../archive/plans/2027-01-01-g1-core-syntax-set.md). Kept G2 growth plan: [2027-01-01-g2-functions-and-closures.md](../archive/plans/2027-01-01-g2-functions-and-closures.md). Active plan: [patch-plan.md](patch-plan.md) — G3 generics, interfaces, and type aliases growth draft (Phase 0, 2027-01-01; not implemented in v1 files yet).
 
 ## v1 spec delta
 
