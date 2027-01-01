@@ -2,6 +2,14 @@
 
 Newest entry first. One short entry per work block: goal, done, checks, decision, next. Update [README.md](README.md) and [dev-results.md](dev-results.md) when the current state or dev numbers change. Older entries (2026-12-22 to 2026-12-23) are in the [log archive](../archive/progress-log-2026-12.md).
 
+## 2027-01-01 — Fix the G4 held-out v2 json-schema-validate v1 validation failure
+
+- **Goal:** check the failed PR #54 CI run, fix the held-out v2 Kriv v1 validation failure, and rerun the full check set.
+- **Done:** CI failed at `validate-heldout-v2-kriv-v1` with `json-schema-validate` failing compile with `KRV-E313` (11/12 valid). The task's hidden Kriv reference solution has two exhaustive `Json` matches with only the six v0 variants: `matches_type` and `validate_node`. `matches_type` keeps its `Json.Int` arm and adds `_ => name == "number"` (so a v1 `Json.Float` matches `number`); `validate_node` replaces the `Json.Null` and `Json.Bool` no-op arms with `_ => {}` (so a v1 `Json.Float` skips kind-specific checks). Both changes keep v0 behavior unchanged and pass the task's 10 tests under both v0 and v1. Changed only the hidden validation reference solution `bench/tasks/heldout-v2/json-schema-validate/kriv/solution/src/solution.kriv` (used only by task validation, not a task input or benchmark measurement); task specs, starter code, tests, notes, and all other held-out v2 files stay frozen. Recorded the second narrow validation-only exception in [patch-plan.md](patch-plan.md) (scope limits, cost check 2, Phase 1 record), [v1-scope.md](v1-scope.md#v1-file-layout-locked), and [bench/translation.md](../../bench/translation.md). No v0 spec, compiler, repair fixture, task input, or report changed.
+- **Checks:** `cd bench && node cli.ts validate --suite heldout-v2 --lang kriv --kriv-v1` passed 12/12 (`json-schema-validate` 10 tests); `cd bench && node cli.ts validate --suite heldout-v2 --lang kriv` passed 12/12; full `node check.mjs` passed all 16 checks; `git diff --check` clean.
+- **Decision:** the CI failure is fixed while keeping the reviewed `Json.Float` design and all task inputs frozen. Held-out v2 task inputs stay locked; the suite was validated by the full check set, not benchmark-run. Phase 1 remains done; Phase 2 (design review, three dev repeats, growth-gate decision) is next.
+- **Next:** Phase 2 design review, the three pre-registered G4 dev repeats, and the growth-gate decision.
+
 ## 2027-01-01 — Resolve the G4 json-patch-apply v1 validation failure
 
 - **Goal:** inspect the `json-patch-apply` dev task that fails dev Kriv v1 validation with `KRV-E313`, decide whether the task or the plan changes, and rerun the validation.

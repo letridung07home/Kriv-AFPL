@@ -208,6 +208,7 @@ fn matches_type(value: Json, name: String) -> Bool {
     Json.Str(_) => name == "string",
     Json.Arr(_) => name == "array",
     Json.Obj(_) => name == "object",
+    _ => name == "number",
   }
 }
 
@@ -488,8 +489,7 @@ fn validate_node(schema: Map<Json>, value: Json, pointer: String, errs: [String]
     Json.Int(n) => {
       validate_int(schema, n, pointer, errs)
     },
-    Json.Null => {},
-    Json.Bool(_) => {},
+    _ => {},
   }
 }
 
