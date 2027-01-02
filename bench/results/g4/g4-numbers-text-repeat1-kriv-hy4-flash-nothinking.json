@@ -1,0 +1,333 @@
+{
+  "meta": {
+    "title": "G4 numbers and text dev repeat 1 (Kriv v1)",
+    "runId": "kriv-dev-g4-numbers-text-repeat1-hy4-flash-nothinking",
+    "suite": "dev",
+    "language": "kriv",
+    "agent": "openai-compatible",
+    "model": "hy4-flash",
+    "reasoningEffort": "none",
+    "concurrency": 4,
+    "noFix": false,
+    "krivV1": true,
+    "maxFixRounds": 4,
+    "createdAt": "2027-01-01T23:30:12.101Z",
+    "collectedAt": "2027-01-01T23:32:50.138Z",
+    "notes": [
+      "Pre-registered G4 numbers and text Phase 2 dev repeat 1: Kriv v1 mode with kept G1, G2, G3 sets plus full G4 set active (Float, math helpers, character and text helpers, Json.Float, [Float] sort), fix patches offered. Decision rule: growth gate; pass bar mean final pass at or above 76.0% (G3 baseline low end) and each stable-pass failure needs a found cause and a fix."
+    ]
+  },
+  "metrics": {
+    "tasks": 25,
+    "passed": 21,
+    "finalPassRate": 0.84,
+    "oneTryRate": 0.64,
+    "oneTryCount": 16,
+    "firstDraftPassRate": 0.44,
+    "meanFixRounds": 1.32,
+    "medianFixRounds": 1,
+    "meanFixRoundsPassed": 0.8095238095238095,
+    "shareZeroRounds": 0.44,
+    "shareOneRound": 0.2,
+    "shareTwoPlusRounds": 0.36,
+    "fixRoundsApplied": 33,
+    "fixRoundsSucceeded": 16,
+    "fixSuccessRate": 0.48484848484848486,
+    "roundCauses": {
+      "compile-error-no-fix": 26,
+      "test-failure": 4,
+      "compile-error-with-fix": 1,
+      "runtime-error": 2
+    },
+    "firstDraftCauses": {
+      "compile-error-no-fix": 11,
+      "pass": 11,
+      "compile-error-with-fix": 1,
+      "runtime-error": 1,
+      "test-failure": 1
+    },
+    "errorClassCosts": [
+      {
+        "errorClass": "KRV-E350",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 8.708333333333332,
+        "roundsPrimary": 6,
+        "occurrences": 23,
+        "tasks": 6,
+        "shareOfFixRounds": 0.26388888888888884
+      },
+      {
+        "errorClass": "KRV-E007",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 4.291666666666667,
+        "roundsPrimary": 15,
+        "occurrences": 15,
+        "tasks": 8,
+        "shareOfFixRounds": 0.13005050505050506
+      },
+      {
+        "errorClass": "KRV-T001",
+        "causes": [
+          "test-failure"
+        ],
+        "roundsCost": 4,
+        "roundsPrimary": 4,
+        "occurrences": 5,
+        "tasks": 4,
+        "shareOfFixRounds": 0.12121212121212122
+      },
+      {
+        "errorClass": "KRV-E303",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 2.375,
+        "roundsPrimary": 0,
+        "occurrences": 10,
+        "tasks": 6,
+        "shareOfFixRounds": 0.07196969696969698
+      },
+      {
+        "errorClass": "KRV-E101",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 1.5416666666666667,
+        "roundsPrimary": 0,
+        "occurrences": 6,
+        "tasks": 4,
+        "shareOfFixRounds": 0.04671717171717172
+      },
+      {
+        "errorClass": "KRV-E319",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 1.5,
+        "roundsPrimary": 2,
+        "occurrences": 3,
+        "tasks": 3,
+        "shareOfFixRounds": 0.045454545454545456
+      },
+      {
+        "errorClass": "KRV-E324",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 1.3333333333333333,
+        "roundsPrimary": 1,
+        "occurrences": 2,
+        "tasks": 2,
+        "shareOfFixRounds": 0.0404040404040404
+      },
+      {
+        "errorClass": "KRV-E328",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 1.25,
+        "roundsPrimary": 0,
+        "occurrences": 5,
+        "tasks": 1,
+        "shareOfFixRounds": 0.03787878787878788
+      },
+      {
+        "errorClass": "KRV-E205",
+        "causes": [
+          "compile-error-with-fix"
+        ],
+        "roundsCost": 1,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.030303030303030304
+      },
+      {
+        "errorClass": "KRV-R001",
+        "causes": [
+          "runtime-error"
+        ],
+        "roundsCost": 1,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.030303030303030304
+      },
+      {
+        "errorClass": "KRV-E312",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.7083333333333333,
+        "roundsPrimary": 0,
+        "occurrences": 4,
+        "tasks": 3,
+        "shareOfFixRounds": 0.021464646464646464
+      },
+      {
+        "errorClass": "KRV-E307",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.6666666666666666,
+        "roundsPrimary": 0,
+        "occurrences": 3,
+        "tasks": 2,
+        "shareOfFixRounds": 0.0202020202020202
+      },
+      {
+        "errorClass": "KRV-E310",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.5833333333333333,
+        "roundsPrimary": 0,
+        "occurrences": 3,
+        "tasks": 3,
+        "shareOfFixRounds": 0.017676767676767676
+      },
+      {
+        "errorClass": "KRV-E313",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.5416666666666666,
+        "roundsPrimary": 0,
+        "occurrences": 3,
+        "tasks": 2,
+        "shareOfFixRounds": 0.016414141414141412
+      },
+      {
+        "errorClass": "KRV-R003",
+        "causes": [
+          "runtime-error"
+        ],
+        "roundsCost": 0.5,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.015151515151515152
+      },
+      {
+        "errorClass": "KRV-T003",
+        "causes": [
+          "runtime-error"
+        ],
+        "roundsCost": 0.5,
+        "roundsPrimary": 0,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.015151515151515152
+      },
+      {
+        "errorClass": "KRV-E110",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.45833333333333326,
+        "roundsPrimary": 0,
+        "occurrences": 3,
+        "tasks": 1,
+        "shareOfFixRounds": 0.013888888888888886
+      },
+      {
+        "errorClass": "KRV-E315",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.3333333333333333,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.0101010101010101
+      },
+      {
+        "errorClass": "KRV-E336",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.3333333333333333,
+        "roundsPrimary": 1,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.0101010101010101
+      },
+      {
+        "errorClass": "KRV-E305",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.3333333333333333,
+        "roundsPrimary": 0,
+        "occurrences": 2,
+        "tasks": 2,
+        "shareOfFixRounds": 0.0101010101010101
+      },
+      {
+        "errorClass": "KRV-E323",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.3333333333333333,
+        "roundsPrimary": 0,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.0101010101010101
+      },
+      {
+        "errorClass": "KRV-E333",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.29166666666666663,
+        "roundsPrimary": 0,
+        "occurrences": 2,
+        "tasks": 1,
+        "shareOfFixRounds": 0.008838383838383838
+      },
+      {
+        "errorClass": "KRV-E322",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.25,
+        "roundsPrimary": 0,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.007575757575757576
+      },
+      {
+        "errorClass": "KRV-E326",
+        "causes": [
+          "compile-error-no-fix"
+        ],
+        "roundsCost": 0.16666666666666666,
+        "roundsPrimary": 0,
+        "occurrences": 1,
+        "tasks": 1,
+        "shareOfFixRounds": 0.00505050505050505
+      }
+    ],
+    "wallClockMs": {
+      "count": 25,
+      "total": 514613,
+      "mean": 20584.52,
+      "median": 11966
+    },
+    "checkTimeMs": {
+      "count": 25,
+      "total": 10001,
+      "mean": 400.04,
+      "median": 234
+    }
+  },
+  "fullReport": {
+    "url": "https://github.com/letridung07home/Kriv-AFPL/releases/download/bench-runs/g4-numbers-text-repeat1-kriv-hy4-flash-nothinking.full.json",
+    "bytes": 796839,
+    "sha256": "48a05b8ae2f4a4cc1b21b0e76bed09ef9b56f0f9127725530d8566b44fa5af30"
+  }
+}
