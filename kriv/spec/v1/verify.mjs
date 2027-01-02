@@ -12,6 +12,7 @@ import path from "node:path";
 import {
   CHARS_PER_TOKEN,
   V1_TOKEN_BUDGET,
+  V1_WORD_LIMIT,
   KRIV_DIR,
   displayV1Ledger,
   loadV1Sources,
@@ -82,8 +83,8 @@ check(`v1 reference budget: estimated tokens <= ${V1_TOKEN_BUDGET}`, () => {
   return `${SOURCES.reference.estimatedTokens} tokens (chars/${CHARS_PER_TOKEN}), ${SOURCES.reference.length} chars`;
 });
 
-check("v1 reference budget: <= 1500 words", () => {
-  assert(SOURCES.reference.words <= 1500, `${SOURCES.reference.words} words exceeds 1500`);
+check(`v1 reference budget: <= ${V1_WORD_LIMIT} words`, () => {
+  assert(SOURCES.reference.words <= V1_WORD_LIMIT, `${SOURCES.reference.words} words exceeds ${V1_WORD_LIMIT}`);
   return `${SOURCES.reference.words} words`;
 });
 
@@ -93,7 +94,7 @@ check("v1 reference budget: <= 1500 words", () => {
 
 const EXPECTED_KEYWORDS = [
   "fn", "type", "interface", "import", "from", "test", "needs", "let", "if", "else", "for", "while", "in",
-  "break", "continue", "return", "fail", "match", "true", "false", "null", "and", "or", "not",
+  "break", "continue", "return", "fail", "try", "match", "true", "false", "null", "and", "or", "not",
   "expect", "expect_fail",
 ];
 
@@ -200,6 +201,35 @@ check("v1 error catalog: KRV-E326, KRV-E331 and KRV-E112 carry the G3 updates", 
   assert(catalog.get("KRV-E326").needed.includes("`assignable name, field or list element`"), "E326 needed");
   assert(catalog.get("KRV-E112").template === "{type} takes {n} type argument(s)", "E112 template");
   return "E326, E331, E112 updated";
+});
+
+check("v1 error catalog: KRV-E363-E365 are present as no-fix rows", () => {
+  const expected = [
+    ["KRV-E363", "try needs a Result, found {found}", "Result<T, E>"],
+    ["KRV-E364", "try needs a function returning Result, found {found}", "a function returning Result"],
+    ["KRV-E365", "try error type {found} does not fit function error type {needed}", "enclosing function error type"],
+  ];
+  const neededOf = (cell) => {
+    const parts = cell.split("→");
+    return parts[parts.length - 1].trim().replace(/^`(.*)`$/, "$1").replaceAll("\\|", "|");
+  };
+  for (const [code, template, needed] of expected) {
+    const row = catalog.get(code);
+    assert(row, `${code} missing`);
+    assert(row.state === "no-fix", `${code} state is ${row.state}`);
+    assert(row.template === template, `${code} message template changed`);
+    assert(neededOf(row.needed) === needed, `${code} needed changed: ${row.needed}`);
+  }
+  return "E363-E365 present with no-fix state";
+});
+
+check("v1 error catalog: G5 row updates are present", () => {
+  assert(catalog.get("KRV-E107").rule.includes("`Result`") && catalog.get("KRV-E107").rule.includes("`Ok` and `Err` are not reserved names"), "E107 rule names Result and unreserved Ok/Err");
+  assert(catalog.get("KRV-E112").rule.includes("`Result takes 2 type argument(s)`") && catalog.get("KRV-E112").rule.includes("`Result<T, E>`"), "E112 rule covers Result arity");
+  assert(catalog.get("KRV-E360").rule.includes("built-in `Result`"), "E360 rule covers Result");
+  assert(catalog.get("KRV-E303").rule.includes("`try` is not a normal return path"), "E303 rule covers try");
+  assert(catalog.get("KRV-E313").rule.includes("`Ok` and `Err`"), "E313 rule covers Result variants");
+  return "E107, E112, E303, E313, E360 updated";
 });
 
 check("v1 error catalog: KRV-E362 and KRV-R010 are present as no-fix rows", () => {

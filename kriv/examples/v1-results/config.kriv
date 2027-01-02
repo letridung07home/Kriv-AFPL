@@ -1,0 +1,61 @@
+type ParseError = Missing { key: String } | Invalid { key: String, detail: String }
+
+type ParseResult = Result<Int, ParseError>
+
+type Config = { host: String, port: Int, retries: Int }
+
+type ConfigResult = Result<Config, ParseError>
+
+fn parse_required(cfg: Map<String>, key: String) -> ParseResult {
+  let raw = cfg.get(key)
+  if raw == null {
+    return ParseResult.Err(ParseError.Missing { key: key })
+  }
+  let n = str.parse_int(raw)
+  if n == null {
+    return ParseResult.Err(ParseError.Invalid { key: key, detail: "not an integer" })
+  }
+  return ParseResult.Ok(n)
+}
+
+fn parse_port(cfg: Map<String>, key: String) -> ParseResult {
+  let n = try parse_required(cfg, key)
+  if n < 1 or n > 65535 {
+    return ParseResult.Err(ParseError.Invalid { key: key, detail: "out of range" })
+  }
+  return ParseResult.Ok(n)
+}
+
+fn load_config(cfg: Map<String>) -> ConfigResult {
+  let raw_host = cfg.get("host")
+  if raw_host == null {
+    return ConfigResult.Err(ParseError.Missing { key: "host" })
+  }
+  let host = raw_host.trim()
+  if host.len == 0 {
+    return ConfigResult.Err(ParseError.Missing { key: "host" })
+  }
+  let port = try parse_port(cfg, "port")
+  let retries = try parse_port(cfg, "retries")
+  return ConfigResult.Ok(Config { host: host, port: port, retries: retries })
+}
+
+fn map_ok<T, U, E>(r: Result<T, E>, f: fn(T) -> U) -> Result<U, E> {
+  let out: Result<U, E> = match r {
+    Result.Ok(v) => Result<U, E>.Ok(f(v)),
+    Result.Err(e) => Result<U, E>.Err(e),
+  }
+  return out
+}
+
+fn inc(n: Int) -> Int {
+  return n + 1
+}
+
+fn error_text(e: ParseError) -> String {
+  let text: String = match e {
+    ParseError.Missing { key } => "missing " + key,
+    ParseError.Invalid { key, detail } => "invalid " + key + ": " + detail,
+  }
+  return text
+}

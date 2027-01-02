@@ -133,7 +133,33 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
         fn_cap_reported: HashSet::new(),
         param_names: HashMap::new(),
         next_param_id: 1,
+        result_idx: None,
     };
+    if crate::v1::enabled() {
+        let t_id = env.new_param("T");
+        let e_id = env.new_param("E");
+        let idx = env.generic_types.len();
+        env.generic_types.push(GenericTypeDecl {
+            module: 0,
+            name: "Result".to_string(),
+            name_span: Span::default(),
+            span: Span::default(),
+            params: vec!["T".to_string(), "E".to_string()],
+            param_ids: vec![t_id, e_id],
+            kind: TypeDeclKind::Union(Vec::new()),
+            template_fields: Vec::new(),
+            template_variants: vec![
+                VariantInfo { name: "Ok".to_string(), payload: 1, fields: vec![("0".to_string(), Type::Param(t_id))] },
+                VariantInfo { name: "Err".to_string(), payload: 1, fields: vec![("0".to_string(), Type::Param(e_id))] },
+            ],
+            instances: Vec::new(),
+            concrete_count: 0,
+            validated: true,
+            validating: false,
+            cap_reported: false,
+        });
+        env.result_idx = Some(idx);
+    }
     let mut type_order: Vec<(usize, usize, i32)> = Vec::new(); // module, item index, type id
     let mut generic_raw: Vec<(usize, usize, usize)> = Vec::new();
     let mut alias_raw: Vec<(usize, usize, usize)> = Vec::new();
@@ -535,6 +561,7 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
             module,
             scope: Vec::new(),
             alias_stack: Vec::new(),
+            cap_place: None,
         };
         r.ensure_interface(idx);
     }
@@ -547,6 +574,7 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
             module,
             scope: Vec::new(),
             alias_stack: Vec::new(),
+            cap_place: None,
         };
         r.ensure_alias(idx);
     }
@@ -559,6 +587,7 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
             module,
             scope: Vec::new(),
             alias_stack: Vec::new(),
+            cap_place: None,
         };
         r.ensure_type_template(idx);
     }
@@ -583,6 +612,7 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
                 module: mi,
                 scope: scope.clone(),
                 alias_stack: Vec::new(),
+                cap_place: None,
             };
             for (ti, _tp) in sig_params.iter().enumerate() {
                 let raw = decl.type_params.get(ti).and_then(|t| t.bound.clone());
@@ -598,6 +628,7 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
             module: mi,
             scope,
             alias_stack: Vec::new(),
+            cap_place: None,
         };
         let params: Vec<(String, Type)> = decl
             .params
@@ -709,7 +740,7 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
             let new_args: Vec<Type> = t
                 .type_args
                 .iter()
-                .map(|a| subst_type_env(&mut env, sources, &mut errors, sig.module, a, &map))
+                .map(|a| subst_type_env(&mut env, sources, &mut errors, sig.module, a, &map, Some(&t.place)))
                 .collect();
             if new_args.iter().any(|a| a.is_error()) {
                 continue;
@@ -735,7 +766,7 @@ pub fn check_all(sources: &Sources, modules: &mut [Module]) -> CheckOutput {
                     let bargs: Vec<Type> = bound
                         .args
                         .iter()
-                        .map(|a| subst_type_env(&mut env, sources, &mut errors, csig.module, a, &cmap))
+                        .map(|a| subst_type_env(&mut env, sources, &mut errors, csig.module, a, &cmap, Some(&t.place)))
                         .collect();
                     let bound2 = BoundInfo {
                         interface: bound.interface,
@@ -773,7 +804,7 @@ pub fn is_reserved_name(name: &str, type_decl: bool) -> bool {
     let builtin = matches!(
         name,
         "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
-    ) || (crate::v1::enabled() && name == "Float");
+    ) || (crate::v1::enabled() && matches!(name, "Float" | "Result"));
     if builtin {
         return true;
     }

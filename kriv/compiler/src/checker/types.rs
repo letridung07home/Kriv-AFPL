@@ -9,6 +9,8 @@ pub(super) struct TypeResolver<'a, 'b> {
     pub(super) module: usize,
     pub(super) scope: Vec<(String, Type)>,
     pub(super) alias_stack: Vec<usize>,
+    /// Written type form at the current use site for the built-in Result cap.
+    pub(super) cap_place: Option<Span>,
 }
 
 pub fn resolve_type_expr(
@@ -26,6 +28,7 @@ pub fn resolve_type_expr(
         module,
         scope: scope.to_vec(),
         alias_stack: Vec::new(),
+        cap_place: None,
     };
     tr.resolve(te)
 }
@@ -39,6 +42,7 @@ pub fn subst_type_env(
     module: usize,
     t: &Type,
     map: &[(u32, Type)],
+    cap_place: Option<&Span>,
 ) -> Type {
     let mut tr = TypeResolver {
         sources,
@@ -47,6 +51,7 @@ pub fn subst_type_env(
         module,
         scope: Vec::new(),
         alias_stack: Vec::new(),
+        cap_place: cap_place.cloned(),
     };
     tr.subst_type(t, map)
 }
@@ -128,6 +133,16 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
         ));
     }
 
+    fn with_cap_place(&mut self, whole: &Span, f: impl FnOnce(&mut Self) -> Type) -> Type {
+        let save = self.cap_place.clone();
+        if self.cap_place.is_none() {
+            self.cap_place = Some(whole.clone());
+        }
+        let t = f(self);
+        self.cap_place = save;
+        t
+    }
+
     fn resolve_named(&mut self, name: &str, args: Vec<TypeExpr>, whole: &Span, name_span: &Span) -> Type {
         let refs: Vec<&TypeExpr> = args.iter().collect();
         self.resolve_named_generic(name, &refs, whole, name_span)
@@ -164,6 +179,26 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
                 return Type::Error;
             }
             return b;
+        }
+        if crate::v1::enabled() && name == "Result" {
+            let Some(ridx) = self.env.result_idx else {
+                self.errors.push(make_error(
+                    self.sources,
+                    "KRV-E110",
+                    name_span,
+                    name,
+                    "declared type",
+                    &[("type", name)],
+                ));
+                return Type::Error;
+            };
+            if args.len() != 2 {
+                let found = self.sources.slice(whole);
+                self.e112("Result", 2, &found, "Result<T, E>", whole);
+                return Type::Error;
+            }
+            let rargs: Vec<Type> = args.iter().map(|a| self.resolve(a)).collect();
+            return self.with_cap_place(whole, |tr| tr.instantiate_generic_type(ridx, rargs));
         }
         if name == "Map" {
             if crate::v1::enabled() {
@@ -243,7 +278,7 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
                     return Type::Error;
                 }
                 let rargs: Vec<Type> = args.iter().map(|a| self.resolve(a)).collect();
-                self.instantiate_generic_type(idx, rargs)
+                self.with_cap_place(whole, |tr| tr.instantiate_generic_type(idx, rargs))
             }
             TopItem::Alias(idx) => {
                 let (params, decl_name) = {
@@ -257,7 +292,7 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
                     return Type::Error;
                 }
                 let rargs: Vec<Type> = args.iter().map(|a| self.resolve(a)).collect();
-                self.expand_alias(idx, rargs)
+                self.with_cap_place(whole, |tr| tr.expand_alias(idx, rargs))
             }
             TopItem::Interface(idx) => {
                 let iface_name = self.env.interfaces[idx].name.clone();
@@ -348,7 +383,7 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
         } else if matches!(
             name.as_str(),
             "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
-        ) || (crate::v1::enabled() && name == "Float") {
+        ) || (crate::v1::enabled() && matches!(name.as_str(), "Float" | "Result")) {
             self.errors.push(make_error(
                 self.sources,
                 "KRV-E361",
@@ -757,12 +792,23 @@ impl<'a, 'b> TypeResolver<'a, 'b> {
         }
         self.env.generic_types[idx].cap_reported = true;
         let name = self.env.generic_types[idx].name.clone();
-        let span = self.env.generic_types[idx].name_span.clone();
+        let is_result = self.env.result_idx == Some(idx);
+        let (span, found) = if is_result {
+            match self.cap_place.clone() {
+                Some(s) => {
+                    let f = self.sources.slice(&s);
+                    (s, f)
+                }
+                None => (self.env.generic_types[idx].name_span.clone(), name.clone()),
+            }
+        } else {
+            (self.env.generic_types[idx].name_span.clone(), name.clone())
+        };
         self.errors.push(make_error(
             self.sources,
             "KRV-E360",
             &span,
-            &name,
+            &found,
             "at most 64 distinct instantiations",
             &[("name", &name)],
         ));
@@ -1026,7 +1072,7 @@ pub fn iface_fields(
     let map: Vec<(u32, Type)> = pids.iter().copied().zip(bound.args.iter().cloned()).collect();
     fields
         .iter()
-        .map(|(n, t)| (n.clone(), subst_type_env(env, sources, errors, module, t, &map)))
+        .map(|(n, t)| (n.clone(), subst_type_env(env, sources, errors, module, t, &map, Some(&bound.span))))
         .collect()
 }
 

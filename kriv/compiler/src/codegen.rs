@@ -1067,6 +1067,45 @@ impl<'a> Cg<'a> {
                 let _ = writeln!(out, "  KVal {}[] = {{ {} }};", va, vals.join(", "));
                 self.temp_keep(out, &format!("kriv_map_new({}, {}, {})", keys.len(), ka, va))
             }
+            ExprKind::Try { expr, .. } => {
+                let v = self.emit_expr(expr, out);
+                let t = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = {};", t, v);
+                let r = self.new_tmp();
+                let _ = writeln!(out, "  KVal {} = KNull();", r);
+                let cid = match &e.res {
+                    Res::Try(id) => self.concrete_id(*id),
+                    _ => 0,
+                };
+                let _ = writeln!(
+                    out,
+                    "  if ({}.tag == K_VARIANT && kriv_variant_tag({}) == 0) {{",
+                    t, t
+                );
+                let _ = writeln!(
+                    out,
+                    "    {} = {};",
+                    r,
+                    self.keep(&format!("kriv_variant_get({}, 0)", t))
+                );
+                out.push_str("  } else {\n");
+                let err = self.new_tmp();
+                let _ = writeln!(
+                    out,
+                    "    KVal {} = {};",
+                    err,
+                    self.keep(&format!("kriv_variant_get({}, 0)", t))
+                );
+                let arr = self.new_tmp();
+                let _ = writeln!(out, "    KVal {}[] = {{ {} }};", arr, err);
+                let _ = writeln!(
+                    out,
+                    "    _r = kriv_variant_new({}, 1, 1, {});",
+                    cid, arr
+                );
+                out.push_str("    goto _exit;\n  }\n");
+                r
+            }
             ExprKind::Unary { op, expr } => {
                 let x = self.emit_expr(expr, out);
                 match op {
@@ -1828,7 +1867,7 @@ fn walk_arms(arms: &[MatchArm], out: &mut Vec<u32>) {
 
 fn walk_expr(e: &Expr, out: &mut Vec<u32>) {
     match &e.kind {
-        ExprKind::Paren(x) | ExprKind::Unary { expr: x, .. } => walk_expr(x, out),
+        ExprKind::Paren(x) | ExprKind::Unary { expr: x, .. } | ExprKind::Try { expr: x, .. } => walk_expr(x, out),
         ExprKind::Binary { left, right, .. } => {
             walk_expr(left, out);
             walk_expr(right, out);

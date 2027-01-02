@@ -1440,6 +1440,13 @@ impl<'a> Parser<'a> {
             let span = Span::new(self.file, t.start, e.span.end);
             return self.new_expr(ExprKind::Unary { op: UnOp::Not, expr: Box::new(e) }, span);
         }
+        if self.at_kw(Kw::Try) {
+            let kw_span = self.span_tok(&t);
+            self.advance();
+            let e = self.parse_unary(no_struct);
+            let span = Span::new(self.file, t.start, e.span.end);
+            return self.new_expr(ExprKind::Try { kw_span, expr: Box::new(e) }, span);
+        }
         self.parse_postfix(no_struct)
     }
 

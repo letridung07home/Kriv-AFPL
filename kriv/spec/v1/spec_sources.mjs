@@ -19,8 +19,11 @@ import {
 // generics, interfaces, and type aliases set raised the v1 budget to 2,700
 // tokens (9,180 characters by the CI estimate). The G4 numbers and text set
 // raises the v1 budget to 2,850 tokens (9,690 characters by the CI estimate)
-// and keeps the 1,500-word limit.
-export const V1_TOKEN_BUDGET = 2850;
+// and keeps the 1,500-word limit. The G5 error values and early exit set raises
+// the v1 budget to 2,950 tokens (10,030 characters by the CI estimate) and
+// raises the v1-only word limit to 1,550 words.
+export const V1_TOKEN_BUDGET = 2950;
+export const V1_WORD_LIMIT = 1550;
 
 export { CHARS_PER_TOKEN, readText, splitTableRow };
 

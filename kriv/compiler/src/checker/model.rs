@@ -244,6 +244,8 @@ pub struct Env {
     pub fn_cap_reported: HashSet<usize>,
     pub param_names: HashMap<u32, String>,
     pub next_param_id: u32,
+    /// Index of the built-in `Result` generic type declaration in v1 mode.
+    pub result_idx: Option<usize>,
 }
 
 impl Env {

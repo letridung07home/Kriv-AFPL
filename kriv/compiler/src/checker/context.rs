@@ -201,8 +201,8 @@ impl<'a> Checker<'a> {
         )
     }
 
-    pub(super) fn subst_type(&mut self, t: &Type, map: &[(u32, Type)]) -> Type {
-        subst_type_env(self.env, self.sources, self.errors, self.module, t, map)
+    pub(super) fn subst_type(&mut self, t: &Type, map: &[(u32, Type)], place: Option<&Span>) -> Type {
+        subst_type_env(self.env, self.sources, self.errors, self.module, t, map, place)
     }
 
     /// Resolve a type name written in a literal or pattern position.
@@ -248,7 +248,7 @@ impl<'a> Checker<'a> {
     }
 
     pub(super) fn known_type_name(&self, name: &str) -> bool {
-        if crate::v1::enabled() && name == "Float" {
+        if crate::v1::enabled() && matches!(name, "Float" | "Result") {
             return true;
         }
         if matches!(
@@ -318,7 +318,7 @@ impl<'a> Checker<'a> {
         };
         for (i, tp) in params.iter().enumerate() {
             let Some(bound) = &tp.bound else { continue };
-            let new_args: Vec<Type> = bound.args.iter().map(|a| self.subst_type(a, &map)).collect();
+            let new_args: Vec<Type> = bound.args.iter().map(|a| self.subst_type(a, &map, Some(place))).collect();
             let bound2 = BoundInfo {
                 interface: bound.interface,
                 interface_span: bound.interface_span.clone(),
@@ -350,6 +350,7 @@ impl<'a> Checker<'a> {
     pub(super) fn type_lookup(&self, name: &str) -> Option<Type> {
         match name {
             "Float" if crate::v1::enabled() => return Some(Type::Float),
+            "Result" if crate::v1::enabled() => return None,
             "Int" => return Some(Type::Int),
             "Bool" => return Some(Type::Bool),
             "String" => return Some(Type::String),

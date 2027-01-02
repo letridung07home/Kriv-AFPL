@@ -17,6 +17,7 @@ Kriv-AFPL is an agent-first programming language. It has two goals. **Growth:** 
 - [G2 functions and closures example](kriv/examples/v1-functions/app.kriv): the v1 example for function types, lambdas, closures, and the four `List` helpers, with [helper module](kriv/examples/v1-functions/ops.kriv) and 3 tests that pass twice.
 - [G3 generics, interfaces, and aliases example](kriv/examples/v1-generics/app.kriv): the v1 example for generic types and functions, interfaces and bounds, and type aliases, with [contracts](kriv/examples/v1-generics/contracts.kriv) and [ops](kriv/examples/v1-generics/ops.kriv) modules and 3 tests that pass twice.
 - [G4 numbers and text example](kriv/examples/v1-numbers-text/app.kriv): the v1 example for `Float`, math and character/text helpers, `Json.Float`, and `[Float]` sort, with [metrics](kriv/examples/v1-numbers-text/metrics.kriv) and 3 tests that pass twice.
+- [G5 error values and early exit example](kriv/examples/v1-results/app.kriv): the v1 example for the built-in `Result<T, E>` type and `try` propagation, with [config](kriv/examples/v1-results/config.kriv) and 3 tests that pass twice.
 - [M3 world example](kriv/examples/world/app.kriv): a program with HTTP retry, files, clock, and random, with 7 tests that pass twice and a real build.
 - [No-fix list](kriv/spec/no-fix.md): the compile error classes without a safe patch, each with its stored reason.
 - [Archive](docs/archive/README.md): stage records (M1-M5 plans and reports), old progress-log entries, old dev results, and the index of archived plans.

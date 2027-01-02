@@ -1,6 +1,7 @@
 //! v1 integration test for the v1 scaffold baseline: G1 core syntax (`while`,
 //! bare statement `match` arms, `from` names, `?.`/`??`/`?:`), G2 stdlib
-//! updates, G3 generics/interfaces/aliases, and G4 numbers and text.
+//! updates, G3 generics/interfaces/aliases, G4 numbers and text, and G5
+//! Result and try.
 
 use std::fs;
 use std::path::PathBuf;
@@ -210,9 +211,11 @@ test "baseline" {
         reference.contains("Float literals/patterns print canonically as `str.from_float`"),
         "the v1 reference must cover Float formatting"
     );
-    let keywords = "Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail`";
-    assert!(reference.contains(keywords), "the v1 keyword list must stay unchanged");
+    let keywords = "Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `try` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail`";
+    assert!(reference.contains(keywords), "the v1 keyword list must include G5 try after fail");
+    assert_eq!(keywords.matches('`').count() / 2, 27, "the v1 keyword list must have 27 entries");
     assert!(!keywords.contains("Float"), "Float is a built-in type name, not a keyword");
+    assert!(!keywords.contains("Result"), "Result is a built-in type name, not a keyword");
     for line in [
         "- `KRV-E362` no-fix — `number literal out of range`",
         "- `KRV-R010` no-fix — `number out of range`",
@@ -242,6 +245,39 @@ test "baseline" {
     )
     .unwrap();
     assert!(counts.contains("| Stdlib signatures | 78 |"), "the v1 counts ledger must record 78 stdlib signatures");
-    assert!(counts.contains("| Error codes | 102 |"), "the v1 counts ledger must record 102 error codes");
-    assert!(counts.contains("2,848 (budget 2,850)"), "the v1 counts ledger must record the CI token gate");
+    // G5 baseline: Result<T, E>, try, the new catalog rows, the raised budget,
+    // and the unchanged stdlib.
+    assert!(
+        reference.contains("`Result<T, E> = Ok(T) | Err(E)`"),
+        "the v1 reference must include the built-in Result type"
+    );
+    assert!(
+        reference.contains("`try expr`: `expr` is `Result<T, E>` and runs once; `Ok(v)` yields `v`; `Err(e)` returns `Err(e)` from the nearest function or lambda, whose result is `Result<U, F>` with `E` fitting `F`."),
+        "the v1 reference must include the try expression rule"
+    );
+    assert!(
+        reference.contains("unary `-` `not` `try`"),
+        "the v1 reference precedence must include try"
+    );
+    assert!(
+        reference.contains("after `try` and `,`/`:`"),
+        "the v1 reference formatter rule must cover try spacing"
+    );
+    for code in ["KRV-E363", "KRV-E364", "KRV-E365"] {
+        let line = format!("- `{}` no-fix", code);
+        assert!(text.contains(&line), "v1 catalog must list: {line}");
+    }
+    for line in [
+        "- `List.sort_by(cmp: fn(T, T) -> Int)` — in place, stable",
+        "- `List.fold(init: U, f: fn(U, T) -> U) -> U` — left fold",
+    ] {
+        assert!(text.contains(line), "v1 stdlib must stay at 78 lines: {line}");
+    }
+    assert_eq!(stdlib.lines().filter(|l| l.starts_with("- `")).count(), 78, "the v1 stdlib must still have 78 signature lines");
+    assert!(counts.contains("| Error codes | 105 |"), "the v1 counts ledger must record 105 error codes");
+    assert!(counts.contains("| Compile codes | 89 (17 `fix`, 72 `no-fix` with reasons) |"), "the v1 counts ledger must record the compile split");
+    assert!(counts.contains("| Reference characters | 10,023 |"), "the v1 counts ledger must record the G5 reference characters");
+    assert!(counts.contains("| Reference words | 1,536 |"), "the v1 counts ledger must record the G5 reference words");
+    assert!(counts.contains("2,948 (budget 2,950)"), "the v1 counts ledger must record the G5 CI token gate");
+    assert!(counts.contains("| Stdlib signatures | 78 |"), "the v1 counts ledger must keep 78 stdlib signatures");
 }
