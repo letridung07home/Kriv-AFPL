@@ -347,6 +347,10 @@ impl<'a> Checker<'a> {
                 }
             }
             PatKind::Variant { ty, ty_span, variant, payload, res, .. } => {
+                let union_id = union_id.or_else(|| match st {
+                    Type::Union(id) => Some(*id),
+                    _ => None,
+                });
                 let Some(uid) = union_id else {
                     if !st.is_error() {
                         self.pat_mismatch(&pspan, st);
@@ -358,6 +362,12 @@ impl<'a> Checker<'a> {
                 let mut err_reported = false;
                 if *ty == "Json" {
                     matched = uid == JSON_TYPE_ID;
+                } else if crate::v1::enabled() && ty == "Result" {
+                    matched = self
+                        .env
+                        .result_idx
+                        .map(|r| def_uid.decl_idx >= 0 && def_uid.decl_idx as usize == r)
+                        .unwrap_or(false);
                 } else {
                     let info = &self.env.infos[self.module];
                     let looked = info
@@ -403,7 +413,7 @@ impl<'a> Checker<'a> {
                             let builtin = matches!(
                                 ty.as_str(),
                                 "Int" | "Bool" | "String" | "Null" | "Json" | "HttpRequest" | "HttpResponse" | "Tcp" | "Map"
-                            );
+                            ) || (crate::v1::enabled() && ty == "Result");
                             if builtin {
                                 matched = false;
                             } else {

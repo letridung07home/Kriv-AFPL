@@ -575,6 +575,8 @@ pub enum Res {
     Fake(String),
     ListGet,
     StrIndex,
+    /// `try expr`: the id is the enclosing boundary's declared Result type.
+    Try(i32),
     Error,
 }
 
@@ -611,6 +613,7 @@ pub enum ExprKind {
     List(Vec<Expr>),
     Map(Vec<(String, Span, Expr)>),
     Name(String),
+    Try { kw_span: Span, expr: Box<Expr> },
     Unary { op: UnOp, expr: Box<Expr> },
     Binary { op: BinOp, left: Box<Expr>, right: Box<Expr> },
     Call { callee: Box<Expr>, args: Vec<Expr> },

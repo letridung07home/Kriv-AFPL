@@ -1,0 +1,56 @@
+import { ConfigResult, ParseError, ParseResult, error_text, inc, load_config, map_ok, parse_port, parse_required } from "./config.kriv"
+
+fn main() {
+  let cfg: Map<String> = { "host": " localhost ", "port": "8080", "retries": "3" }
+  let _ = load_config(cfg)
+}
+
+test "result values and propagation" {
+  let cfg: Map<String> = { "host": " localhost ", "port": "8080", "retries": "3" }
+  let loaded = load_config(cfg)
+  let host = ""
+  let port = 0
+  let retries = 0
+  match loaded {
+    Result.Ok(value) => {
+      host = value.host
+      port = value.port
+      retries = value.retries
+    },
+    Result.Err(e) => {
+      fail error_text(e)
+    },
+  }
+  expect host == "localhost"
+  expect port == 8080
+  expect retries == 3
+  let parsed_port = parse_port(cfg, "port")
+  expect parsed_port == ParseResult.Ok(8080)
+  expect map_ok(ParseResult.Ok(4), inc) == ParseResult.Ok(5)
+}
+
+test "result errors are values" {
+  let cfg: Map<String> = { "host": "localhost", "retries": "3" }
+  let loaded = load_config(cfg)
+  let message = ""
+  match loaded {
+    Result.Ok(_) => {
+      fail "expected an error"
+    },
+    Result.Err(e) => {
+      message = error_text(e)
+    },
+  }
+  expect message == "missing port"
+  let bad_port: Map<String> = { "host": "localhost", "port": "70000", "retries": "3" }
+  expect load_config(bad_port) == ConfigResult.Err(ParseError.Invalid { key: "port", detail: "out of range" })
+  let mapped = map_ok(ParseResult.Err(ParseError.Missing { key: "x" }), inc)
+  expect mapped == ParseResult.Err(ParseError.Missing { key: "x" })
+}
+
+test "propagation stops at the first error" {
+  let cfg: Map<String> = { "host": "localhost", "port": "not-a-number" }
+  expect load_config(cfg) == ConfigResult.Err(ParseError.Invalid { key: "port", detail: "not an integer" })
+  let partial: Map<String> = { "host": "localhost" }
+  expect parse_required(partial, "retries") == ParseResult.Err(ParseError.Missing { key: "retries" })
+}

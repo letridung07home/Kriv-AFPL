@@ -349,6 +349,77 @@ impl<'a> Checker<'a> {
                 e.res = Res::Error;
                 Type::Error
             }
+            ExprKind::Try { kw_span, expr } => {
+                let kw_span = kw_span.clone();
+                let t = self.check_expr(expr, None);
+                if t.is_error() {
+                    e.res = Res::Error;
+                    return Type::Error;
+                }
+                let Some((t_ty, e_ty, _)) = self.result_parts(&t) else {
+                    let found = self.type_name(&t);
+                    let err = make_error(
+                        self.sources,
+                        "KRV-E363",
+                        &expr.span,
+                        &found,
+                        "Result<T, E>",
+                        &[("found", &found)],
+                    );
+                    self.errors.push(err);
+                    e.res = Res::Error;
+                    return Type::Error;
+                };
+                let mut boundary: Option<(Type, i32)> = None;
+                let mut e364_found: Option<String> = None;
+                match &self.ret {
+                    RetCtx::Test | RetCtx::Fn(None) => {
+                        e364_found = Some("no result".to_string());
+                    }
+                    RetCtx::Fn(Some(r)) => {
+                        if r.is_error() {
+                            e.res = Res::Error;
+                            return Type::Error;
+                        }
+                        if let Some((_, f_ty, id)) = self.result_parts(r) {
+                            boundary = Some((f_ty, id));
+                        } else {
+                            e364_found = Some(self.type_name(r));
+                        }
+                    }
+                }
+                if let Some(found) = e364_found {
+                    let err = make_error(
+                        self.sources,
+                        "KRV-E364",
+                        &kw_span,
+                        &found,
+                        "a function returning Result",
+                        &[("found", &found)],
+                    );
+                    self.errors.push(err);
+                    e.res = Res::Error;
+                    return Type::Error;
+                }
+                let (f_ty, result_id) = boundary.expect("try boundary");
+                if !fits(&e_ty, &f_ty) {
+                    let found = self.type_name(&e_ty);
+                    let needed = self.type_name(&f_ty);
+                    let err = make_error(
+                        self.sources,
+                        "KRV-E365",
+                        &kw_span,
+                        &found,
+                        &needed,
+                        &[("found", &found), ("needed", &needed)],
+                    );
+                    self.errors.push(err);
+                    e.res = Res::Error;
+                    return Type::Error;
+                }
+                e.res = Res::Try(result_id);
+                return t_ty;
+            }
             ExprKind::Unary { op, expr } => {
                 match op {
                     UnOp::Neg => {
@@ -748,6 +819,17 @@ impl<'a> Checker<'a> {
             }
         };
         ty
+    }
+
+    /// For a built-in `Result<T, E>` union value, returns `(T, E, type id)`.
+    fn result_parts(&self, t: &Type) -> Option<(Type, Type, i32)> {
+        let Type::Union(id) = t else { return None };
+        let ridx = self.env.result_idx?;
+        let def = self.env.type_defs.get(*id as usize)?;
+        if def.decl_idx < 0 || def.decl_idx as usize != ridx || def.type_args.len() != 2 {
+            return None;
+        }
+        Some((def.type_args[0].clone(), def.type_args[1].clone(), *id))
     }
 
     fn check_lambda(&mut self, e_id: u32, l: &mut LambdaExpr) -> Type {

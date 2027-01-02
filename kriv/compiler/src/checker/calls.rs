@@ -500,7 +500,7 @@ impl<'a> Checker<'a> {
                 .enumerate()
                 .filter_map(|(j, p)| bindings[j].clone().map(|t| (p.id, t)))
                 .collect();
-            let partial = self.subst_type(&pattern, &map);
+            let partial = self.subst_type(&pattern, &map, Some(&e.span));
             let unbound_ids: Vec<u32> = sig
                 .type_params
                 .iter()
@@ -602,7 +602,7 @@ impl<'a> Checker<'a> {
             .zip(type_args.into_iter())
             .collect();
         match &sig.ret {
-            Some(r) => self.subst_type(r, &map),
+            Some(r) => self.subst_type(r, &map, Some(&e.span)),
             None => Type::Null,
         }
     }
@@ -665,8 +665,8 @@ impl<'a> Checker<'a> {
             .map(|p| p.id)
             .zip(type_args.into_iter())
             .collect();
-        let params: Vec<Type> = sig.params.iter().map(|(_, t)| self.subst_type(t, &map)).collect();
-        let ret = sig.ret.as_ref().map(|r| Box::new(self.subst_type(r, &map)));
+        let params: Vec<Type> = sig.params.iter().map(|(_, t)| self.subst_type(t, &map, Some(&e.span))).collect();
+        let ret = sig.ret.as_ref().map(|r| Box::new(self.subst_type(r, &map, Some(&e.span))));
         Type::Fn(FnType { params, ret, needs: declared_caps(&sig.needs) })
     }
 

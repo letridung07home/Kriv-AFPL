@@ -339,11 +339,11 @@ fn v1_reference_float_json_math_baseline() {
         "Float `==` is numeric and renders via `str.from_float`",
         "stdlib namespaces `console fs http json math net random str time fake`",
         "Float literals/patterns print canonically as `str.from_float`",
-        "Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail`",
+        "Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `try` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail`",
     ] {
         assert!(txt.contains(line), "v1 spec missing: {}", line);
     }
-    assert!(!txt.contains("Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail` `Float`"), "Float must not be a keyword");
+    assert!(!txt.contains("Keywords: `fn` `type` `interface` `import` `from` `test` `needs` `let` `if` `else` `for` `while` `in` `break` `continue` `return` `fail` `try` `match` `true` `false` `null` `and` `or` `not` `expect` `expect_fail` `Float`"), "Float must not be a keyword");
     assert!(!txt.contains("`NaN` is a keyword") && !txt.contains("`Infinity` is a keyword"), "no NaN or Infinity keywords");
 }
 
@@ -375,21 +375,21 @@ fn v1_catalog_and_stdlib_baseline() {
     assert_eq!(sigs, 78, "v1 stdlib signature lines");
     let counts = read_repo("spec/v1/counts.md");
     for row in [
-        "| Error codes | 102 |",
-        "| Compile codes | 86 (17 `fix`, 69 `no-fix` with reasons) |",
+        "| Error codes | 105 |",
+        "| Compile codes | 89 (17 `fix`, 72 `no-fix` with reasons) |",
         "| Runtime codes | 10 |",
         "| Stdlib signatures | 78 |",
-        "| Reference characters | 9,682 |",
-        "| Reference words | 1,482 |",
-        "| CI token gate | `ceil(chars / 3.4)` = 2,848 (budget 2,850) |",
-        "| Measured `cl100k_base` tokens | 2,818 |",
-        "| Measured `o200k_base` tokens | 2,827 |",
+        "| Reference characters | 10,023 |",
+        "| Reference words | 1,536 |",
+        "| CI token gate | `ceil(chars / 3.4)` = 2,948 (budget 2,950) |",
+        "| Measured `cl100k_base` tokens | 2,932 |",
+        "| Measured `o200k_base` tokens | 2,942 |",
     ] {
         assert!(counts.contains(row), "v1 counts ledger missing: {}", row);
     }
     let tokens = read_repo("spec/v1/reference-tokens.json");
-    assert!(tokens.contains("\"cl100k_base\": 2818"), "cl100k_base measurement: {}", tokens);
-    assert!(tokens.contains("\"o200k_base\": 2827"), "o200k_base measurement: {}", tokens);
+    assert!(tokens.contains("\"cl100k_base\": 2932"), "cl100k_base measurement: {}", tokens);
+    assert!(tokens.contains("\"o200k_base\": 2942"), "o200k_base measurement: {}", tokens);
 }
 
 #[test]
@@ -1946,7 +1946,7 @@ fn updated_rows_r002_r003_r004_e317_e318_e319_e332_e107_e341() {
     assert!(spec.status.success(), "kriv-v1 spec failed: {}", stderr(&spec));
     let txt = stdout(&spec);
     for line in [
-        "- `KRV-E107` — Reserved keywords (`from` is allowed as a field, parameter, local, binding, or literal or pattern field name), built-in type names (including `Float`), `min`, `max`, and stdlib namespaces (including `math`) cannot be declared; type parameters may not use reserved built-in names; interfaces follow the top-level reserved-name rules; `main` is reserved for the entry function.",
+        "- `KRV-E107` — Reserved keywords (`from` is allowed as a field, parameter, local, binding, or literal or pattern field name), built-in type names (including `Float` and `Result`), `min`, `max`, and stdlib namespaces (including `math`) cannot be declared; type parameters may not use reserved built-in names; interfaces follow the top-level reserved-name rules; `main` is reserved for the entry function. `Result` is a reserved built-in type name; declaring a type or type parameter named `Result` is rejected. `Ok` and `Err` are not reserved names.",
         "- `KRV-E317` — Operand types do not fit the operator; the right expression needs the author. Covers operators on bare or parameter-containing types. Mixed Int/Float operands and Float range bounds are reported here. Needed text is `two Ints, two Floats, or two Strings` for `+` and comparisons, `two Ints or two Floats` for `-`, `*`, `/`, `two Ints` for `%`, `Int or Float` for unary `-`, and `Int` for `..`.",
         "- `KRV-E318` fix — `+ needs two Ints or two Strings; wrap the Int operand with str.from_int`",
         "- `KRV-E319` — `==` and `!=` need matching types or `T | Null` against `Null`; compare unions with `match`. Int and Float are distinct types and matches must agree; no conversion is added. Applies before KRV-E354 and KRV-E355 for mismatched operand types.",

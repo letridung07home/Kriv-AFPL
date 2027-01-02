@@ -520,7 +520,18 @@ impl<'a> Formatter<'a> {
     }
 
     fn fmt_safe_base(&mut self, base: &Expr, level: usize, out: &mut String) {
-        let wrap = matches!(base.kind, ExprKind::Coalesce { .. } | ExprKind::Cond { .. });
+        let wrap = matches!(base.kind, ExprKind::Coalesce { .. } | ExprKind::Cond { .. } | ExprKind::Try { .. });
+        if wrap {
+            out.push('(');
+        }
+        self.fmt_expr(base, level, out);
+        if wrap {
+            out.push(')');
+        }
+    }
+
+    fn fmt_postfix_base(&mut self, base: &Expr, level: usize, out: &mut String) {
+        let wrap = matches!(base.kind, ExprKind::Try { .. });
         if wrap {
             out.push('(');
         }
@@ -583,6 +594,20 @@ impl<'a> Formatter<'a> {
                 }
                 self.fmt_expr(expr, level, out);
             }
+            ExprKind::Try { expr, .. } => {
+                out.push_str("try ");
+                let wrap = matches!(
+                    expr.kind,
+                    ExprKind::Binary { .. } | ExprKind::Coalesce { .. } | ExprKind::Cond { .. }
+                );
+                if wrap {
+                    out.push('(');
+                }
+                self.fmt_expr(expr, level, out);
+                if wrap {
+                    out.push(')');
+                }
+            }
             ExprKind::Binary { op, left, right } => {
                 self.fmt_expr(left, level, out);
                 out.push(' ');
@@ -591,7 +616,7 @@ impl<'a> Formatter<'a> {
                 self.fmt_expr(right, level, out);
             }
             ExprKind::Call { callee, args } => {
-                self.fmt_expr(callee, level, out);
+                self.fmt_postfix_base(callee, level, out);
                 out.push('(');
                 for (i, a) in args.iter().enumerate() {
                     if i > 0 {
@@ -602,13 +627,13 @@ impl<'a> Formatter<'a> {
                 out.push(')');
             }
             ExprKind::Index { base, index } => {
-                self.fmt_expr(base, level, out);
+                self.fmt_postfix_base(base, level, out);
                 out.push('[');
                 self.fmt_expr(index, level, out);
                 out.push(']');
             }
             ExprKind::Field { base, name, .. } => {
-                self.fmt_expr(base, level, out);
+                self.fmt_postfix_base(base, level, out);
                 out.push('.');
                 out.push_str(name);
             }
