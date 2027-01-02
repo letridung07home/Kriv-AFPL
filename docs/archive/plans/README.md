@@ -1,6 +1,6 @@
 # Archived plans
 
-This folder holds finished, replaced, or rejected plans kept for history. The active plan, when one exists, is in [patch-plan.md](../../progress/patch-plan.md) (currently the active G5 error values and early exit growth plan draft). Archived stage records, logs, and results are in the [archive index](../README.md).
+This folder holds finished, replaced, or rejected plans kept for history. The active plan, when one exists, is in [patch-plan.md](../../progress/patch-plan.md) (currently no active plan). Archived stage records, logs, and results are in the [archive index](../README.md).
 
 Do not edit archived plans to match new decisions. Add a short note at the top if you need to link to a newer plan.
 
@@ -37,6 +37,7 @@ Checklist: [workflow.md](../../development/workflow.md#e-archive-an-old-plan).
 
 | Archived | Plan | Outcome | Current replacement | File |
 | --- | --- | --- | --- | --- |
+| 2027-01-02 | G5 — error values and early exit | kept | None | [2027-01-02-g5-error-values-and-early-exit.md](2027-01-02-g5-error-values-and-early-exit.md) |
 | 2027-01-01 | G4 — numbers and text | kept | None | [2027-01-01-g4-numbers-and-text.md](2027-01-01-g4-numbers-and-text.md) |
 | 2027-01-01 | G3 — generics, interfaces, and type aliases | kept | None | [2027-01-01-g3-generics-interfaces-and-aliases.md](2027-01-01-g3-generics-interfaces-and-aliases.md) |
 | 2027-01-01 | G2 — functions and closures | kept | None | [2027-01-01-g2-functions-and-closures.md](2027-01-01-g2-functions-and-closures.md) |
